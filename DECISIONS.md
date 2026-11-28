@@ -1,0 +1,851 @@
+# Decisions
+
+**Language:** English · [Türkçe](DECISIONS.tr.md)
+
+This file records the decisions we agreed on during development, together with their rationale.
+Only approved decisions are marked "Accepted". Topics that were discussed but not decided yet are listed
+under **Open topics** at the end. The Turkish version is `DECISIONS.tr.md`; both versions are updated together.
+
+---
+
+## D-01: Technology: Vue frontend, Laravel backend
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** The frontend is built with Vue, the backend with PHP/Laravel.
+
+**Why:** The project owner has prior Laravel experience. Using a familiar framework reduces risk within a one-week timeline.
+
+---
+
+## D-02: No messages are sent to real people
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** Fake (seeded) users and a mock sending service are used.
+
+**Why:** No SMS or email may reach real people during development or demos.
+
+---
+
+## D-03: The LLM integration runs and is tested without an API key
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** Development and tests run without a real API key, using a mock LLM.
+
+**Why:** Case requirement. It also avoids depending on a key and on API costs during development.
+
+---
+
+## D-04: Segment rules use a general (dynamic) structure
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** The rule structure is not designed around the sample briefs. Different audience definitions must be
+expressible with the same structure, for example "made no purchase in the last 30 days" and "added a product to the
+cart but did not buy it afterwards". The rule Claude produces is validated in the backend and is never executed directly as SQL.
+
+**Why:** The marketing team can send very different briefs. The system must not work only for known examples.
+
+**Note:** Details of the rule format are in D-29.
+
+---
+
+## D-05: The segment rule can be edited manually
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** The marketer can change the segment rule produced by Claude in the UI.
+
+**Why:** The rule may change depending on the kind of campaign the marketing team prepares, or as an on-the-spot decision.
+
+---
+
+## D-06: The marketer selects the channels; the LLM generates content only for those channels
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** A campaign can be sent via SMS only, email only, or both. Channels are selected before content
+generation. Claude only writes texts for the selected channel(s).
+
+**Why:** Running the LLM for a channel that will not be used means unnecessary cost and waiting time.
+
+---
+
+## D-07: Character limits are checked after personalization
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:**
+- While the marketer edits the text, a preview with a sample recipient and the character count are shown.
+- At approval, the personalized text is checked for every user who will receive the SMS.
+- If any of them exceeds the limit, approval is blocked and a clear message is shown, for example:
+  > "Bu SMS, kişiselleştirme sonrası 8 alıcıda 160 karakteri aşıyor. En uzun mesaj 167 karakter. Metni en az 7 karakter kısaltın."
+  >
+  > ("After personalization, this SMS exceeds 160 characters for 8 recipients. The longest message is 167 characters. Shorten the text by at least 7 characters.")
+- The same check and the same message format apply to the email subject, with its 80-character limit.
+
+**Why:** Once variables such as first and last name are filled in, some recipients can exceed the limit even if the template itself is under it.
+
+---
+
+## D-08: A campaign can be split into multiple sends within 24 hours
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** The marketer can send the same campaign as multiple scheduled sends within 24 hours (for example every
+8 hours). The marketer sets the interval. Each send has different content. Texts and recipients are set before the sends start.
+
+**Why:** A campaign may need several reminders. Because of the "the same message never reaches the same person twice"
+rule, each send must have different content.
+
+**Note:** Recipient list in D-19, skipping purchasers in D-20 and D-27, scheduling in D-21, D-22, D-25 and D-26.
+
+---
+
+## D-09: Email body is HTML and may contain images and links
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** Email is sent as HTML. It may contain images and clickable links. For example, the image of a product
+the recipient added to the cart but did not order can be included.
+
+**Why:** It is more eye-catching and more effective at guiding the user.
+
+**Note:** How the HTML is produced is in D-32.
+
+---
+
+## D-10: Delivery and run model
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:**
+- The whole system, including the frontend, seed and mock provider, starts with `docker compose up`.
+- Tests run with `make test`.
+- `README.md`: setup, short architecture overview, commands that actually work and current features. Missing pieces are stated explicitly.
+- `DECISIONS.md`: only agreed decisions and their rationale. Kept up to date throughout development.
+
+**Why:** Case delivery requirement.
+
+---
+
+## D-11: Database: PostgreSQL
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** The application database is PostgreSQL.
+
+**Why:** Segment rules and content can be stored and queried as JSONB. Rows can be inserted without creating
+duplicates (`ON CONFLICT`), and conditional counting (`FILTER`) and partial unique indexes are supported.
+MySQL would also work, but its JSON and partial index support is weaker.
+
+---
+
+## D-12: Queue: Redis + Laravel Horizon
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** Messages are processed through Redis queues, one queue per channel. Workers are managed with Horizon.
+The limit of at most 100 messages per second per channel is enforced with a Redis-based rate limiter.
+
+**Why:** Laravel's Redis-based rate limiter provides the 100-per-second limit out of the box. Horizon provides a queue
+monitoring screen. A database queue is weaker at high volume and for rate limiting.
+
+---
+
+## D-13: LLM output is streamed to the screen via SSE
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** Generated SMS and email content is streamed from the backend to the browser with Server-Sent Events.
+
+**Why:** The stream is one-directional (server to browser) and runs over plain HTTP. WebSockets need a separate server, which is too much for this.
+
+---
+
+## D-14: The dashboard updates by polling every second
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** The delivery dashboard updates by querying the status once per second.
+
+**Why:** Fewest moving parts and no dropped-connection issues. Grouped counts over tens of thousands of rows are fast.
+Live push can be added later if needed.
+
+---
+
+## D-15: Scheduling is kept in the database
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** Send times are stored in the database. A scheduler periodically queues the ones that are due.
+
+**Why:** Cancelling and rescheduling are easy, the plan survives a Redis restart, and it is visible on the dashboard.
+Delayed queue jobs cannot be cancelled and are not visible.
+
+---
+
+## D-16: Tests run against a real PostgreSQL
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** Backend tests run on a separate PostgreSQL test database; SQLite is not used.
+
+**Why:** PostgreSQL-specific queries will be used. Tests could pass on SQLite and break on the real database.
+
+---
+
+## D-17: A single docker compose file
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** A single compose file is used. An `init` service installs dependencies, runs migrations and seeds the
+database if it is empty. Then app, worker, scheduler, frontend, postgres and redis start. Source code is mounted into
+the containers; `vendor` and `node_modules` live in Docker volumes.
+
+**Why:** The developer's machine and the reviewer's machine get the same environment. The volumes largely solve slow
+file sharing on Windows.
+
+---
+
+## D-18: Retries and preventing the same message from being sent twice
+
+**Status:** Accepted · 2026-11-28 (approved together with the technical choices)
+
+**Decision:** Four layers protect against duplicate sends:
+1. One row per message: a unique constraint on campaign, send, customer and channel.
+2. Atomic claim: a worker takes a message with a single `UPDATE`, only if its status allows it. If nothing is updated, the job ends without doing anything.
+3. The message ID is sent to the provider as an idempotency key. When the mock provider sees the same key a second time, it does not send again and returns the first result.
+4. The approval endpoint is idempotent through a status check and a row lock.
+
+Retries depend on the error type:
+
+| Case | What happens |
+|---|---|
+| Transient error (timeout, 5xx) | Retry with the same key, with increasing, slightly randomized waits (≈5 s, 20 s, 1 min, 3 min, 10 min). At most 5 attempts |
+| Rate limit (429) | Wait for `Retry-After`; this does not count as an attempt |
+| Permanent error (invalid number or email) | No retry; the message becomes `failed` |
+| Worker crashed, message stuck in `sending` | A scheduled cleanup job requeues the message after a set time |
+
+The attempt count is kept in the database. Messages that ran out of attempts can be retried from the dashboard.
+
+**Why:** Retrying must be safe even when "the message was sent but the response timed out". In Laravel, jobs released
+by the rate limiter also consume attempts, so we track the attempt count ourselves.
+
+---
+
+## D-19: The recipient list is fixed across multiple sends
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** All sends of a campaign go to the same recipient list, determined at approval.
+
+**Why:** The marketer sets texts and recipients before the sends start (D-08).
+
+---
+
+## D-20: Users who purchased are removed from later sends and the marketer is notified
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** Before every send after the first, recipients are checked again. A user who bought the product in the
+meantime does not get the next message. The marketer is notified, for example: "During send 2, X users were not
+messaged because they bought the products."
+
+**Why:** Sending a reminder to someone who already bought is unnecessary and a bad experience.
+
+**Note:** Mechanism in D-27, definition of "purchased" in D-28.
+
+---
+
+## D-21: Send scheduling modes
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** The marketer picks one of these modes for the campaign:
+- **Immediate:** starts right after approval.
+- **Scheduled:** starts at a future date and time.
+- **By usage hours:** each user is messaged during the hours they use their phone most.
+
+Users' phone usage hours exist in the database as dummy data. The marketer freely sets the interval between sends.
+
+**Why:** A message sent when the user looks at their phone is more likely to be seen. The choice is left to the
+marketer depending on the type of campaign.
+
+**Note:** How the planner works is in D-25.
+
+---
+
+## D-22: No sends during the night
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** Send times must not fall into hours when users are asleep. Nothing is sent at night; this is achieved
+either with a daytime window or with users' phone usage habits.
+
+**Why:** A notification sent at night may go unseen and disturbs the user.
+
+**Note:** The quiet-hours default is in D-25, the conflict with the 24-hour limit in D-26.
+
+---
+
+## D-23: Products in the email
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** The email shows 3 of the products the recipient left in the cart without buying. If there are more
+than 3, the rest are indicated with a blurred "+N products" card. For now, at most 10 products are considered.
+
+**Why:** Showing the product visually draws attention and guides the user. The blurred card shows there are more
+products in the cart without cluttering the email.
+
+**Note:** For now a sample image is used for the "+N products" card (D-35).
+
+---
+
+## D-24: Clicks are counted; campaign performance is tracked on the dashboard
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** Clicks on links in messages are recorded. The marketer tracks campaign performance on the dashboard.
+
+**Why:** The marketer must be able to see which campaign and which send worked.
+
+**Note:** The tracking mechanism and the metrics are in D-47.
+
+---
+
+## D-25: A separate send time for each recipient
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:**
+- The planner computes a separate send time for every message of every recipient. The 1st message goes out at the
+  first suitable moment after the start. Later messages go out at the first suitable moment that is at least the
+  configured interval after that person's previous message.
+- What counts as a "suitable moment" depends on the mode:
+  - Immediate / Scheduled: outside quiet hours. The default is 22:00–09:00; the marketer can change it.
+  - By usage hours: the person's 3 most active hour slots that fall outside quiet hours. For people without usage data, daytime hours.
+- Each message's send time is stored in the database. The scheduler queues due messages every few seconds.
+- Before approval a plan preview is shown: how each send is distributed over the hours, how many people were shifted
+  because they fell into quiet hours, and the total duration.
+- In the seed data each user gets a phone usage profile (patterns such as morning, midday, evening and night owl, with
+  some randomness). Everyone is in Turkey's time zone.
+
+**Why:** Quiet hours and usage hours differ from person to person, so a single send time is not enough. The planner
+is a function that only computes times from its inputs, so it is easy to test.
+
+---
+
+## D-26: A warning is shown if the total duration exceeds 24 hours
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** If shifting around quiet hours pushes the campaign's total duration past 24 hours, messages are not
+skipped. A warning is shown in the preview and the marketer decides what to do (for example, shortens the interval).
+
+**Why:** Silently skipping messages reduces reach. The decision belongs to the campaign owner.
+
+---
+
+## D-27: Skipping purchasers: mechanism
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:**
+- Right before the 2nd and later messages are sent, the system checks whether the person made a purchase. If so, the message is skipped.
+- A notice is shown on the send's card on the dashboard, for example: "Send 2: 37 users skipped because they bought
+  the product." It is also shown live before the send starts: "37 people have bought so far; they will be skipped in the next send."
+- A purchase made within 48 hours after receiving a message is attributed to the last message the person received (send and channel).
+- The check must fit the campaign type. The system is not designed only for unpurchased-product campaigns.
+
+**Why:** A reminder must not reach someone who already bought. The same data is used to measure campaign performance.
+
+**Note:** The check per campaign type is in D-37 (campaign goal).
+
+---
+
+## D-28: Campaign products are derived from user behavior
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** Campaigns can be built from data derived from products the user previously added to the cart or viewed.
+In such a campaign, "purchased" means the person bought one of these products.
+
+**Why:** To show personalized products and to measure conversion at product level.
+
+---
+
+## D-29: Segment rule structure and field catalog
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:**
+- A rule is a tree made of `all` / `any` / `not` groups and three condition types:
+  - `attribute`: a customer field (e.g. city = İstanbul).
+  - `event`: whether a behavior happened, how often, or its total amount; filters can be applied (e.g. no purchase in the last 30 days).
+  - `sequence`: event B did not happen after event A (e.g. added a product to the cart but did not buy it afterwards).
+- The **field catalog** defines what can be queried: fields, event types, filters and allowed operators.
+  Adding a field means adding a catalog entry; adding a condition type means writing a single class.
+- Limits: at most 3 levels of nested groups, at most 20 conditions, a time window of at most 365 days.
+- Communication consent is not part of the rule; the backend applies it separately for each channel.
+- A manually edited rule goes through the same validation as one produced by Claude. The editor is driven by the
+  catalog and the audience count updates live.
+
+**Why:** Express different briefs with a single structure (D-04). Keep LLM output in a limited, verifiable structure
+before it turns into SQL. Since consent is outside the rule, nothing written in a brief can bypass the consent check.
+
+---
+
+## D-30: Structure of LLM calls
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** A separate LLM call is made for each channel. All send texts for a channel are generated in a single
+call. The backend checks that the texts are not identical to each other.
+
+**Why:** No call is made for an unselected channel, each channel gets its own prompt and schema, and a single channel
+can be regenerated. A model that sees all texts together writes genuinely different ones.
+
+---
+
+## D-31: A single personalization code path
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** Preview, approval check and sending use the same personalization code. In the editor, "the recipient
+with the longest name" can be chosen as the sample recipient.
+
+**Why:** The preview, the approval check and the sent text are produced by the same code. Limit problems become visible before approval.
+
+**Note:** The product selection is fixed at approval, while names are read from current data at send time (D-41).
+If a name changes between approval and sending, the sent text may differ from the preview; that is why the final
+text is re-checked right before sending.
+
+---
+
+## D-32: Email HTML is produced from a backend template
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:**
+- Claude does not write HTML. It produces fields such as subject, preheader, headline, paragraphs and button text as
+  JSON. The backend builds the HTML from its own template.
+- The product block comes from the recipient's own data. Claude only decides whether to use the block and writes its intro sentence.
+- Claude does not invent links. URLs come from product data or from the campaign link entered by the marketer, and
+  are checked against an allowed domain list.
+- Product images are generated during seeding and served by the backend.
+- Every variable has a defined behavior when it has no value (for example, the product block is hidden if there are no products).
+
+**Why:** A consistent design that does not break in email clients. No risk of scripts or broken HTML coming from the
+LLM. Fields can be edited and validated one by one. The demo does not depend on an external service.
+
+---
+
+## D-33: Behavior simulator
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** A simulator is added as part of the mock environment. It generates delayed clicks on some of the
+delivered messages and purchases for some of the people who click. Rates are configurable and fixed in tests.
+Links in the mock inbox can also be clicked manually; those clicks go through the real tracking path.
+
+**Why:** Fake users do not click or buy on their own. Without a simulator, the performance screen and the skipping of
+purchasers would not be visible in the demo.
+
+---
+
+## D-34: Time acceleration for demos
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** A `DEMO_TIME_SCALE` setting is added. In compose it is 60 (1 hour on the campaign calendar takes
+1 minute in real time); in real use it is 1. The plan is computed on the campaign calendar and compressed into real
+time by this factor. An acceleration label is shown on screen.
+
+**Why:** A campaign that spans hours can be shown in a demo without waiting. The rest of the code keeps working with the real clock.
+
+---
+
+## D-35: The "+N products" image is postponed
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** A sample image is used for now. Producing the real blurred image will be handled later.
+
+**Why:** Not urgent; avoids delaying the MVP.
+
+---
+
+## D-36: MVP first
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** First, the case's functional requirements are made to work end to end (MVP). The features added later
+(multiple sends, scheduling modes, product block, skipping purchasers, click tracking, simulator) come after the MVP.
+The data model is designed from the start to support these features.
+
+**Why:** The delivery timeline is one week. The mandatory requirements are secured first; since the data model is
+right from the start, later features do not require large changes.
+
+---
+
+## D-37: Campaign goal and product source
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** A campaign has two settings. Claude proposes them from the brief together with the segment rule, the
+marketer can change them, and the backend validates them against the catalog.
+- **Product source:** whether the campaign has personalized products and where they come from. Options: left in
+  cart, viewed but not bought, no products. At most 10 products are considered per recipient (D-23); the selection
+  is fixed at approval (D-41).
+- **Goal:** what the campaign aims for. It is used both to decide who is removed from later sends and to measure conversion.
+
+| Campaign type | Product source | Goal | Removed from later sends |
+|---|---|---|---|
+| Cart reminder | left in cart | buy one of the campaign products | people who bought a product from their cart |
+| Viewed-product reminder | viewed but not bought | buy one of the campaign products | people who bought a product they viewed |
+| General discount / win-back | none | any purchase | people who bought anything |
+| Category campaign | none | purchase from that category | people who bought from that category |
+| Informational (announcement, shipping, etc.) | none | no goal | nobody |
+
+The notice shown to the marketer is also worded by goal, for example: "Send 2: 37 users skipped because they reached
+the goal (bought a campaign product)."
+
+**Why:** Campaigns are not only about unpurchased products (D-27). Who is skipped and how conversion is counted must
+depend on the campaign type.
+
+---
+
+## D-38: The fake LLM plugs in at the lowest layer
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** The fake LLM plugs in at the level of the LLM access interface (`LlmClient`). The generation,
+validation, repair and streaming code above it runs unchanged in tests. Only the request to Claude is faked.
+
+**Why:** Tests verify the behavior of the real code. The fake layer contains no business logic.
+
+---
+
+## D-39: The schema given to Claude and the backend validation come from the same JSON Schema
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** The JSON Schema given to Claude as the tool schema and the backend's structural validation come from the
+same file. Semantic checks, such as whether a field really exists or whether an operator fits, are done separately
+against the catalog. If a revision is needed later (for example, a schema limitation on Claude's side), it will be
+re-evaluated case by case.
+
+**Why:** The structure described to Claude and the structure the backend expects can never diverge.
+
+---
+
+## D-40: If validation fails, Claude tries to fix it once
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** Validation errors are sent back to Claude and it is asked to fix them once. If the second attempt also
+fails, the errors are highlighted on screen and the marketer fixes them.
+
+**Why:** Most errors (for example, a text that is too long) are easily fixed by Claude. Unlimited retries create cost and waiting.
+
+---
+
+## D-41: Message text is not stored; the recipient list and product selection are fixed at approval
+
+**Status:** Accepted · 2026-11-28 (revised to option C)
+
+**Decision:**
+- Message text is prepared at send time and is not stored in the application database.
+- At approval, one row per person per campaign is written to `campaign_recipients`: the recipient and the IDs of the
+  campaign products selected for that person (at most 10). Names are not copied; they are read from `customers` at send time.
+- The delivery record (`deliveries`) holds only the status, attempt information and references: content version and recipient.
+- At send time the text is produced with the fixed products and the current name. It therefore gives the same result
+  as the approval check, and a retry sends the same text.
+- Right before sending, the final text goes through the limit check again. If it exceeds the limit, it is not truncated
+  or altered; it is not sent and is reported with its reason (rule 5). This only happens if a name changed or because of a bug.
+- The goal check (D-37) uses the fixed product list.
+- The content record stores the template version, so it is known which template version produced a message even if the template code changes later.
+- Because the mock provider imitates an external provider, it keeps the messages it receives in its own table (for
+  the inbox and idempotency). The application database does not use this table.
+
+**Why:** The database does not fill up with duplicate records; neither texts nor names are copied. The product list is
+not stored in any table as such — it is computed from events — so saving it is not a copy but a record of the
+selection made at approval. Approved messages do not drop out later on their own, and the goal check relies on a fixed product list.
+
+**Alternatives considered:**
+- A: Store the text of every message. An exact record, but about 400 MB of raw HTML for 20k customers, and the template repeats in every email.
+- B: Store only the content reference and produce everything from current data at send time. Least storage, but since
+  the product list changes over time, approved messages may fail at send time and the goal check becomes ambiguous.
+
+**Impact:** If a customer's name changes between approval and sending, the sent text may differ from the preview; the final check catches limit problems.
+
+---
+
+## D-42: Retries run through the scheduling table
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** On a transient error the message moves to `retry_wait` and its send time is pushed forward by the wait
+time. The dispatcher queues it again when it is due. Laravel's own retry mechanism is not used.
+
+**Why:** One mechanism for scheduling and retries. Pending retries survive a Redis restart. The attempt count stays in the database (D-18).
+
+---
+
+## D-43: The dispatcher picks rows with `FOR UPDATE SKIP LOCKED`
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** Due messages are selected with a `FOR UPDATE SKIP LOCKED` query, which skips rows locked by another process.
+
+**Why:** Two schedulers or workers can never take the same row at the same time.
+
+---
+
+## D-44: The mock provider is a separate compose service
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** The mock provider runs from the same codebase but as a separate process on its own port, with its own
+table. It does not use the application's other modules. The application connects to it over HTTP.
+
+**Why:** Provider latency and timeouts do not slow down the API. The boundary between the systems is realistic.
+Switching to a real provider only requires changing the URL.
+
+---
+
+## D-45: Frontend component library: PrimeVue
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** PrimeVue is used for UI components.
+
+**Why:** Components such as a step wizard, a date-time picker, tables and dialogs come ready-made. No time is spent
+writing UI components within a one-week timeline.
+
+---
+
+## D-46: `/metrics` in Prometheus format
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** The `/metrics` endpoint responds in the Prometheus text format. A separate statistics endpoint returns JSON for the dashboard.
+
+**Why:** A standard format that tools such as Grafana can connect to directly. The team wants to gain experience with Prometheus in this project.
+
+---
+
+## D-47: Click tracking
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:**
+- Links in messages are converted into short redirect links for tracking. Each short code maps to exactly one message
+  and link; links contain no personal data. The click is recorded and the person is redirected to the real target.
+- Links are kept as short as possible (short domain and short code).
+- The link in an SMS counts towards the 160-character limit.
+- The dashboard shows, per campaign, send and channel: messages sent, number of people who clicked, click rate,
+  goal reached, conversion rate and revenue.
+
+**Why:** The marketer must be able to track campaign performance (D-24). Every character matters in an SMS, so links must be short.
+
+---
+
+## D-48: Git workflow
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:**
+- If a remote repository is opened, it is private.
+- `main` comes last. `develop` is the main development branch.
+- Each module is developed on its own branch created from `develop` and merged into `develop` when done.
+- The AI assistant does not perform any git operation, including commits, without approval.
+
+**Why:** The project owner's preference. Control over changes stays with the developer.
+
+---
+
+## D-49: The seed starts with 500 customers
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** The first seed starts with 500 customers. It is increased when needed (for example, for load testing).
+
+**Why:** Fast setup during development. Large data is not needed yet.
+
+---
+
+## D-50: Module structure and development order
+
+**Status:** Accepted · 2026-11-28 (approved together with the M1 correction)
+
+**Decision:** Domain logic lives under `app/Domain/<Module>`; controllers stay thin. Modules:
+
+| Module | Responsibility |
+|---|---|
+| Catalog | What can be queried and which variables can be used |
+| Segment | Parsing, validating and compiling a rule into a query; counting the audience |
+| Llm | Provider-independent LLM access (Anthropic and fake client) |
+| Generation | Producing rules and content from a brief; validation, repair, streaming |
+| Content | Content structure, validation, personalization, email HTML |
+| Campaign | Campaign lifecycle, approval, cancellation |
+| Scheduling | Who receives which message when; queueing due messages |
+| Delivery | Sending, rate limiting, error classification, retries, recovering stuck messages |
+| MockProvider | Fake SMS and email provider (separate service, D-44) |
+| Monitoring | Health, metrics, dashboard data |
+| Engagement (after MVP) | Click tracking, goal check, simulator |
+
+Development order:
+- **MVP:** M0 infrastructure → M1 data model and seed → M2 Catalog and Segment → M3 Llm and segment generation →
+  M4 audience screens → M5 content generation → M6 content and approval screens → M7 MockProvider → M8 approval,
+  scheduling and delivery → M9 monitoring and dashboard → M10 MVP wrap-up.
+- **After MVP:** P1 multiple sends and planner → P2 product source and product block → P3 goal, skipping,
+  notifications, purchase simulation → P4 click tracking and performance screen → P5 sending by usage hours → P6 "+N" image.
+
+**Why:** Modules follow dependency order. Each module ends with something that can be demonstrated.
+
+---
+
+## D-51: Shared rules live in CONTRIBUTING.md
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** The team's golden rules and git workflow live in `CONTRIBUTING.md`. `CLAUDE.md` imports this file and
+adds only instructions specific to the AI assistant.
+
+**Why:** The rules live in one place. Human developers and the AI assistant follow the same rules.
+
+---
+
+## D-52: Code, data model and team rules are in English
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** Code (identifiers, comments, test names), the data model (tables, columns, enum values), segment rules
+and catalog keys, API fields, commit messages, branch names, `CONTRIBUTING.md` and `CLAUDE.md` are written in English.
+
+**Why:** The team may include developers from outside Turkey.
+
+---
+
+## D-53: Commit message format: Conventional Commits
+
+**Status:** Accepted · 2026-11-28 (approved together with the English decision)
+
+**Decision:** Commit messages are written in English in the form `<type>(<scope>): <summary>`. Example:
+`feat(segment): add rule validator`. Details are in `CONTRIBUTING.md`.
+
+**Why:** It is visible at a glance which module a change belongs to.
+
+---
+
+## D-54: README and DECISIONS in two languages
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** `README.md` and `DECISIONS.md` are kept in English, `README.tr.md` and `DECISIONS.tr.md` in Turkish.
+Each file links to the version in the other language at the top. Both versions are updated in the same change.
+
+**Why:** The team may include developers from outside Turkey; the Turkish version is kept as well. The case delivery
+expects the file names `README.md` and `DECISIONS.md`.
+
+---
+
+## D-55: UI and campaign content in Turkish; prompts in English
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** The UI used by marketers and the generated campaign texts (SMS, email) are in Turkish. Prompts sent to
+Claude are written in English and explicitly ask for Turkish output.
+
+**Why:** Marketers and customers are Turkish. Prompts, however, must be readable and editable by everyone on the team.
+
+---
+
+## D-56: The backend returns error codes and parameters
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** For errors shown to users, the backend returns a code and parameters instead of text. Example:
+`sms_too_long` with `{affected_recipients: 8, limit: 160, longest: 167, shorten_by: 7}`. The UI turns this into the
+Turkish sentence (D-07). UI texts are kept in a single file. No translation library is added for now.
+
+**Why:** The backend stays language-independent, UI texts are managed in one place, and no general-purpose
+infrastructure is built before it is needed (rule 3).
+
+---
+
+## D-57: A Prometheus server is added to compose in M9; no Grafana for now
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** In M9 a Prometheus server is added to compose as a separate service that scrapes `/metrics`. Grafana is not added for now.
+
+**Why:** The team wants to learn Prometheus; its own UI is enough to query the metrics. Grafana can be added later if needed.
+
+---
+
+## D-58: LF line endings enforced with `.gitattributes`
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** The repository has a `.gitattributes` file with `* text=auto eol=lf`. Text files use LF line endings in
+the repository and in every working copy.
+
+**Why:** Some machines have `core.autocrlf=true` (the Git for Windows default), which checks files out with CRLF.
+Shell scripts with CRLF line endings fail inside Linux containers.
+
+---
+
+## D-59: M0 stack versions and tooling
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:**
+
+| Component | Version |
+|---|---|
+| PHP | 8.5 |
+| Laravel | 13 |
+| PostgreSQL | 18 |
+| Redis | 8.10 |
+| Node (inside the container) | 26 (active LTS) |
+| nginx | 1.30 (stable branch) |
+| Laravel Horizon | 5.x |
+| Frontend | Scaffolded with create-vue: Vue 3.5, Vite 8, Vue Router 5, Pinia 4, Vitest 5; the TypeScript version is chosen by create-vue. PrimeVue 5 arrives in M4 |
+
+- Redis client: the phpredis extension.
+- PHP extensions are installed in the Dockerfile with `install-php-extensions`.
+- Code style: Pint (backend), ESLint and Prettier (frontend).
+- Backend tests: PHPUnit.
+
+**Why:** The newest releases of PHP (8.6.0), PostgreSQL (19.0) and Redis (8.12.0) came out less than two weeks ago;
+the previous versions are mature and still supported. phpredis is Laravel's default Redis client and is faster than
+the pure-PHP predis. `install-php-extensions` installs extensions together with their system packages in one line,
+which is shorter and less fragile than installing them by hand. A shared code style keeps the team's code consistent.
+PHPUnit is Laravel's default test framework.
+
+---
+
+## D-60: Authentication with Laravel Sanctum
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:** Laravel Sanctum is installed and a small login system is built. API requests without authentication are rejected.
+
+**Why:** There must be no unauthorized access to the system.
+
+**Note:** The Sanctum mode, the endpoints that stay public, how users are created and the module the work belongs to are open topics.
+
+---
+
+## Open topics
+
+These topics were discussed but not decided yet:
+
+- Authentication details: Sanctum mode (SPA cookie or token), which endpoints stay public, how users are created, module placement
+- `make` not being available on Windows

@@ -1,0 +1,846 @@
+# Kararlar
+
+**Dil:** Türkçe · [English](DECISIONS.md)
+
+Bu dosya, geliştirme sırasında birlikte netleştirdiğimiz kararları ve gerekçelerini içerir.
+Yalnızca onaylanmış kararlar "Kabul edildi" olarak yazılır. Konuşulan ama henüz karar verilmemiş
+konular en alttaki **Açık konular** listesindedir. İngilizce versiyonu `DECISIONS.md`; iki versiyon birlikte güncellenir.
+
+---
+
+## D-01: Teknoloji: Vue frontend, Laravel backend
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Frontend Vue, backend PHP/Laravel ile geliştirilir.
+
+**Neden:** Laravel'de önceki deneyim var. Bir haftalık sürede bilinen bir framework ile ilerlemek riski azaltır.
+
+---
+
+## D-02: Gerçek kişilere gönderim yapılmaz
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Sahte (seed edilmiş) kullanıcılar ve mock bir gönderim servisi kullanılır.
+
+**Neden:** Geliştirme ve demo sırasında gerçek kişilere SMS veya email gitmemeli.
+
+---
+
+## D-03: LLM entegrasyonu API key olmadan çalışır ve test edilir
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Geliştirme ve testler gerçek API key olmadan, mock bir LLM ile çalışır.
+
+**Neden:** Case gereksinimi. Ayrıca geliştirme sırasında key'e ve API maliyetine bağımlı kalmamak.
+
+---
+
+## D-04: Segment kuralları genel (dinamik) bir yapıyla ifade edilir
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Kural yapısı örnek brieflere özel tasarlanmaz. Farklı kitle tanımları aynı yapıyla
+ifade edilebilmelidir. Örneğin "son 30 günde hiç satın alma yapmamış" ile "sepete eklediği ürünü
+sonradan satın almamış". Claude'un ürettiği kural backend'de doğrulanır, doğrudan SQL olarak çalıştırılmaz.
+
+**Neden:** Pazarlama ekibinden çok farklı briefler gelebilir. Sistem sadece bilinen örnekler için çalışmamalı.
+
+**Not:** Kural formatının ayrıntıları D-29'da.
+
+---
+
+## D-05: Segment kuralı elle düzenlenebilir
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Pazarlamacı, Claude'un ürettiği segment kuralını arayüzden elle değiştirebilir.
+
+**Neden:** Kural, pazarlama ekibinin hazırladığı kampanyanın türüne göre ya da anlık bir kararla değişebilir.
+
+---
+
+## D-06: Kanal seçimi pazarlamacıda; LLM yalnızca seçilen kanallar için içerik üretir
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Kampanya yalnız SMS, yalnız email ya da ikisiyle birden gönderilebilir. Kanal seçimi
+içerik üretiminden önce yapılır. Claude yalnızca seçilen kanal(lar) için metin üretir.
+
+**Neden:** Kullanılmayacak bir kanal için LLM çalıştırmak gereksiz maliyet ve bekleme süresi demek.
+
+---
+
+## D-07: Karakter sınırı kişiselleştirme sonrası kontrol edilir
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:**
+- Pazarlamacı metni düzenlerken örnek bir alıcıyla önizleme ve karakter sayısı gösterilir.
+- Onay sırasında SMS alacak bütün kullanıcılar için kişiselleştirilmiş metin kontrol edilir.
+- Sınırı aşan varsa onay engellenir ve anlaşılır bir mesaj gösterilir. Örnek:
+  > "Bu SMS, kişiselleştirme sonrası 8 alıcıda 160 karakteri aşıyor. En uzun mesaj 167 karakter. Metni en az 7 karakter kısaltın."
+- Aynı kontrol ve aynı mesaj formatı email konusu için 80 karakter sınırıyla da uygulanır.
+
+**Neden:** Ad ve soyad gibi değişkenler yerleştirildiğinde, şablon sınırın altında olsa bile bazı alıcılarda sınır aşılabilir.
+
+---
+
+## D-08: Kampanya 24 saat içinde birden fazla gönderime bölünebilir
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Pazarlamacı aynı kampanyayı 24 saat içinde birden fazla zamanlanmış gönderimle
+yollayabilir (örneğin 8 saatte bir). Aralığı pazarlamacı ayarlar. Her gönderimin içeriği farklıdır.
+Metinler ve alıcılar gönderimler başlamadan önce belirlenir.
+
+**Neden:** Aynı kampanyada birden fazla hatırlatma gerekebilir. "Aynı kişiye aynı mesaj iki kez gitmez"
+kuralı gereği her gönderimin içeriği farklı olmalıdır.
+
+**Not:** Alıcı listesi D-19'da, satın alanların atlanması D-20 ve D-27'de, zamanlama D-21, D-22, D-25 ve D-26'da.
+
+---
+
+## D-09: Email gövdesi HTML; görsel ve link içerebilir
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Email HTML olarak gönderilir. Görsel ve tıklanabilir yönlendirmeler içerebilir. Örneğin
+alıcının sepete ekleyip sipariş etmediği ürünün görseli maile eklenebilir.
+
+**Neden:** Daha dikkat çekici olur ve kullanıcıyı yönlendirmede daha etkilidir.
+
+**Not:** HTML'in üretim yöntemi D-32'de.
+
+---
+
+## D-10: Teslim ve çalıştırma biçimi
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:**
+- Frontend, seed ve mock provider dahil tüm sistem `docker compose up` ile başlar.
+- Testler `make test` ile çalışır.
+- `README.md`: kurulum, kısa mimari özeti, gerçekten çalışan komutlar ve mevcut özellikler. Eksik kalanlar açıkça belirtilir.
+- `DECISIONS.md`: yalnızca netleşmiş kararlar ve gerekçeleri. Geliştirme boyunca güncel tutulur.
+
+**Neden:** Case teslim gereksinimi.
+
+---
+
+## D-11: Veritabanı: PostgreSQL
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Uygulama veritabanı PostgreSQL.
+
+**Neden:** Segment kuralları ve içerikler JSONB olarak saklanıp sorgulanabilir. Aynı kayıt iki kez
+oluşmadan eklenebilir (`ON CONFLICT`), koşullu sayım (`FILTER`) ve kısmi unique index desteği var.
+MySQL de çalışırdı ama JSON ve kısmi index tarafı daha zayıf.
+
+---
+
+## D-12: Kuyruk: Redis + Laravel Horizon
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Gönderimler Redis kuyruğu üzerinden, her kanal için ayrı kuyrukta işlenir. Worker'lar Horizon ile
+yönetilir. Kanal başına saniyede en fazla 100 mesaj sınırı Redis tabanlı rate limiter ile uygulanır.
+
+**Neden:** Laravel'in Redis tabanlı rate limiter'ı saniyede 100 sınırını hazır sağlıyor. Horizon kuyruk izleme
+ekranı veriyor. Veritabanı kuyruğu yüksek hacimde ve rate limit'te zayıf kalır.
+
+---
+
+## D-13: LLM çıktısı ekrana SSE ile akar
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Üretilen SMS ve email içeriği backend'den tarayıcıya Server-Sent Events ile stream edilir.
+
+**Neden:** Akış tek yönlü (sunucudan tarayıcıya) ve düz HTTP üzerinde çalışıyor. WebSocket ayrı bir sunucu ister, bu iş için fazla.
+
+---
+
+## D-14: Dashboard 1 saniyelik polling ile güncellenir
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Gönderim dashboard'u durumu saniyede bir sorgulayarak günceller.
+
+**Neden:** En az hareketli parça, kopan bağlantı sorunu yok. On binlerce satırda gruplu sayım hızlı. Canlı push gerekirse sonradan eklenebilir.
+
+---
+
+## D-15: Zamanlama veritabanında tutulur
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Gönderim zamanları veritabanında saklanır. Scheduler düzenli aralıklarla zamanı gelenleri kuyruğa alır.
+
+**Neden:** İptal ve kaydırma kolay olur, Redis yeniden başlasa da plan kaybolmaz, dashboard'da görünür.
+Kuyruğa gecikmeli job koymak iptal edilemez ve görünmez.
+
+---
+
+## D-16: Testler gerçek PostgreSQL'e karşı çalışır
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Backend testleri ayrı bir PostgreSQL test veritabanında çalışır, SQLite kullanılmaz.
+
+**Neden:** Postgres'e özgü sorgular kullanılacak. SQLite'ta geçip gerçek veritabanında kırılan testler olur.
+
+---
+
+## D-17: Tek docker compose dosyası
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Tek bir compose dosyası kullanılır. Bir `init` servisi bağımlılıkları kurar, migration'ları çalıştırır,
+veritabanı boşsa seed yapar. Ardından app, worker, scheduler, frontend, postgres ve redis kalkar.
+Kaynak kod container'a mount edilir. `vendor` ve `node_modules` Docker volume'da tutulur.
+
+**Neden:** Geliştirici makinesinde ve değerlendiricinin makinesinde aynı ortam olur. Volume'lar Windows'taki
+dosya paylaşımı yavaşlığını büyük ölçüde çözer.
+
+---
+
+## D-18: Retry ve aynı mesajın iki kez gitmesini engelleme
+
+**Durum:** Kabul edildi · 2026-11-28 (teknik seçimlerle birlikte onaylandı)
+
+**Karar:** Çift gönderime karşı dört katman:
+1. Her mesaj için tek satır: kampanya, gönderim, müşteri ve kanal üzerinde unique kısıt.
+2. Atomik sahiplenme: bir worker mesajı yalnızca durumu uygunsa tek bir `UPDATE` ile üzerine alır. Güncelleme olmazsa job hiçbir şey yapmadan biter.
+3. Provider'a mesaj kimliği idempotency key olarak gönderilir. Mock provider aynı key'i ikinci kez görünce mesajı tekrar göndermez, ilk sonucu döner.
+4. Onay endpoint'i durum kontrolü ve satır kilidiyle idempotent çalışır.
+
+Retry hata tipine göre yapılır:
+
+| Durum | Ne yapılır |
+|---|---|
+| Geçici hata (timeout, 5xx) | Aynı key ile, artan ve biraz rastgele bekleme süreleriyle tekrar (≈5 sn, 20 sn, 1 dk, 3 dk, 10 dk). En fazla 5 deneme |
+| Rate limit (429) | `Retry-After` kadar beklenir, deneme hakkından düşülmez |
+| Kalıcı hata (geçersiz numara veya email) | Tekrar denenmez, `failed` olur |
+| Worker çöktü, mesaj `sending`'de kaldı | Zamanlanmış bir temizlik job'ı belirli süre sonra mesajı tekrar kuyruğa koyar |
+
+Deneme sayısı veritabanında tutulur. Deneme hakkı biten mesajlar dashboard'dan yeniden denenebilir.
+
+**Neden:** "Gönderildi ama cevap timeout'a düştü" durumunda bile tekrar denemek güvenli olmalı. Laravel'de rate
+limiter'ın beklemeye aldığı job'lar da deneme hakkından düştüğü için deneme sayısını kendimiz tutuyoruz.
+
+---
+
+## D-19: Çoklu gönderimlerde alıcı listesi sabittir
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Bir kampanyanın bütün gönderimleri, onay anında belirlenen aynı alıcı listesine gider.
+
+**Neden:** Pazarlamacı metinleri ve alıcıları gönderimler başlamadan önce belirler (D-08).
+
+---
+
+## D-20: Satın alan kullanıcılar sonraki gönderimlerden çıkarılır ve pazarlamacıya bildirilir
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** İlk gönderimden sonraki her gönderimden önce alıcılar tekrar kontrol edilir. Arada ürünü satın
+almış olan kullanıcıya sonraki mesaj gönderilmez. Pazarlamacıya bu durum bildirilir. Örnek: "2. gönderim
+sırasında X kullanıcı ürünleri satın aldığı için mesaj gönderilmedi."
+
+**Neden:** Satın almış kişiye hatırlatma göndermek gereksiz ve kötü bir deneyim.
+
+**Not:** Mekanizma D-27'de, "satın aldı" tanımı D-28'de.
+
+---
+
+## D-21: Gönderim zamanlama modları
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Pazarlamacı kampanya için şu modlardan birini seçer:
+- **Hemen:** onaydan hemen sonra başlar.
+- **Planlı:** ileri bir tarih ve saatte başlar.
+- **Kullanım saatine göre:** her kullanıcıya, telefonunu en çok kullandığı saat aralıklarında gönderilir.
+
+Kullanıcıların telefon kullanım saatleri veritabanında dummy veri olarak bulunur. Gönderimler arası aralığı
+pazarlamacı serbestçe ayarlar.
+
+**Neden:** Mesajın kullanıcının telefona baktığı saatlerde gitmesi görülme ihtimalini artırır. Seçim kampanyanın
+türüne göre pazarlamacıya bırakılır.
+
+**Not:** Planlayıcının çalışma biçimi D-25'te.
+
+---
+
+## D-22: Gece saatlerinde gönderim yapılmaz
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Gönderim aralıkları kullanıcıların uyuduğu saatlere denk gelmemelidir. Gece vakitlerinde gönderim
+yapılmaz; bunun için ya bir gündüz penceresi ya da kullanıcıların telefon kullanım alışkanlıkları kullanılır.
+
+**Neden:** Gece giden bildirim görülmeyebilir ve kullanıcıyı rahatsız eder.
+
+**Not:** Sessiz saat varsayılanı D-25'te, 24 saat sınırıyla çakışma D-26'da.
+
+---
+
+## D-23: Emailde ürün gösterimi
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Emailde alıcının sepette bırakıp almadığı ürünlerden 3 tanesi gösterilir. 3'ten fazlaysa kalanlar
+bulanık bir "+N ürün" kartıyla belirtilir. Şimdilik en fazla 10 ürün dikkate alınır.
+
+**Neden:** Ürünü görsel olarak göstermek dikkat çeker ve kullanıcıyı yönlendirir. Bulanık kart, sepette
+daha fazla ürün olduğunu maili kalabalıklaştırmadan gösterir.
+
+**Not:** "+N ürün" görseli için şimdilik örnek görsel kullanılır (D-35).
+
+---
+
+## D-24: Tıklamalar sayılır; kampanya verimliliği dashboard'dan izlenir
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Mesajlardaki linklere yapılan tıklamalar kaydedilir. Pazarlamacı kampanyanın verimliliğini dashboard'dan takip eder.
+
+**Neden:** Pazarlamacı hangi kampanyanın ve hangi gönderimin işe yaradığını görebilmeli.
+
+**Not:** Takip mekanizması ve metrikler D-47'de.
+
+---
+
+## D-25: Her alıcı için ayrı gönderim zamanı
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:**
+- Planlayıcı her alıcının her mesajı için ayrı bir gönderim zamanı hesaplar. 1. mesaj, başlangıçtan sonraki ilk
+  uygun anda gider. Sonraki mesajlar, o kişinin bir önceki mesajından en az belirlenen aralık kadar sonraki ilk uygun anda gider.
+- "Uygun an" moda göre değişir:
+  - Hemen / Planlı: sessiz saatlerin dışı. Varsayılan 22:00–09:00, pazarlamacı değiştirebilir.
+  - Kullanım saatine göre: kişinin en aktif 3 saat diliminden sessiz saat dışında kalanlar. Kullanım verisi olmayan kişide gündüz saatleri.
+- Her mesajın zamanı veritabanında tutulur. Scheduler birkaç saniyede bir zamanı gelenleri kuyruğa alır.
+- Onaydan önce plan önizlemesi gösterilir: her gönderimin saatlere dağılımı, sessiz saate denk geldiği için kayan kişi sayısı, toplam süre.
+- Seed verisinde her kullanıcıya bir telefon kullanım profili atanır (sabahçı, öğlenci, akşamcı, gece kuşu gibi kalıplar, biraz rastgelelikle). Herkes Türkiye saatindedir.
+
+**Neden:** Sessiz saatler ve kullanım saatleri kişiden kişiye değiştiği için tek bir gönderim saati yetmez.
+Planlayıcı sadece girdilerden saat hesaplayan bir fonksiyon olduğu için kolay test edilir.
+
+---
+
+## D-26: Toplam süre 24 saati aşarsa uyarı gösterilir
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Sessiz saatlere kayma nedeniyle kampanyanın toplam süresi 24 saati aşarsa mesajlar atlanmaz.
+Önizlemede uyarı gösterilir, ne yapılacağına pazarlamacı karar verir (örneğin aralığı kısaltır).
+
+**Neden:** Mesajı sessizce atlamak erişimi düşürür. Karar kampanyanın sahibinde olmalı.
+
+---
+
+## D-27: Satın alanların atlanması: mekanizma
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:**
+- 2. ve sonraki mesajlar gönderilmeden hemen önce kişinin satın alma yapıp yapmadığı kontrol edilir. Yaptıysa mesaj atlanır.
+- Dashboard'daki gönderim kartında bildirim gösterilir. Örnek: "2. gönderim: 37 kullanıcı ürünü satın aldığı için atlandı."
+  Gönderim başlamadan önce de canlı gösterilir: "Şu ana kadar 37 kişi satın aldı, sonraki gönderimde atlanacak."
+- Mesajı aldıktan sonraki 48 saat içinde yapılan satın alma, kişinin aldığı son mesaja (gönderim ve kanal) yazılır.
+- Kontrol kampanya türüne uygun olmalıdır. Sistem yalnızca satın alınmayan ürün kampanyalarına göre tasarlanmaz.
+
+**Neden:** Satın almış kişiye hatırlatma gitmemeli. Aynı veri kampanya verimliliğinin ölçümünde de kullanılır.
+
+**Not:** Kampanya türüne göre kontrol D-37'de (kampanya hedefi).
+
+---
+
+## D-28: Kampanya ürünleri kullanıcı davranışından türetilir
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Kampanyalar, kullanıcının daha önce sepete eklediği veya gezdiği ürünlerden türetilen verilerle yapılabilir.
+Böyle bir kampanyada "satın aldı", kişinin bu ürünlerden birini satın alması demektir.
+
+**Neden:** Kişiye özel ürün göstermek ve dönüşümü ürün düzeyinde ölçmek.
+
+---
+
+## D-29: Segment kural yapısı ve alan kataloğu
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:**
+- Kural; `all` / `any` / `not` gruplarından ve üç koşul tipinden oluşan bir ağaçtır:
+  - `attribute`: müşteri alanı (ör. şehir = İstanbul).
+  - `event`: bir davranışın olup olmadığı, sayısı ya da toplam tutarı; filtre uygulanabilir (ör. son 30 günde satın alma yok).
+  - `sequence`: A olayından sonra B olayı gerçekleşmemiş (ör. sepete eklediği ürünü sonradan almamış).
+- Neyin sorgulanabileceğini **alan kataloğu** belirler: alanlar, olay tipleri, filtreler, izinli operatörler.
+  Yeni bir alan kataloğa bir satır eklemek, yeni bir koşul tipi tek bir sınıf yazmak demektir.
+- Sınırlar: en fazla 3 seviye iç içe grup, en fazla 20 koşul, zaman penceresi en fazla 365 gün.
+- İletişim izni kuralın parçası değildir; backend her kanal için ayrıca uygular.
+- Elle düzenlenen kural da Claude'un ürettiği kuralla aynı doğrulamadan geçer. Editör katalogdan beslenir, kişi sayısı canlı güncellenir.
+
+**Neden:** Farklı briefleri tek yapıyla ifade etmek (D-04). LLM çıktısının SQL'e dönüşmeden önce sınırlı ve
+doğrulanabilir bir yapıda kalması. İzin kuralın dışında olduğu için brief'teki bir ifade izin kontrolünü aşamaz.
+
+---
+
+## D-30: LLM çağrılarının yapısı
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Her kanal için ayrı bir LLM çağrısı yapılır. Bir kanalın bütün gönderim metinleri tek çağrıda üretilir.
+Backend metinlerin birbirinin aynısı olmadığını kontrol eder.
+
+**Neden:** Seçilmeyen kanal için çağrı yapılmaz, her kanalın kendi prompt'u ve şeması olur, tek bir kanal yeniden
+üretilebilir. Metinleri birlikte gören model gerçekten farklı metinler yazar.
+
+---
+
+## D-31: Tek kişiselleştirme kodu
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Önizleme, onay kontrolü ve gönderim aynı kişiselleştirme kodunu kullanır. Editörde örnek alıcı olarak
+"en uzun isimli alıcı" seçilebilir.
+
+**Neden:** Önizleme, onay kontrolü ve gönderim metni aynı kodla üretilir. Sınır sorunu onaya gelmeden görülür.
+
+**Not:** Ürün seçimi onayda sabitlenir, isimler ise gönderimde güncel veriden okunur (D-41). İsim onay ile gönderim
+arasında değişirse giden metin önizlemeden farklı olabilir; bu yüzden son metin gönderimden hemen önce yeniden kontrol edilir.
+
+---
+
+## D-32: Email HTML'i backend şablonuyla üretilir
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:**
+- Claude HTML yazmaz. Konu, önizleme metni, başlık, paragraflar ve buton metni gibi alanları JSON olarak üretir.
+  HTML'i backend kendi şablonundan oluşturur.
+- Ürün bloğu alıcının kendi verisinden gelir. Claude yalnızca bloğun kullanılıp kullanılmayacağına ve giriş cümlesine karar verir.
+- Linkleri Claude uydurmaz. URL'ler ürün verisinden ya da pazarlamacının girdiği kampanya linkinden gelir ve
+  izin verilen domain listesine göre kontrol edilir.
+- Ürün görselleri seed sırasında üretilir ve backend tarafından sunulur.
+- Değeri olmayan her değişkenin tanımlı bir davranışı vardır (örneğin ürün yoksa blok gizlenir).
+
+**Neden:** Email programlarında bozulmayan tutarlı bir tasarım. LLM'den script ya da bozuk HTML gelme riski olmaz.
+Alanlar tek tek düzenlenip doğrulanabilir. Demo dış bir servise bağımlı olmaz.
+
+---
+
+## D-33: Davranış simülatörü
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Mock ortamın bir parçası olarak bir simülatör eklenir. Teslim edilen mesajların bir kısmında belli bir
+gecikmeyle tıklama, tıklayanların bir kısmında satın alma üretir. Oranlar ayarlanabilir, testlerde sabit tutulur.
+Mock gelen kutusundaki linklere elle de tıklanabilir; bu tıklamalar gerçek takip yolundan geçer.
+
+**Neden:** Sahte kullanıcılar kendiliğinden tıklamaz ve satın almaz. Simülatör olmadan verimlilik ekranı ve
+satın alanların atlanması demoda görünmez.
+
+---
+
+## D-34: Demo için zaman hızlandırma
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** `DEMO_TIME_SCALE` ayarı eklenir. Compose'da 60 olur (kampanya takviminde 1 saat gerçekte 1 dakika),
+gerçek kullanımda 1. Plan kampanya takvimine göre hesaplanır ve gerçek zamana bu oranla sıkıştırılır.
+Ekranda hızlandırma etiketi görünür.
+
+**Neden:** Saatler süren bir kampanyanın demoda beklemeden gösterilebilmesi. Kodun geri kalanı gerçek saatle çalışmaya devam eder.
+
+---
+
+## D-35: "+N ürün" görseli sonraya bırakıldı
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Şimdilik örnek bir görsel kullanılır. Gerçek bulanık görselin üretimi sonra ele alınacak.
+
+**Neden:** Acil değil; MVP'yi geciktirmemek.
+
+---
+
+## D-36: Önce MVP
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Önce case'in fonksiyonel gereksinimleri baştan sona çalışır hale getirilir (MVP). Sonradan eklenen
+özellikler (çoklu gönderim, zamanlama modları, ürün bloğu, satın alanların atlanması, tıklama takibi, simülatör)
+MVP'den sonra eklenir. Veri modeli baştan bu özellikleri taşıyacak şekilde kurulur.
+
+**Neden:** Teslim süresi bir hafta. Zorunlu gereksinimler önce güvenceye alınır; veri modeli baştan doğru
+kurulduğu için sonraki özellikler büyük değişiklik gerektirmez.
+
+---
+
+## D-37: Kampanya hedefi ve ürün kaynağı
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Kampanyada iki ayar bulunur. Claude bunları brief'ten segment kuralıyla birlikte önerir, pazarlamacı
+değiştirebilir, backend katalogla doğrular.
+- **Ürün kaynağı:** kampanyada kişiye özel ürün olup olmadığı ve nereden geldiği. Seçenekler: sepette bırakılan,
+  gezilip alınmayan, ürün yok. Her alıcı için en fazla 10 ürün dikkate alınır (D-23); seçim onayda sabitlenir (D-41).
+- **Hedef:** kampanyanın amacı. Hem kimin sonraki gönderimden çıkarılacağına karar verirken hem dönüşüm ölçülürken kullanılır.
+
+| Kampanya türü | Ürün kaynağı | Hedef | Sonraki gönderimden çıkan |
+|---|---|---|---|
+| Sepet hatırlatması | sepette bırakılan | kampanya ürünlerinden birini almak | sepetindeki ürünü alan |
+| Gezilen ürün hatırlatması | gezilip alınmayan | kampanya ürünlerinden birini almak | gezdiği ürünü alan |
+| Genel indirim / geri kazanma | yok | herhangi bir satın alma | herhangi bir şey alan |
+| Kategori kampanyası | yok | o kategoriden satın alma | o kategoriden alan |
+| Bilgilendirme (duyuru, kargo vb.) | yok | hedef yok | kimse çıkmaz |
+
+Pazarlamacıya gösterilen bildirim de hedefe göre yazılır. Örnek: "2. gönderim: 37 kullanıcı hedefe ulaştığı
+(kampanya ürününü satın aldığı) için atlandı."
+
+**Neden:** Kampanyalar yalnızca satın alınmayan ürünler için yapılmaz (D-27). Kimin atlanacağı ve dönüşümün
+nasıl sayılacağı kampanya türüne göre değişmelidir.
+
+---
+
+## D-38: Sahte LLM en alt katmanda devreye girer
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Sahte LLM, LLM erişim arayüzü (`LlmClient`) seviyesinde devreye girer. Üstteki üretim, doğrulama,
+düzeltme ve akış kodu testlerde gerçek haliyle çalışır. Yalnızca Claude'a giden istek taklit edilir.
+
+**Neden:** Testler gerçek kodun davranışını doğrular. Sahte katmanda iş mantığı bulunmaz.
+
+---
+
+## D-39: Claude'a verilen şema ile backend doğrulaması aynı JSON Schema'dan gelir
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Claude'a tool şeması olarak verilen JSON Schema ile backend'deki yapı doğrulaması aynı dosyadan gelir.
+Alanın gerçekten var olup olmadığı, operatörün uygun olup olmadığı gibi anlam kontrolleri ayrıca katalogla yapılır.
+İleride bir revizyon gerekirse (örneğin Claude tarafında bir şema kısıtı çıkarsa) duruma göre yeniden değerlendirilir.
+
+**Neden:** Claude'a anlatılan yapı ile backend'in beklediği yapı hiçbir zaman ayrışmaz.
+
+---
+
+## D-40: Doğrulama geçmezse Claude bir kez düzeltmeyi dener
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Doğrulama hataları Claude'a geri gönderilir ve bir kez düzeltmesi istenir. İkinci denemede de geçmezse
+hatalar ekranda işaretlenir ve pazarlamacı kendisi düzeltir.
+
+**Neden:** Çoğu hata (örneğin fazla uzun bir metin) Claude tarafından kolayca düzeltilir. Sınırsız deneme ise
+maliyet ve bekleme yaratır.
+
+---
+
+## D-41: Mesaj metni saklanmaz; onayda alıcı listesi ve ürün seçimi sabitlenir
+
+**Durum:** Kabul edildi · 2026-11-28 (C seçeneğiyle revize edildi)
+
+**Karar:**
+- Mesaj metni gönderim anında hazırlanır, uygulamanın veritabanına kaydedilmez.
+- Onay anında `campaign_recipients` tablosuna kampanya başına kişi başına bir satır yazılır: alıcı ve o kişi için
+  seçilen kampanya ürünlerinin kimlikleri (en fazla 10). İsimler kopyalanmaz, gönderimde `customers` tablosundan okunur.
+- Gönderim kaydı (`deliveries`) yalnızca durum, deneme bilgisi ve referansları tutar: içerik versiyonu ve alıcı.
+- Gönderimde metin sabitlenmiş ürünlerle ve güncel isimle üretilir. Böylece onaydaki kontrolle aynı sonucu verir,
+  retry'da da aynı metin gider.
+- Metin gönderimden hemen önce son haliyle yeniden limit kontrolünden geçer. Sınırı aşarsa kesilmez veya
+  değiştirilmez; gönderilmez ve nedeniyle birlikte raporlanır (kural 5). Bu yalnızca isim değişirse ya da bir kod hatasında olur.
+- Hedef kontrolü (D-37) sabitlenmiş ürün listesini kullanır.
+- İçerik kaydında şablon versiyonu tutulur. Şablon kodu sonradan değişse de bir mesajın hangi şablon versiyonuyla üretildiği bilinir.
+- Mock provider dış bir sağlayıcıyı taklit ettiği için kendisine gelen mesajı kendi tablosunda tutar (gelen kutusu
+  ve idempotency için). Uygulamanın veritabanı bu tabloyu kullanmaz.
+
+**Neden:** Veritabanı mükerrer kayıtla dolmaz; metin de isimler de kopyalanmaz. Ürün listesi hiçbir tabloda hazır
+durmuyor, olaylardan hesaplanıyor; onu kaydetmek bir kopya değil, onay anında yapılan seçimin kaydıdır. Onaylanan
+mesajlar sonradan kendiliğinden düşmez ve hedef kontrolü sabit bir ürün listesine dayanır.
+
+**Değerlendirilen seçenekler:**
+- A: Her mesajın metnini saklamak. Kesin kayıt sağlar ama 20 bin müşteride yaklaşık 400 MB ham HTML eder ve şablon her mailde tekrar eder.
+- B: Sadece içerik referansı tutup her şeyi gönderimde güncel veriden üretmek. En az yeri kaplar ama ürün listesi
+  zamanla değiştiği için onaylanmış mesajlar gönderimde düşebilir ve hedef kontrolü belirsizleşir.
+
+**Etkisi:** Bir müşterinin ismi onay ile gönderim arasında değişirse giden metin önizlemeden farklı olabilir; son kontrol limit sorunlarını yakalar.
+
+---
+
+## D-42: Retry zamanlama tablosu üzerinden çalışır
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Geçici bir hatada mesaj `retry_wait` durumuna alınır ve gönderim zamanı bekleme süresi kadar ileri alınır.
+Dispatcher onu zamanı gelince tekrar kuyruğa koyar. Laravel'in kendi retry mekanizması kullanılmaz.
+
+**Neden:** Zamanlama ve retry için tek bir mekanizma olur. Redis yeniden başlasa da bekleyen retry'lar kaybolmaz.
+Deneme sayısı veritabanında kalır (D-18).
+
+---
+
+## D-43: Dispatcher satırları `FOR UPDATE SKIP LOCKED` ile alır
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Zamanı gelen mesajlar, başka bir sürecin kilitlediği satırları atlayan `FOR UPDATE SKIP LOCKED` sorgusuyla seçilir.
+
+**Neden:** Birden fazla scheduler ya da worker aynı satırı aynı anda alamaz.
+
+---
+
+## D-44: Mock provider ayrı bir compose servisi
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Mock provider aynı kod tabanında ama ayrı bir süreç ve portta, kendi tablosuyla çalışır. Uygulamanın
+diğer modüllerini kullanmaz. Uygulama ona HTTP üzerinden bağlanır.
+
+**Neden:** Sağlayıcının gecikmesi ve timeout'ları API'yi yavaşlatmaz. Sistemler arasındaki sınır gerçekçi olur.
+Gerçek bir sağlayıcıya geçmek için URL'yi değiştirmek yeter.
+
+---
+
+## D-45: Frontend bileşen kütüphanesi: PrimeVue
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Arayüz bileşenleri için PrimeVue kullanılır.
+
+**Neden:** Adım adım sihirbaz, tarih-saat seçici, tablo ve dialog gibi bileşenler hazır gelir. Bir haftalık sürede
+arayüz bileşeni yazmakla vakit kaybedilmez.
+
+---
+
+## D-46: `/metrics` Prometheus formatında
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** `/metrics` endpoint'i Prometheus metin formatında yanıt verir. Dashboard için ayrıca JSON veren bir
+istatistik endpoint'i bulunur.
+
+**Neden:** Standart bir format, Grafana gibi araçlara doğrudan bağlanabilir. Ekip Prometheus'u bu projede deneyimlemek istiyor.
+
+---
+
+## D-47: Tıklama takibi
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:**
+- Mesajlardaki linkler takip için kısa yönlendirme linklerine çevrilir. Her kısa kod tek bir mesaja ve linke
+  karşılık gelir, linkte kişisel veri bulunmaz. Tıklama kaydedilir, kişi asıl hedefe yönlendirilir.
+- Link olabildiğince kısa tutulur (kısa alan adı ve kısa kod).
+- SMS'teki link 160 karakter hesabına dahildir.
+- Dashboard'da kampanya, gönderim ve kanal bazında şunlar gösterilir: gönderilen, tıklayan kişi sayısı, tıklama
+  oranı, hedefe ulaşan, dönüşüm oranı, ciro.
+
+**Neden:** Pazarlamacı kampanyanın verimliliğini izleyebilmeli (D-24). SMS'te her karakter önemli olduğu için link kısa olmalı.
+
+---
+
+## D-48: Git akışı
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:**
+- Uzak depo açılırsa private olur.
+- `main` en sona kalır. `develop` ana geliştirme dalıdır.
+- Her modül `develop`'tan açılan ayrı bir dalda geliştirilir ve bitince `develop`'a birleştirilir.
+- AI asistanı commit dahil hiçbir git işlemini onay almadan yapmaz.
+
+**Neden:** Kullanıcı tercihi. Değişikliklerin kontrolü geliştiricide kalır.
+
+---
+
+## D-49: Seed başlangıçta 500 müşteri
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** İlk seed 500 müşteriyle başlar. Gerektiğinde (örneğin yük testi için) artırılır.
+
+**Neden:** Geliştirme sırasında kurulum hızlı olur. Büyük veri şimdilik gereksiz.
+
+---
+
+## D-50: Modül yapısı ve geliştirme sırası
+
+**Durum:** Kabul edildi · 2026-11-28 (M1 düzeltmesiyle birlikte onaylandı)
+
+**Karar:** Alan mantığı `app/Domain/<Modül>` altında bulunur, controller'lar ince kalır. Modüller:
+
+| Modül | Sorumluluk |
+|---|---|
+| Catalog | Neyin sorgulanabileceği ve hangi değişkenlerin kullanılabileceği |
+| Segment | Kuralı okuma, doğrulama, sorguya çevirme, kişi sayma |
+| Llm | Sağlayıcıdan bağımsız LLM erişimi (Anthropic ve sahte istemci) |
+| Generation | Brief'ten kural ve içerik üretme, doğrulama, düzelttirme, akış |
+| Content | İçerik yapısı, doğrulama, kişiselleştirme, email HTML'i |
+| Campaign | Kampanya aşamaları, onay, iptal |
+| Scheduling | Kimin hangi mesajı ne zaman alacağı, zamanı gelenleri kuyruğa alma |
+| Delivery | Gönderim, rate limit, hata sınıflandırma, retry, takılı mesaj kurtarma |
+| MockProvider | Sahte SMS ve email sağlayıcısı (ayrı servis, D-44) |
+| Monitoring | Sağlık, metrikler, dashboard verisi |
+| Engagement (MVP sonrası) | Tıklama takibi, hedef kontrolü, simülatör |
+
+Geliştirme sırası:
+- **MVP:** M0 altyapı → M1 veri modeli ve seed → M2 Catalog ve Segment → M3 Llm ve segment üretimi → M4 kitle
+  ekranları → M5 içerik üretimi → M6 içerik ve onay ekranları → M7 MockProvider → M8 onay, zamanlama ve gönderim →
+  M9 izleme ve dashboard → M10 MVP kapanışı.
+- **MVP sonrası:** P1 çoklu gönderim ve planlayıcı → P2 ürün kaynağı ve ürün bloğu → P3 hedef, atlama, bildirim,
+  satın alma simülasyonu → P4 tıklama takibi ve verimlilik ekranı → P5 kullanım saatine göre gönderim → P6 "+N" görseli.
+
+**Neden:** Modüller bağımlılık sırasına göre ilerler. Her modülün sonunda gösterilebilir bir çıktı olur.
+
+---
+
+## D-51: Ortak kurallar CONTRIBUTING.md'de
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Ekibin altın kuralları ve git akışı `CONTRIBUTING.md`'de tutulur. `CLAUDE.md` bu dosyayı içe aktarır ve
+yalnızca AI asistanına özel çalışma talimatlarını ekler.
+
+**Neden:** Kurallar tek bir yerde durur. İnsan geliştiriciler ve AI asistanı aynı kurallara uyar.
+
+---
+
+## D-52: Kod, veri modeli ve ekip kuralları İngilizce
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Kod (tanımlayıcılar, yorumlar, test adları), veri modeli (tablolar, kolonlar, enum değerleri), segment
+kuralları ve katalog anahtarları, API alanları, commit mesajları, dal adları, `CONTRIBUTING.md` ve `CLAUDE.md` İngilizce yazılır.
+
+**Neden:** Ekipte Türkiye dışından geliştiriciler olabilir.
+
+---
+
+## D-53: Commit mesajı formatı: Conventional Commits
+
+**Durum:** Kabul edildi · 2026-11-28 (İngilizce kararıyla birlikte onaylandı)
+
+**Karar:** Commit mesajları İngilizce ve `<type>(<scope>): <summary>` biçiminde yazılır. Örnek:
+`feat(segment): add rule validator`. Ayrıntı `CONTRIBUTING.md`'de.
+
+**Neden:** Hangi değişikliğin hangi modüle ait olduğu geçmişte tek bakışta görünür.
+
+---
+
+## D-54: README ve DECISIONS iki dilde
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** `README.md` ve `DECISIONS.md` İngilizce, `README.tr.md` ve `DECISIONS.tr.md` Türkçe tutulur. Her dosyanın
+başında diğer dildeki versiyona link bulunur. İki versiyon aynı değişiklikte birlikte güncellenir.
+
+**Neden:** Ekipte Türkiye dışından geliştiriciler olabilir; Türkçe versiyon da korunur. Case teslimi `README.md` ve
+`DECISIONS.md` dosya adlarını bekliyor.
+
+---
+
+## D-55: Arayüz ve kampanya içeriği Türkçe; prompt'lar İngilizce
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Pazarlamacının kullandığı arayüz ve üretilen kampanya metinleri (SMS, email) Türkçedir. Claude'a giden
+prompt'lar İngilizce yazılır ve çıktının Türkçe olması açıkça istenir.
+
+**Neden:** Pazarlamacılar ve müşteriler Türk. Prompt'ları ise ekipteki herkes okuyup düzenleyebilmeli.
+
+---
+
+## D-56: Backend hata kodu ve parametre döndürür
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Kullanıcıya gösterilecek hatalarda backend metin yerine bir kod ve parametreler döndürür. Örnek:
+`sms_too_long` ve `{affected_recipients: 8, limit: 160, longest: 167, shorten_by: 7}`. Arayüz bunu Türkçe cümleye
+çevirir (D-07). Arayüz metinleri tek bir dosyada toplanır. Şimdilik çeviri kütüphanesi eklenmez.
+
+**Neden:** Backend dilden bağımsız kalır, arayüz metinleri tek yerden yönetilir ve ihtiyaç oluşmadan genel amaçlı
+altyapı kurulmaz (kural 3).
+
+---
+
+## D-57: Prometheus sunucusu M9'da compose'a eklenir; Grafana şimdilik yok
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** M9'da compose'a `/metrics` endpoint'ini okuyan ayrı bir Prometheus servisi eklenir. Grafana şimdilik eklenmez.
+
+**Neden:** Ekip Prometheus'u öğrenmek istiyor; metrikleri sorgulamak için Prometheus'un kendi arayüzü yeterli. Gerekirse Grafana sonra eklenir.
+
+---
+
+## D-58: `.gitattributes` ile LF satır sonları
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Depoda `* text=auto eol=lf` satırını içeren bir `.gitattributes` dosyası bulunur. Metin dosyaları hem depoda
+hem her çalışma kopyasında LF satır sonu kullanır.
+
+**Neden:** Bazı makinelerde `core.autocrlf=true` ayarı var (Git for Windows'un varsayılanı); bu ayar dosyaları CRLF
+ile açar. CRLF satır sonlu shell script'leri Linux container'larında çalışmaz.
+
+---
+
+## D-59: M0 sürümleri ve araçları
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:**
+
+| Bileşen | Sürüm |
+|---|---|
+| PHP | 8.5 |
+| Laravel | 13 |
+| PostgreSQL | 18 |
+| Redis | 8.10 |
+| Node (container içinde) | 26 (aktif LTS) |
+| nginx | 1.30 (kararlı dal) |
+| Laravel Horizon | 5.x |
+| Frontend | create-vue ile oluşturulur: Vue 3.5, Vite 8, Vue Router 5, Pinia 4, Vitest 5; TypeScript sürümünü create-vue seçer. PrimeVue 5 M4'te gelir |
+
+- Redis istemcisi: phpredis eklentisi.
+- PHP eklentileri Dockerfile'da `install-php-extensions` ile kurulur.
+- Kod stili: Pint (backend), ESLint ve Prettier (frontend).
+- Backend testleri: PHPUnit.
+
+**Neden:** PHP (8.6.0), PostgreSQL (19.0) ve Redis'in (8.12.0) en yeni sürümleri iki haftadan kısa süre önce çıktı; bir
+önceki sürümler olgun ve hâlâ destekleniyor. phpredis Laravel'in varsayılan Redis istemcisi ve saf PHP olan predis'ten
+daha hızlı. `install-php-extensions` eklentileri gerektirdikleri sistem paketleriyle birlikte tek satırda kurar; elle
+kurulumdan daha kısa ve daha az kırılgan. Ortak kod stili ekibin kodunu tutarlı tutar. PHPUnit Laravel'in varsayılan test aracı.
+
+---
+
+## D-60: Laravel Sanctum ile kimlik doğrulama
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:** Laravel Sanctum kurulur ve küçük bir giriş sistemi yapılır. Kimliği doğrulanmamış API istekleri reddedilir.
+
+**Neden:** Sisteme yetkisiz erişim olmamalı.
+
+**Not:** Sanctum'un hangi modda kullanılacağı, hangi endpoint'lerin açık kalacağı, kullanıcıların nasıl oluşturulacağı
+ve işin hangi modüle ait olduğu henüz açık konu.
+
+---
+
+## Açık konular
+
+Bu başlıklar konuşuldu ama henüz karar verilmedi:
+
+- Kimlik doğrulama ayrıntıları: Sanctum modu (SPA cookie ya da token), açık kalacak endpoint'ler, kullanıcıların nasıl oluşturulacağı, modül yerleşimi
+- `make` komutunun Windows'ta bulunmaması
