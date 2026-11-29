@@ -35,7 +35,12 @@ Before starting a change, read the related decisions in `DECISIONS.md` (rule 1).
 - PHP, Composer and artisan commands run inside Docker containers, not on the host.
 - Some developer machines (Windows) have no `make`; Makefile targets wrap plain `docker compose` commands.
 - Tests use the fake LLM. Tests never call the real Anthropic API or a real message provider (D-03, D-38).
-- Commands will be added here once the infrastructure module (M0) is done.
+- Start, stop and test commands are in the Commands section of `README.md`. Run one-off backend commands with
+  `docker compose run --rm app <command>` and frontend commands with `docker compose run --rm frontend <command>`.
+- Format before committing: `docker compose run --rm app vendor/bin/pint` and `docker compose run --rm frontend npm run format`.
+- `backend/vendor` and `frontend/node_modules` live in Docker volumes, not on the host.
+- The Laravel skeleton ships `backend/CLAUDE.md` and `backend/AGENTS.md` (Laravel Boost setup that installs PHP on the
+  host); they were removed because everything runs in Docker (D-17). Do not re-add them.
 
 ## Invariants
 

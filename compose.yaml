@@ -1,0 +1,92 @@
+name: smart-campaign-composer
+
+x-php: &php
+  image: smart-campaign-composer-php:local
+  build: ./docker/php
+  volumes:
+    - ./backend:/var/www/backend
+    - backend_vendor:/var/www/backend/vendor
+
+x-after-init: &after-init
+  init:
+    condition: service_completed_successfully
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: scc
+      POSTGRES_USER: scc
+      POSTGRES_PASSWORD: scc
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scc -d scc"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8.10-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # One-shot: dependencies, .env, migrations and seed (D-17). The services below wait for it.
+  init:
+    <<: *php
+    command: ["scc-init"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  app:
+    <<: *php
+    depends_on: *after-init
+
+  horizon:
+    <<: *php
+    command: ["php", "artisan", "horizon"]
+    depends_on: *after-init
+
+  scheduler:
+    <<: *php
+    command: ["php", "artisan", "schedule:work"]
+    depends_on: *after-init
+
+  nginx:
+    image: nginx:1.30-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./backend/public:/var/www/backend/public:ro
+    depends_on:
+      - app
+
+  frontend:
+    image: node:26-slim
+    working_dir: /app
+    entrypoint: ["sh", "/usr/local/bin/scc-frontend-entrypoint"]
+    command: ["npm", "run", "dev"]
+    environment:
+      API_PROXY_TARGET: http://nginx
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+      - ./docker/node/entrypoint.sh:/usr/local/bin/scc-frontend-entrypoint:ro
+    depends_on:
+      - nginx
+
+volumes:
+  postgres_data:
+  backend_vendor:
+  frontend_node_modules:

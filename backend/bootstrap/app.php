@@ -1,0 +1,44 @@
+<?php
+
+use App\Http\ApiError;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Configuration\Exceptions;
+use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Http\Request;
+
+return Application::configure(basePath: dirname(__DIR__))
+    ->withRouting(
+        web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
+        commands: __DIR__.'/../routes/console.php',
+        health: '/health',
+    )
+    ->withMiddleware(function (Middleware $middleware): void {
+        // Sanctum SPA mode: requests from the frontend origin are authenticated with the session cookie (D-61).
+        $middleware->statefulApi();
+    })
+    ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+        );
+
+        // User-facing API errors are a code plus parameters; the UI turns them into text (D-56).
+        $exceptions->render(function (AuthenticationException $e, Request $request) {
+            if ($request->is('api/*')) {
+                return ApiError::response('unauthenticated', status: 401);
+            }
+        });
+
+        $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
+            if ($request->is('api/*')) {
+                return ApiError::response(
+                    'too_many_attempts',
+                    ['retry_after' => (int) ($e->getHeaders()['Retry-After'] ?? 60)],
+                    429,
+                    $e->getHeaders(),
+                );
+            }
+        });
+    })->create();

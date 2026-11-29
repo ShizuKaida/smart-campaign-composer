@@ -1,0 +1,114 @@
+# Smart Campaign Composer
+
+**Dil:** Türkçe · [English](README.md)
+
+Pazarlamacı bir kampanya brief'i yazar; Claude hedef kitle kuralını ve seçilen kanallar için SMS ve email metinlerini
+çıkarır; pazarlamacı metinleri düzenleyip onaylar; mesajlar kuyruk üzerinden mock bir sağlayıcıya gönderilir; gönderim
+durumu ve kampanya verimliliği bir dashboard'dan izlenir. Gerçek kişilere mesaj gitmez: kullanıcılar sahte, gönderim mock.
+
+**Durum:** geliştirme sürüyor. Altyapı modülü (M0) bitti; kampanya özellikleri henüz yapılmadı
+(bkz. [Henüz yapılmayanlar](#henüz-yapılmayanlar)).
+
+## Gereksinimler
+
+- Docker Compose v2 ile Docker (Docker Engine 29.9 ve Compose 5.7 ile doğrulandı)
+- Boş `8080` ve `5173` portları
+- `make` isteğe bağlı: aşağıdaki her hedefin düz bir `docker compose` karşılığı var
+
+## Kurulum ve çalıştırma
+
+```sh
+docker compose up --build
+```
+
+İlk açılışta PHP imajı oluşturulur, Composer ve npm bağımlılıkları kurulur, `backend/.env.example` dosyasından yeni bir
+uygulama anahtarıyla `backend/.env` oluşturulur, migration'lar çalışır ve demo kullanıcı eklenir. Sonraki açılışlarda
+zaten hazır olan adımlar atlanır.
+
+| Adres | Ne |
+|---|---|
+| http://localhost:5173 | Frontend; şimdilik backend'in ayakta olup olmadığını gösteriyor |
+| http://localhost:8080/health | Backend sağlık kontrolü |
+| http://localhost:8080/horizon | Horizon kuyruk paneli (giriş gerekir) |
+
+**Demo giriş:** `marketer@example.com` / `password` (`backend/.env` içindeki `DEMO_USER_EMAIL` ve `DEMO_USER_PASSWORD`).
+Giriş ekranı M4'te gelecek; o zamana kadar giriş API'si `POST /api/login`.
+
+## Komutlar
+
+| make | make olmadan | Ne yapar |
+|---|---|---|
+| `make up` | `docker compose up --build` | Bütün sistemi başlatır |
+| `make down` | `docker compose down` | Durdurur |
+| `make fresh` | `docker compose down -v` ardından `docker compose up --build` | Veri volume'larını silip temiz bir başlangıç yapar |
+| `make test` | aşağıdaki iki komut | Bütün testleri çalıştırır |
+| `make test-backend` | `docker compose run --rm app php artisan test` | Backend testleri (PHPUnit, ayrı bir PostgreSQL test veritabanında) |
+| `make test-frontend` | `docker compose run --rm frontend npm run test:unit -- --run` | Frontend birim testleri (Vitest) |
+
+Testler API key istemez ve mesaj göndermez.
+
+## Mimari özeti
+
+```
+tarayıcı ──▶ frontend (Vite, :5173) ──proxy /api, /sanctum, /health──▶ nginx (:8080) ──▶ app (Laravel, php-fpm)
+                                                                                           │
+                                          horizon (kuyruk worker'ları) ◀── redis ◀─────────┤
+                                          scheduler ───────────────────────────────────────┤
+                                                                                           ▼
+                                                                                        postgres
+```
+
+| Servis | Görevi |
+|---|---|
+| `postgres` | PostgreSQL 18: uygulama veritabanı `scc` ve test veritabanı `scc_test` |
+| `redis` | Redis 8.10: kuyruklar ve cache |
+| `init` | Tek seferlik kurulum: bağımlılıklar, `.env`, migration'lar, seed. Aşağıdaki servisler onu bekler |
+| `app` | PHP 8.5 üzerinde Laravel 13 API (php-fpm) |
+| `nginx` | API'yi 8080 portundan sunar |
+| `horizon` | Laravel Horizon kuyruk worker'ları |
+| `scheduler` | Laravel scheduler |
+| `frontend` | 5173 portunda Vue 3 + TypeScript geliştirme sunucusu |
+
+| Klasör | İçerik |
+|---|---|
+| `backend/` | Laravel API |
+| `frontend/` | Vue uygulaması |
+| `docker/` | PHP imajı, init betiği, nginx ayarı, PostgreSQL init betiği, frontend başlangıç betiği |
+
+Frontend API isteklerini proxy'ler; böylece tarayıcı frontend'i ve API'yi aynı adreste görür. Giriş, Laravel
+Sanctum'un SPA modunda session cookie ile yapılır (D-61).
+
+## Mevcut özellikler
+
+- Bütün sistem tek komutla kalkar; `init` servisi bağımlılıkları, ayarları, migration'ları ve seed verisini hazırlar.
+- `/health` adresinde backend sağlık kontrolü.
+- CSRF korumalı oturum girişi: `POST /api/login`, `POST /api/logout`, `GET /api/me`. Diğer bütün API endpoint'leri
+  giriş ister. Giriş denemeleri dakikada 5 ile sınırlı.
+- Giriş hataları, oturumsuz istekler ve deneme sınırı için API hataları kod ve parametre olarak döner, örneğin
+  `{"error": {"code": "invalid_credentials", "params": {}}}`.
+- Horizon çalışıyor; paneli yalnızca giriş yapmış kullanıcıya açık.
+- Frontend, backend'e ulaşılıp ulaşılamadığını gösteriyor.
+- Testler: 9 backend testi ve 3 frontend testi.
+
+## Henüz yapılmayanlar
+
+- Giriş ekranı ve kampanya sihirbazı ekranları (M4, M6)
+- Müşteriler, ürünler, davranış olayları ve seed verisinin geri kalanı (M1)
+- Segment kuralları, alan kataloğu ve kişi sayımı (M2)
+- Claude entegrasyonu ve sahte LLM (M3, M5)
+- Mock SMS ve email sağlayıcısı (M7)
+- Onay, zamanlama, kuyrukla gönderim, rate limit ve retry (M8)
+- Dashboard, `/health/ready`, `/metrics` ve Prometheus sunucusu (M9)
+- MVP'den sonrası için planlananlar: çoklu gönderim, planlayıcı, ürün bloğu, satın alanların atlanması, tıklama takibi,
+  davranış simülatörü (P1–P6)
+- `make` Windows'ta varsayılan olarak yok; orada "make olmadan" sütunundaki komutları kullanın
+
+Planın tamamı [DECISIONS.tr.md](DECISIONS.tr.md) dosyasında (D-50).
+
+## Dokümanlar
+
+| Dosya | İçerik |
+|---|---|
+| [DECISIONS.tr.md](DECISIONS.tr.md) | Kararlar ve gerekçeleri |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Ortak kurallar ve git akışı |
+| [CLAUDE.md](CLAUDE.md) | AI asistanı için talimatlar |

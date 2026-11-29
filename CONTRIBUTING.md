@@ -73,5 +73,12 @@ Before delivery, verify `docker compose up` and `make test` in a clean environme
 
 ## Development environment
 
-Everything runs in Docker; PHP or Composer on the host is not required.
-Commands will be added here and to `README.md` once the infrastructure module (M0) is done.
+Everything runs in Docker; PHP, Composer or Node on the host are not required.
+Start, stop and test commands are in the Commands section of `README.md`.
+
+Format code before committing:
+
+```sh
+docker compose run --rm app vendor/bin/pint
+docker compose run --rm frontend npm run format
+```
