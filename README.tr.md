@@ -6,8 +6,8 @@ Pazarlamacı bir kampanya brief'i yazar; Claude hedef kitle kuralını ve seçil
 çıkarır; pazarlamacı metinleri düzenleyip onaylar; mesajlar kuyruk üzerinden mock bir sağlayıcıya gönderilir; gönderim
 durumu ve kampanya verimliliği bir dashboard'dan izlenir. Gerçek kişilere mesaj gitmez: kullanıcılar sahte, gönderim mock.
 
-**Durum:** geliştirme sürüyor. Altyapı (M0) ile veri modeli ve seed verisi (M1) bitti; kampanya özellikleri henüz
-yapılmadı (bkz. [Henüz yapılmayanlar](#henüz-yapılmayanlar)).
+**Durum:** geliştirme sürüyor. Altyapı (M0), veri modeli ve seed verisi (M1) ve segment motoru (M2) bitti; ekranlar,
+Claude entegrasyonu ve gönderim henüz yapılmadı (bkz. [Henüz yapılmayanlar](#henüz-yapılmayanlar)).
 
 ## Gereksinimler
 
@@ -103,12 +103,17 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
 - Frontend, backend'e ulaşılıp ulaşılamadığını gösteriyor.
 - Müşteriler, ürünler, davranış olayları (ürün görüntüleme, sepete ekleme), kalemleriyle siparişler ve telefon kullanım
   profilleri için veri modeli ve yukarıda anlatılan seed verisi.
-- Testler: 17 backend testi ve 3 frontend testi.
+- Segment motoru: kurallar, `attribute`, `event` ve `sequence` koşulları içeren grupların (`all`, `any`, `none`)
+  oluşturduğu JSON ağaçlarıdır (D-67). Kural önce bir JSON Schema'ya ve alan kataloğuna göre kontrol edilir, sonra
+  parametreleri bağlanmış bir veritabanı sorgusuna çevrilir; kural metni hiçbir zaman SQL olarak çalıştırılmaz.
+  - `GET /api/catalog`: alanlar, operatörler, olaylar, filtreler, sınırlar, 81 il ve ürün kategorileri.
+  - `{"rule": ...}` ile `POST /api/segments/preview`: normalize edilmiş kural ve kitle büyüklüğü (`total`, `sms`,
+    `email`) ya da her sorunu yolu ve koduyla listeleyen bir 422 hatası.
+- Testler: 52 backend testi ve 3 frontend testi.
 
 ## Henüz yapılmayanlar
 
 - Giriş ekranı ve kampanya sihirbazı ekranları (M4, M6)
-- Segment kuralları, alan kataloğu ve kişi sayımı (M2)
 - Claude entegrasyonu ve sahte LLM (M3, M5)
 - Mock SMS ve email sağlayıcısı (M7)
 - Onay, zamanlama, kuyrukla gönderim, rate limit ve retry (M8)

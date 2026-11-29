@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://smart-campaign-composer.local/schemas/segment-rule.schema.json",
+  "title": "Segment rule",
+  "description": "Audience rule for a campaign (D-67). This file only describes the structure; which fields, events and values exist is defined by the field catalog (D-68, D-69).",
+  "$ref": "#/$defs/group",
+  "$defs": {
+    "node": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["group", "attribute", "event", "sequence"] }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "group" } } }, "then": { "$ref": "#/$defs/group" } },
+        { "if": { "properties": { "type": { "const": "attribute" } } }, "then": { "$ref": "#/$defs/attribute" } },
+        { "if": { "properties": { "type": { "const": "event" } } }, "then": { "$ref": "#/$defs/event" } },
+        { "if": { "properties": { "type": { "const": "sequence" } } }, "then": { "$ref": "#/$defs/sequence" } }
+      ]
+    },
+    "group": {
+      "description": "all: every child matches; any: at least one child matches; none: no child matches.",
+      "type": "object",
+      "required": ["type", "match", "children"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "group" },
+        "match": { "enum": ["all", "any", "none"] },
+        "children": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/node" } }
+      }
+    },
+    "attribute": {
+      "description": "A customer field compared with a value, e.g. city in [\"İstanbul\"] or age between [25, 40].",
+      "type": "object",
+      "required": ["type", "field", "op", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "attribute" },
+        "field": { "type": "string" },
+        "op": { "enum": ["eq", "gt", "gte", "lt", "lte", "between", "in", "not_in"] },
+        "value": {}
+      }
+    },
+    "event": {
+      "description": "How often a behavior happened in the last within_days days, or its total amount. 'Never' is count eq 0.",
+      "type": "object",
+      "required": ["type", "event", "within_days", "aggregate", "op", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "event" },
+        "event": { "type": "string" },
+        "within_days": { "type": "integer" },
+        "filters": { "$ref": "#/$defs/filters" },
+        "aggregate": { "enum": ["count", "total_amount"] },
+        "op": { "enum": ["eq", "gt", "gte", "lt", "lte"] },
+        "value": { "type": "number" }
+      }
+    },
+    "sequence": {
+      "description": "The first event happened in the last within_days days and was not followed by the second event.",
+      "type": "object",
+      "required": ["type", "first", "not_followed_by"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "sequence" },
+        "first": {
+          "type": "object",
+          "required": ["event", "within_days"],
+          "additionalProperties": false,
+          "properties": {
+            "event": { "type": "string" },
+            "within_days": { "type": "integer" },
+            "filters": { "$ref": "#/$defs/filters" }
+          }
+        },
+        "not_followed_by": {
+          "type": "object",
+          "required": ["event", "same_product"],
+          "additionalProperties": false,
+          "properties": {
+            "event": { "type": "string" },
+            "same_product": { "type": "boolean" },
+            "within_days": { "type": "integer" }
+          }
+        }
+      }
+    },
+    "filters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "categories": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "product_ids": { "type": "array", "minItems": 1, "items": { "type": "integer" } }
+      }
+    }
+  }
+}

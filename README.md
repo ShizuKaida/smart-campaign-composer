@@ -6,8 +6,8 @@ A marketer writes a campaign brief; Claude derives the audience rule and the SMS
 channels; the marketer edits and approves them; messages go through a queue to a mock provider; delivery status and
 campaign performance are tracked on a dashboard. No message reaches real people: users are fake and sending is mocked.
 
-**Status:** in development. The infrastructure (M0) and the data model with seed data (M1) are done; the campaign
-features are not built yet (see [Not implemented yet](#not-implemented-yet)).
+**Status:** in development. The infrastructure (M0), the data model with seed data (M1) and the segment engine (M2)
+are done; the screens, the Claude integration and sending are not built yet (see [Not implemented yet](#not-implemented-yet)).
 
 ## Requirements
 
@@ -103,12 +103,17 @@ Sanctum's SPA mode with a session cookie (D-61).
 - The frontend shows whether the backend is reachable.
 - Data model for customers, products, behavior events (product views, cart additions), orders with items and phone
   usage profiles, with the seed data described above.
-- Tests: 17 backend tests and 3 frontend tests.
+- Segment engine: rules are JSON trees of groups (`all`, `any`, `none`) with `attribute`, `event` and `sequence`
+  conditions (D-67). A rule is checked against a JSON Schema and the field catalog, then turned into a parameter-bound
+  database query; rule text is never run as SQL.
+  - `GET /api/catalog`: fields, operators, events, filters, limits, the 81 provinces and the product categories.
+  - `POST /api/segments/preview` with `{"rule": ...}`: the normalized rule and the audience size (`total`, `sms`,
+    `email`), or a 422 error listing each problem with its path and code.
+- Tests: 52 backend tests and 3 frontend tests.
 
 ## Not implemented yet
 
 - Login screen and the campaign wizard screens (M4, M6)
-- Segment rules, field catalog and audience counts (M2)
 - Claude integration and the fake LLM (M3, M5)
 - Mock SMS and email provider (M7)
 - Approval, scheduling, queued sending, rate limiting and retries (M8)
