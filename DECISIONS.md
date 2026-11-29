@@ -816,7 +816,7 @@ Shell scripts with CRLF line endings fail inside Linux containers.
 | Node (inside the container) | 26 (active LTS) |
 | nginx | 1.30 (stable branch) |
 | Laravel Horizon | 5.x |
-| Frontend | Scaffolded with create-vue: Vue 3.5, Vite 8, Vue Router 5, Pinia 4, Vitest 5; the TypeScript version is chosen by create-vue. PrimeVue 5 arrives in M4 |
+| Frontend | Scaffolded with create-vue: Vue 3.5, Vite 8, Vue Router 5, Pinia 4, Vitest 4.1, TypeScript 6.0. PrimeVue 5 arrives in M4 |
 
 - Redis client: the phpredis extension.
 - PHP extensions are installed in the Dockerfile with `install-php-extensions`.
@@ -829,6 +829,9 @@ the pure-PHP predis. `install-php-extensions` installs extensions together with 
 which is shorter and less fragile than installing them by hand. A shared code style keeps the team's code consistent.
 PHPUnit is Laravel's default test framework.
 
+**Note:** The Vitest and TypeScript versions are the ones create-vue picked as compatible with the rest of its
+template (Vitest 4.1, not the latest 5.x; TypeScript 6.0). This was fixed when the project was scaffolded in M0.
+
 ---
 
 ## D-60: Authentication with Laravel Sanctum
@@ -839,7 +842,43 @@ PHPUnit is Laravel's default test framework.
 
 **Why:** There must be no unauthorized access to the system.
 
-**Note:** The Sanctum mode, the endpoints that stay public, how users are created and the module the work belongs to are open topics.
+**Note:** Details are in D-61.
+
+---
+
+## D-61: Authentication details
+
+**Status:** Accepted · 2026-11-28
+
+**Decision:**
+- Sanctum is used in SPA mode: the session lives in an httpOnly cookie; no API tokens are issued.
+- There is no registration screen. The seed creates a demo marketer account whose email and password come from env.
+  Login attempts are limited to 5 per minute.
+- Endpoints that do not require a login: `/health`, `/health/ready`, `POST /api/login`, `/sanctum/csrf-cookie` and the
+  click links `/r/{code}` (P4). `/metrics` needs no user login but is protected by a static token that Prometheus sends.
+  The Horizon dashboard is only available to logged-in users.
+- Data model: Laravel's built-in `users` and `sessions` tables are used; `campaigns` gets `created_by` and `approved_by`.
+- Placement: the backend part (Sanctum, the `login`, `logout` and `me` endpoints, the demo user, tests) is built in M0;
+  the login screen comes in M4.
+
+**Why:** Through the Vite proxy the browser sees the frontend and the API on the same address, which is exactly the
+case Sanctum's SPA mode is designed for. A cookie that JavaScript cannot read cannot be stolen through XSS, unlike a
+token kept in localStorage, and the SSE request is authenticated by the same cookie. Health checks and click links
+must work without a login. Building the backend part in M0 means every endpoint written from M2 on is protected from the start.
+
+---
+
+## D-62: Body of user-facing API errors
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:** User-facing API errors have the body `{"error": {"code": "...", "params": {...}}}`. `code` is a stable
+snake_case identifier; `params` holds the values the UI needs to build the message and is an empty object when there
+are none. M0 uses it for `invalid_credentials` (422), `unauthenticated` (401) and `too_many_attempts` (429, with
+`retry_after`). The body is built in one place, `App\Http\ApiError`. Field validation errors still use Laravel's
+default format for now.
+
+**Why:** It makes D-56 concrete: every error has the same shape, and the UI can map each code to Turkish text.
 
 ---
 
@@ -847,5 +886,4 @@ PHPUnit is Laravel's default test framework.
 
 These topics were discussed but not decided yet:
 
-- Authentication details: Sanctum mode (SPA cookie or token), which endpoints stay public, how users are created, module placement
 - `make` not being available on Windows

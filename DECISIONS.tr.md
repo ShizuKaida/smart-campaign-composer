@@ -811,7 +811,7 @@ ile açar. CRLF satır sonlu shell script'leri Linux container'larında çalış
 | Node (container içinde) | 26 (aktif LTS) |
 | nginx | 1.30 (kararlı dal) |
 | Laravel Horizon | 5.x |
-| Frontend | create-vue ile oluşturulur: Vue 3.5, Vite 8, Vue Router 5, Pinia 4, Vitest 5; TypeScript sürümünü create-vue seçer. PrimeVue 5 M4'te gelir |
+| Frontend | create-vue ile oluşturulur: Vue 3.5, Vite 8, Vue Router 5, Pinia 4, Vitest 4.1, TypeScript 6.0. PrimeVue 5 M4'te gelir |
 
 - Redis istemcisi: phpredis eklentisi.
 - PHP eklentileri Dockerfile'da `install-php-extensions` ile kurulur.
@@ -823,6 +823,9 @@ ile açar. CRLF satır sonlu shell script'leri Linux container'larında çalış
 daha hızlı. `install-php-extensions` eklentileri gerektirdikleri sistem paketleriyle birlikte tek satırda kurar; elle
 kurulumdan daha kısa ve daha az kırılgan. Ortak kod stili ekibin kodunu tutarlı tutar. PHPUnit Laravel'in varsayılan test aracı.
 
+**Not:** Vitest ve TypeScript sürümleri, create-vue'nun şablonun geri kalanıyla uyumlu diye seçtiği sürümlerdir (en
+yeni 5.x değil Vitest 4.1; TypeScript 6.0). Bu, proje M0'da oluşturulurken netleşti.
+
 ---
 
 ## D-60: Laravel Sanctum ile kimlik doğrulama
@@ -833,8 +836,43 @@ kurulumdan daha kısa ve daha az kırılgan. Ortak kod stili ekibin kodunu tutar
 
 **Neden:** Sisteme yetkisiz erişim olmamalı.
 
-**Not:** Sanctum'un hangi modda kullanılacağı, hangi endpoint'lerin açık kalacağı, kullanıcıların nasıl oluşturulacağı
-ve işin hangi modüle ait olduğu henüz açık konu.
+**Not:** Ayrıntılar D-61'de.
+
+---
+
+## D-61: Kimlik doğrulama ayrıntıları
+
+**Durum:** Kabul edildi · 2026-11-28
+
+**Karar:**
+- Sanctum SPA modunda kullanılır: oturum httpOnly bir cookie'de tutulur, API token'ı üretilmez.
+- Kayıt ekranı yoktur. Seed, email ve parolası env'den gelen bir demo pazarlamacı hesabı oluşturur. Giriş denemeleri
+  dakikada 5 ile sınırlanır.
+- Giriş gerektirmeyen endpoint'ler: `/health`, `/health/ready`, `POST /api/login`, `/sanctum/csrf-cookie` ve tıklama
+  linkleri `/r/{kod}` (P4). `/metrics` kullanıcı girişi istemez ama Prometheus'un gönderdiği sabit bir token ile korunur.
+  Horizon paneli yalnızca giriş yapmış kullanıcıya açıktır.
+- Veri modeli: Laravel'in hazır `users` ve `sessions` tabloları kullanılır; `campaigns` tablosuna `created_by` ve `approved_by` eklenir.
+- Yerleşim: backend tarafı (Sanctum, `login`, `logout` ve `me` endpoint'leri, demo kullanıcı, testler) M0'da yapılır;
+  giriş ekranı M4'te gelir.
+
+**Neden:** Vite proxy'si sayesinde tarayıcı frontend'i ve API'yi aynı adreste görür; Sanctum'un SPA modu tam olarak bu
+durum için tasarlanmıştır. JavaScript'in okuyamadığı bir cookie, localStorage'daki bir token'ın aksine XSS ile
+çalınamaz; SSE isteği de aynı cookie ile doğrulanır. Sağlık kontrolleri ve tıklama linkleri giriş olmadan çalışmalıdır.
+Backend tarafının M0'da yapılması, M2'den itibaren yazılan her endpoint'in baştan korumalı olmasını sağlar.
+
+---
+
+## D-62: Kullanıcıya gösterilen API hatalarının gövdesi
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:** Kullanıcıya gösterilen API hatalarının gövdesi `{"error": {"code": "...", "params": {...}}}` biçimindedir.
+`code` sabit, snake_case bir tanımlayıcıdır; `params` arayüzün mesajı oluşturmak için ihtiyaç duyduğu değerleri taşır,
+değer yoksa boş bir nesnedir. M0'da `invalid_credentials` (422), `unauthenticated` (401) ve `too_many_attempts`
+(429, `retry_after` ile) için kullanılıyor. Gövde tek bir yerde, `App\Http\ApiError` sınıfında oluşturulur. Alan
+doğrulama hataları şimdilik Laravel'in varsayılan biçiminde kalır.
+
+**Neden:** D-56'yı somutlaştırır: her hata aynı biçimdedir ve arayüz her kodu Türkçe metne çevirebilir.
 
 ---
 
@@ -842,5 +880,4 @@ ve işin hangi modüle ait olduğu henüz açık konu.
 
 Bu başlıklar konuşuldu ama henüz karar verilmedi:
 
-- Kimlik doğrulama ayrıntıları: Sanctum modu (SPA cookie ya da token), açık kalacak endpoint'ler, kullanıcıların nasıl oluşturulacağı, modül yerleşimi
 - `make` komutunun Windows'ta bulunmaması
