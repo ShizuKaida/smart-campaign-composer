@@ -882,6 +882,90 @@ default format for now.
 
 ---
 
+## D-63: Data model, and which module creates each table
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:**
+- The whole data model is designed up front (D-36), but each table's migration is added in the module that first uses it.
+- M1 creates the customer data the segment engine queries:
+  - `customers`: first and last name, unique email, unique phone, city, birth date, signup date, `sms_opt_in`, `email_opt_in`
+  - `products`
+  - `customer_events`: behavior events with product and time; `source` is `seed` or `simulator` (D-33)
+  - `customer_activity_profiles`: a pattern and 24 hourly weights per customer (D-25)
+- Later modules add `campaigns` and `llm_calls` (M3), `campaign_waves` and `campaign_contents` (M5),
+  `campaign_recipients` and `deliveries` (M8).
+- `campaigns` and `deliveries` use UUIDs: the delivery ID is the provider's idempotency key (D-18), and campaign URLs
+  do not expose sequential numbers.
+- Consent is stored as on/off flags without history; that is enough for the check right before sending (rule 5).
+- Times are stored in UTC; a customer's local time is Turkey time (D-25).
+
+**Why:** Designing the model up front means later features need no large changes; creating tables only when they are
+used avoids unused infrastructure (rule 3).
+
+**Note:** Purchases are modeled with order tables (D-65); product images in D-66.
+
+---
+
+## D-64: Seed data
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:**
+- A fixed random seed produces the same data on every machine.
+- Turkish names (Faker `tr_TR`); about 5% are deliberately long (double first names, long surnames).
+- Emails use the reserved `@example.com` domain. Phone numbers are random `+90 5xx` numbers and only ever reach the mock provider.
+- Cities: İstanbul about 35%, then Ankara, İzmir, Bursa, Antalya and others.
+- Consent: about 65% for SMS, about 75% for email.
+- Products in several categories (about 60).
+- Behavior over the last 120 days: product views partly turn into cart additions and those partly into purchases,
+  tuned so that the sample brief's audience is not empty.
+- Activity profiles: 4 patterns (morning, midday, evening, night owl) with some randomness; about 5% of customers have none.
+- `SEED_CUSTOMERS` sets the customer count; the default is 500 (D-49).
+- `app:seed-if-empty` checks for customers instead of users, so existing databases receive the customer data without being wiped.
+
+**Why:** Reproducible demos and tests; real cases for the limit check after personalization (D-07); a reserved email
+domain guarantees no real mailbox is ever addressed (D-02); customers without a profile exercise the planner's fallback.
+
+---
+
+## D-65: Purchases are stored as orders
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:**
+- `orders`: customer, total amount, time the order was placed, `source` (`seed` or `simulator`).
+- `order_items`: order, product, quantity, unit price, line total.
+- Purchases are not stored again as events: `customer_events` only holds product views and cart additions.
+- The catalog knows which table each behavior is read from; purchase conditions query the order tables. The rule structure (D-29) does not change.
+- Returns and cancellations are not modeled for now; every order counts as placed.
+
+**Why:** With purchase events only, an order with three products would count as three orders, and the average order
+value could not be computed. Marketers think in orders, and real e-commerce data looks like this. Keeping purchases in
+one place avoids storing the same fact twice (rule 4).
+
+---
+
+## D-66: Product images come from an external CDN
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:**
+- `products.image_url` holds the full address of a webp image on an external CDN, set up as if the images were in an
+  S3 bucket. The application only reads these URLs; it never stores or serves images.
+- Source: DummyJSON, fake product data published for testing and prototyping (webp images on its CDN). The selected
+  products get Turkish names and TRY prices, because product names appear in Turkish SMS and email texts (D-55).
+  The list lives in the repository as a fixture file.
+- Considered and not chosen for now: an S3-compatible storage service in compose with the images uploaded at startup.
+  It would work offline, but it adds a service, the AWS SDK and an upload step, and it would redistribute the images.
+
+**Why:** Images stay outside our own system, as requested, and the MVP gets no extra infrastructure. Since the
+application only reads `image_url`, moving to a real bucket later only means changing the URLs.
+
+**Impact:** Without internet access the images are not shown; the rest of the flow keeps working.
+
+---
+
 ## Open topics
 
 These topics were discussed but not decided yet:

@@ -6,8 +6,8 @@ A marketer writes a campaign brief; Claude derives the audience rule and the SMS
 channels; the marketer edits and approves them; messages go through a queue to a mock provider; delivery status and
 campaign performance are tracked on a dashboard. No message reaches real people: users are fake and sending is mocked.
 
-**Status:** in development. The infrastructure module (M0) is done; the campaign features are not built yet
-(see [Not implemented yet](#not-implemented-yet)).
+**Status:** in development. The infrastructure (M0) and the data model with seed data (M1) are done; the campaign
+features are not built yet (see [Not implemented yet](#not-implemented-yet)).
 
 ## Requirements
 
@@ -22,8 +22,8 @@ docker compose up --build
 ```
 
 The first start builds the PHP image, installs the Composer and npm dependencies, creates `backend/.env` from
-`backend/.env.example` with a new application key, runs the migrations and seeds the demo user. Later starts skip
-whatever is already in place.
+`backend/.env.example` with a new application key, runs the migrations and seeds the demo data. Later starts skip
+whatever is already in place; the seed runs only while there are no customers.
 
 | URL | What it is |
 |---|---|
@@ -46,6 +46,19 @@ The login screen comes in M4; until then the login API is `POST /api/login`.
 | `make test-frontend` | `docker compose run --rm frontend npm run test:unit -- --run` | Frontend unit tests (Vitest) |
 
 Tests need no API key and send no messages.
+
+## Seed data
+
+Every machine gets the same fake data, generated from a fixed random seed:
+
+| Data | Amount |
+|---|---|
+| Customers | 500 (`SEED_CUSTOMERS`): Turkish names, about 5% deliberately long; `@example.com` emails; SMS and email consent flags; a phone usage profile for most customers |
+| Products | 65 in 7 categories, with Turkish names and TRY prices. Images are webp files on an external CDN (DummyJSON) |
+| Behavior | About 120 days of product views and cart additions, plus orders with items; many carts are left without an order |
+
+To change the amount, set `SEED_CUSTOMERS` in `backend/.env` and run `make fresh`. Product images need internet
+access; without it the images are not shown and everything else still works.
 
 ## Architecture overview
 
@@ -88,12 +101,13 @@ Sanctum's SPA mode with a session cookie (D-61).
   `{"error": {"code": "invalid_credentials", "params": {}}}`.
 - Horizon runs and its dashboard is only available to logged-in users.
 - The frontend shows whether the backend is reachable.
-- Tests: 9 backend tests and 3 frontend tests.
+- Data model for customers, products, behavior events (product views, cart additions), orders with items and phone
+  usage profiles, with the seed data described above.
+- Tests: 17 backend tests and 3 frontend tests.
 
 ## Not implemented yet
 
 - Login screen and the campaign wizard screens (M4, M6)
-- Customers, products, behavior events and the rest of the seed data (M1)
 - Segment rules, field catalog and audience counts (M2)
 - Claude integration and the fake LLM (M3, M5)
 - Mock SMS and email provider (M7)
