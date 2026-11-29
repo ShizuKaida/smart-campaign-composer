@@ -1,0 +1,131 @@
+// Shapes of the backend API (D-62, D-67, D-68, D-70, D-74, D-76). Keep in sync with the Laravel resources.
+
+export type Channel = 'sms' | 'email'
+
+export type CampaignStatus = 'draft' | 'audience_ready'
+
+export type GroupMatch = 'all' | 'any' | 'none'
+
+export type NumberOperator = 'eq' | 'gt' | 'gte' | 'lt' | 'lte'
+
+export type AttributeOperator = NumberOperator | 'between' | 'in' | 'not_in'
+
+export type EventName = 'product_view' | 'cart_add' | 'purchase'
+
+export type Aggregate = 'count' | 'total_amount'
+
+export interface ProductFilters {
+  categories?: string[]
+  product_ids?: number[]
+}
+
+export interface GroupNode {
+  type: 'group'
+  match: GroupMatch
+  children: RuleNode[]
+}
+
+export interface AttributeCondition {
+  type: 'attribute'
+  field: string
+  op: AttributeOperator
+  value: number | number[] | string[]
+}
+
+export interface EventCondition {
+  type: 'event'
+  event: EventName
+  within_days: number
+  filters?: ProductFilters
+  aggregate: Aggregate
+  op: NumberOperator
+  value: number
+}
+
+export interface SequenceCondition {
+  type: 'sequence'
+  first: { event: EventName; within_days: number; filters?: ProductFilters }
+  not_followed_by: { event: EventName; same_product: boolean; within_days?: number }
+}
+
+export type Condition = AttributeCondition | EventCondition | SequenceCondition
+
+export type RuleNode = GroupNode | Condition
+
+/** A segment rule; its root is always a group (D-67). */
+export type SegmentRule = GroupNode
+
+export interface Audience {
+  total: number
+  sms: number
+  email: number
+}
+
+export interface User {
+  id: number
+  name: string
+  email: string
+}
+
+export interface CampaignSegment {
+  rule: SegmentRule
+  source: 'llm' | 'manual' | null
+  assumptions: string[]
+  generated_by: 'fake' | 'anthropic' | null
+  audience: Audience
+}
+
+export interface Campaign {
+  id: string
+  name: string | null
+  brief: string
+  channels: Channel[]
+  status: CampaignStatus
+  segment: CampaignSegment | null
+  created_at: string
+  updated_at: string
+}
+
+export interface CampaignSummary {
+  id: string
+  name: string | null
+  brief: string
+  channels: Channel[]
+  status: CampaignStatus
+  created_at: string
+}
+
+export interface Paginated<T> {
+  data: T[]
+  meta: { current_page: number; last_page: number; per_page: number; total: number }
+}
+
+export interface AttributeDefinition {
+  type: 'enum' | 'number'
+  operators: AttributeOperator[]
+  values?: string[]
+  min?: number
+  max?: number
+}
+
+export interface Catalog {
+  limits: {
+    max_depth: number
+    max_conditions: number
+    min_window_days: number
+    max_window_days: number
+  }
+  group_matches: GroupMatch[]
+  attributes: Record<string, AttributeDefinition>
+  events: Record<EventName, { aggregates: Aggregate[]; filters: Array<keyof ProductFilters> }>
+  aggregate_operators: NumberOperator[]
+  sequence_events: { first: EventName[]; not_followed_by: EventName[] }
+  categories: string[]
+}
+
+/** One problem in a rule: where it is and what is wrong (D-70). */
+export interface RuleProblem {
+  path: string
+  code: string
+  params: Record<string, unknown>
+}

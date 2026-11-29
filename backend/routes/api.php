@@ -17,6 +17,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/catalog', CatalogController::class);
     Route::post('/segments/preview', SegmentPreviewController::class);
 
+    Route::get('/campaigns', [CampaignController::class, 'index']);
     Route::post('/campaigns', [CampaignController::class, 'store']);
     Route::get('/campaigns/{campaign}', [CampaignController::class, 'show']);
     Route::post('/campaigns/{campaign}/segment/generate', [CampaignSegmentController::class, 'generate']);

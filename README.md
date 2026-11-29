@@ -7,8 +7,8 @@ channels; the marketer edits and approves them; messages go through a queue to a
 campaign performance are tracked on a dashboard. No message reaches real people: users are fake and sending is mocked.
 
 **Status:** in development. The infrastructure (M0), the data model with seed data (M1), the segment engine (M2) and
-segment generation from a brief with the LLM layer (M3) are done; the screens, content generation and sending are not
-built yet (see [Not implemented yet](#not-implemented-yet)).
+segment generation from a brief with the LLM layer (M3) and the first screens (M4: login, campaign list, brief and
+audience steps) are done; content generation, the content and approval steps and sending are not built yet (see [Not implemented yet](#not-implemented-yet)).
 
 ## Requirements
 
@@ -28,12 +28,11 @@ whatever is already in place; the seed runs only while there are no customers.
 
 | URL | What it is |
 |---|---|
-| http://localhost:5173 | Frontend; for now it shows whether the backend is up |
+| http://localhost:5173 | Marketer screens (Turkish) |
 | http://localhost:8080/health | Backend health check |
 | http://localhost:8080/horizon | Horizon queue dashboard (login required) |
 
 **Demo login:** `marketer@example.com` / `password` (set by `DEMO_USER_EMAIL` and `DEMO_USER_PASSWORD` in `backend/.env`).
-The login screen comes in M4; until then the login API is `POST /api/login`.
 
 ### Claude or the fake LLM
 
@@ -117,7 +116,6 @@ Sanctum's SPA mode with a session cookie (D-61).
 - API errors for login, unauthenticated requests and rate limiting are returned as a code plus parameters, for example
   `{"error": {"code": "invalid_credentials", "params": {}}}`.
 - Horizon runs and its dashboard is only available to logged-in users.
-- The frontend shows whether the backend is reachable.
 - Data model for customers, products, behavior events (product views, cart additions), orders with items and phone
   usage profiles, with the seed data described above.
 - Segment engine: rules are JSON trees of groups (`all`, `any`, `none`) with `attribute`, `event` and `sequence`
@@ -131,13 +129,23 @@ Sanctum's SPA mode with a session cookie (D-61).
   - `POST /api/campaigns/{id}/segment/generate` turns the brief into a rule with the LLM. The answer must match the
     rule's JSON Schema (structured outputs) and goes through the same validation as an edited rule; if it fails, the
     LLM gets the problems back and tries once more. The response has the rule, the assumptions (in Turkish) and the audience.
-  - `PUT /api/campaigns/{id}/segment` stores a manually edited rule; `GET /api/campaigns/{id}` returns the campaign.
+  - `PUT /api/campaigns/{id}/segment` stores a manually edited rule; `GET /api/campaigns/{id}` returns the campaign;
+    `GET /api/campaigns` lists campaigns, newest first, 20 per page.
   - Every LLM call is logged in `llm_calls` with tokens, latency and validation errors.
-- Tests: 80 backend tests and 3 frontend tests.
+- Marketer screens in Turkish (Vue 3 with Element Plus), usable on phones from 360 px width and on desktops (D-78):
+  - Login, and a campaign list with name, channels, status and creation date (a table on desktops, cards on phones).
+  - Step 1: brief, optional name and channels. Saving creates the campaign and starts rule generation.
+  - Step 2: the rule as plain Turkish sentences, the LLM's assumptions, a tag when the fake LLM wrote it, and the
+    audience size for the selected channels. LLM errors are shown with a retry or a way to build the rule by hand.
+  - Rule editor: groups up to 3 levels and the catalog's conditions. 400 ms after each change the backend checks the
+    rule and counts the audience; its problems are shown next to the condition they belong to, and saving waits until
+    the rule is valid. While editing, the live count and the save buttons stay visible at the bottom of the screen.
+    Regenerating a hand-edited rule asks for confirmation first.
+- Tests: 81 backend tests and 45 frontend tests.
 
 ## Not implemented yet
 
-- Login screen and the campaign wizard screens (M4, M6)
+- The content and approval steps of the campaign wizard (M6)
 - SMS and email content generation, streamed to the screen (M5)
 - Mock SMS and email provider (M7)
 - Approval, scheduling, queued sending, rate limiting and retries (M8)

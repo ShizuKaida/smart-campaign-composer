@@ -7,7 +7,8 @@ Pazarlamacı bir kampanya brief'i yazar; Claude hedef kitle kuralını ve seçil
 durumu ve kampanya verimliliği bir dashboard'dan izlenir. Gerçek kişilere mesaj gitmez: kullanıcılar sahte, gönderim mock.
 
 **Durum:** geliştirme sürüyor. Altyapı (M0), veri modeli ve seed verisi (M1), segment motoru (M2) ve LLM katmanıyla
-brief'ten segment üretimi (M3) bitti; ekranlar, içerik üretimi ve gönderim henüz yapılmadı
+brief'ten segment üretimi (M3) ve ilk ekranlar (M4: giriş, kampanya listesi, brief ve kitle adımları) bitti; içerik
+üretimi, içerik ve onay adımları ve gönderim henüz yapılmadı
 (bkz. [Henüz yapılmayanlar](#henüz-yapılmayanlar)).
 
 ## Gereksinimler
@@ -28,12 +29,11 @@ zaten hazır olan adımlar atlanır; seed yalnızca hiç müşteri yokken çalı
 
 | Adres | Ne |
 |---|---|
-| http://localhost:5173 | Frontend; şimdilik backend'in ayakta olup olmadığını gösteriyor |
+| http://localhost:5173 | Pazarlamacı ekranları (Türkçe) |
 | http://localhost:8080/health | Backend sağlık kontrolü |
 | http://localhost:8080/horizon | Horizon kuyruk paneli (giriş gerekir) |
 
 **Demo giriş:** `marketer@example.com` / `password` (`backend/.env` içindeki `DEMO_USER_EMAIL` ve `DEMO_USER_PASSWORD`).
-Giriş ekranı M4'te gelecek; o zamana kadar giriş API'si `POST /api/login`.
 
 ### Claude ya da sahte LLM
 
@@ -118,7 +118,6 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
 - Giriş hataları, oturumsuz istekler ve deneme sınırı için API hataları kod ve parametre olarak döner, örneğin
   `{"error": {"code": "invalid_credentials", "params": {}}}`.
 - Horizon çalışıyor; paneli yalnızca giriş yapmış kullanıcıya açık.
-- Frontend, backend'e ulaşılıp ulaşılamadığını gösteriyor.
 - Müşteriler, ürünler, davranış olayları (ürün görüntüleme, sepete ekleme), kalemleriyle siparişler ve telefon kullanım
   profilleri için veri modeli ve yukarıda anlatılan seed verisi.
 - Segment motoru: kurallar, `attribute`, `event` ve `sequence` koşulları içeren grupların (`all`, `any`, `none`)
@@ -132,13 +131,23 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
   - `POST /api/campaigns/{id}/segment/generate` brief'i LLM ile bir kurala çevirir. Yanıt kuralın JSON Schema'sına
     uymak zorundadır (structured outputs) ve elle düzenlenmiş bir kuralla aynı doğrulamadan geçer; geçmezse LLM
     sorunları geri alır ve bir kez daha dener. Yanıtta kural, varsayımlar (Türkçe) ve kitle büyüklüğü bulunur.
-  - `PUT /api/campaigns/{id}/segment` elle düzenlenmiş bir kuralı kaydeder; `GET /api/campaigns/{id}` kampanyayı döndürür.
+  - `PUT /api/campaigns/{id}/segment` elle düzenlenmiş bir kuralı kaydeder; `GET /api/campaigns/{id}` kampanyayı döndürür;
+    `GET /api/campaigns` kampanyaları en yeniden eskiye, sayfa başına 20 tane listeler.
   - Her LLM çağrısı token, süre ve doğrulama hatalarıyla birlikte `llm_calls` tablosuna yazılır.
-- Testler: 80 backend testi ve 3 frontend testi.
+- Türkçe pazarlamacı ekranları (Element Plus ile Vue 3); 360 px genişlikten itibaren telefonda ve masaüstünde kullanılabilir (D-78):
+  - Giriş ve kampanya listesi: ad, kanallar, durum ve oluşturulma tarihi (masaüstünde tablo, telefonda kartlar).
+  - 1. adım: brief, isteğe bağlı ad ve kanallar. Kaydedince kampanya oluşur ve kural üretimi başlar.
+  - 2. adım: Türkçe cümlelerle kural, LLM'in varsayımları, kuralı sahte LLM yazdıysa bir etiket ve seçilen kanallar
+    için kitle büyüklüğü. LLM hataları, tekrar deneme ya da kuralı elle kurma seçeneğiyle gösterilir.
+  - Kural düzenleyici: 3 seviyeye kadar grup ve kataloğun koşulları. Her değişiklikten 400 ms sonra backend kuralı
+    kontrol edip kitleyi sayar; sorunlar ait oldukları koşulun yanında gösterilir ve kural geçerli olana kadar
+    kaydedilemez. Düzenlerken canlı kitle ve kaydetme düğmeleri ekranın altında görünür kalır. Elle düzenlenmiş bir
+    kuralı yeniden üretmeden önce onay istenir.
+- Testler: 81 backend testi ve 45 frontend testi.
 
 ## Henüz yapılmayanlar
 
-- Giriş ekranı ve kampanya sihirbazı ekranları (M4, M6)
+- Kampanya sihirbazının içerik ve onay adımları (M6)
 - SMS ve email içerik üretimi, ekrana akarak (M5)
 - Mock SMS ve email sağlayıcısı (M7)
 - Onay, zamanlama, kuyrukla gönderim, rate limit ve retry (M8)
