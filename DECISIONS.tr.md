@@ -611,14 +611,19 @@ Gerçek bir sağlayıcıya geçmek için URL'yi değiştirmek yeter.
 
 ---
 
-## D-45: Frontend bileşen kütüphanesi: PrimeVue
+## D-45: Frontend bileşen kütüphanesi: Element Plus
 
-**Durum:** Kabul edildi · 2026-11-28
+**Durum:** Kabul edildi · 2026-11-28 · Revize edildi 2026-11-29 (PrimeVue yerine Element Plus)
 
-**Karar:** Arayüz bileşenleri için PrimeVue kullanılır.
+**Karar:** Arayüz bileşenleri için Element Plus kullanılır; kütüphane bütün olarak içe aktarılır (otomatik içe aktarma
+eklentisi yok) ve Türkçe dil paketiyle çalışır.
 
-**Neden:** Adım adım sihirbaz, tarih-saat seçici, tablo ve dialog gibi bileşenler hazır gelir. Bir haftalık sürede
-arayüz bileşeni yazmakla vakit kaybedilmez.
+**Neden:** Adım adım sihirbaz, aramalı seçim kutuları, sayı girişleri, tarih-saat seçici, dialog ve tablo gibi bileşenler
+hazır gelir; bir haftalık sürede arayüz bileşeni yazmakla vakit kaybedilmez. İlk tercih PrimeVue'ydu, ama PrimeVue 5
+(Temmuz 2026'dan beri) lisans anahtarı isteyen ve anahtar yoksa uyarı gösteren ticari PrimeUI lisansıyla dağıtılıyor;
+ücretsiz community lisansının uygunluk şartları ve yıllık yenilemesi var, `docker compose up` çalıştıran bir
+değerlendiricinin bununla uğraşmaması gerekir. PrimeVue 4.5.5 hâlâ MIT ama Nisan 2026'dan beri yeni sürümü çıkmadı.
+Element Plus MIT lisanslı, aktif olarak geliştiriliyor ve Türkçe dil paketiyle geliyor (D-55).
 
 ---
 
@@ -810,7 +815,7 @@ ile açar. CRLF satır sonlu shell script'leri Linux container'larında çalış
 | Node (container içinde) | 26 (aktif LTS) |
 | nginx | 1.30 (kararlı dal) |
 | Laravel Horizon | 5.x |
-| Frontend | create-vue ile oluşturulur: Vue 3.5, Vite 8, Vue Router 5, Pinia 4, Vitest 4.1, TypeScript 6.0. PrimeVue 5 M4'te gelir |
+| Frontend | create-vue ile oluşturulur: Vue 3.5, Vite 8, Vue Router 5, Pinia 4, Vitest 4.1, TypeScript 6.0. Element Plus 2.14 M4'te gelir (D-45) |
 
 - Redis istemcisi: phpredis eklentisi.
 - PHP eklentileri Dockerfile'da `install-php-extensions` ile kurulur.
@@ -1106,6 +1111,46 @@ başına 4$ / 20$ yerine 2$ / 10$). Model seçimi proje sahibinin kararıdır.
   Ürettiği sonuçlar işaretlenir; arayüz bunu belirtebilir.
 
 **Neden:** Bütün akış API key olmadan çalışır ve test edilebilir (D-03); gerçek adapter tek bir ayarla açılır.
+
+---
+
+## D-76: Kampanya listesi endpoint'i
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:** `GET /api/campaigns`, kampanyaları en yeniden eskiye, sayfa başına 20 kayıt olarak, Laravel'in sayfalama
+alanlarıyla döndürür. Liste öğelerinde kitle sayıları yoktur; böylece liste her satır için ayrı bir kitle sorgusu çalıştırmaz.
+
+**Neden:** Kampanya listesi ekranı (M4) buna ihtiyaç duyar; kitle sayıları kampanya sayfasına aittir.
+
+---
+
+## D-77: Frontend'in HTTP katmanı küçük bir `fetch` sarmalayıcısıdır
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:** Bütün API çağrıları tarayıcının `fetch`'i etrafındaki tek bir küçük sarmalayıcıdan geçer. Sarmalayıcı JSON
+gönderir, Sanctum CSRF başlığını ekler (`XSRF-TOKEN` cookie'sinden `X-XSRF-TOKEN`; cookie yoksa `/sanctum/csrf-cookie`'den
+alınır), 419'dan sonra bir kez tekrar dener, hata yanıtlarını tek bir tipli hataya çevirir (D-62 kodları ve Laravel'in
+alan doğrulama hataları) ve 401'i bildirir; böylece uygulama kullanıcıyı giriş ekranına gönderebilir. axios kullanılmaz.
+
+**Neden:** M5, üretilen metni SSE ile akıtıyor ve bu akış zaten `fetch`'in yanıt gövdesinden okunuyor; normal istekler ve
+akışlar için iki yerine tek mekanizma olur ve ek bağımlılık gerekmez. axios'un buradaki tek gerçek avantajı CSRF
+başlığını otomatik eklemesi olurdu; bu da burada birkaç satır.
+
+---
+
+## D-78: Ekranlar responsive ve telefonda da kolay kullanılır
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:** Yapılan ya da değiştirilen her ekranın mobil görünümü aynı değişiklikte responsive yapılır (`CONTRIBUTING.md`
+altın kural 7). Ekran 360 px genişlikte ve masaüstü ekranda kontrol edilir: sayfa yatay kaydırılmaz, metin ya da
+kontrol kesilmez, kontroller dokunmaya yetecek büyüklüktedir ve ana işlem kolayca bulunur. Ekranın nasıl uyum
+sağlayacağı ekran ekran seçilir; örneğin bir tablo dar ekranda kart listesine dönüşebilir.
+
+**Neden:** Amaç en yüksek kullanılabilirlik: pazarlamacı istediği işi, telefondan da, uğraşmadan yapabilmeli. 360 px
+yaygın en dar telefonların genişliği; orada çalışan bir ekran diğerlerinde de çalışır.
 
 ---
 

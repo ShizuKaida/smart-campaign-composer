@@ -1,0 +1,222 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+
+import { campaignApi } from '@/api/endpoints'
+import { toApiError } from '@/api/http'
+import type { CampaignSummary, Paginated } from '@/api/types'
+import { errorMessage } from '@/locale/messages'
+import { tr } from '@/locale/tr'
+
+const router = useRouter()
+
+const campaigns = ref<CampaignSummary[]>([])
+const meta = ref<Paginated<CampaignSummary>['meta'] | null>(null)
+const loading = ref(true)
+const error = ref<string | null>(null)
+
+const dateFormat = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })
+const EXCERPT_LENGTH = 90
+
+function excerpt(brief: string): string {
+  return brief.length > EXCERPT_LENGTH ? `${brief.slice(0, EXCERPT_LENGTH)}…` : brief
+}
+
+async function load(page = 1) {
+  loading.value = true
+  error.value = null
+
+  try {
+    const response = await campaignApi.list(page)
+    campaigns.value = response.data
+    meta.value = response.meta
+  } catch (e) {
+    const apiError = toApiError(e)
+    error.value = errorMessage(apiError.code, apiError.params)
+  } finally {
+    loading.value = false
+  }
+}
+
+function open(campaign: CampaignSummary) {
+  router.push({ name: 'campaign-audience', params: { id: campaign.id } })
+}
+
+onMounted(() => load())
+</script>
+
+<template>
+  <section>
+    <div class="list__head">
+      <h1 class="page-title">{{ tr.campaignList.title }}</h1>
+      <ElButton type="primary" @click="router.push({ name: 'campaign-new' })">
+        {{ tr.nav.newCampaign }}
+      </ElButton>
+    </div>
+
+    <ElAlert v-if="error" :title="error" type="error" show-icon :closable="false">
+      <ElButton @click="load(meta?.current_page ?? 1)">{{ tr.common.retry }}</ElButton>
+    </ElAlert>
+
+    <template v-else>
+      <!-- Wide screens: a table. Narrow screens: the cards below (the other one is hidden with CSS). -->
+      <ElTable
+        v-loading="loading"
+        class="list__table"
+        :data="campaigns"
+        :empty-text="loading ? tr.common.loading : tr.campaignList.empty"
+        row-class-name="list__row"
+        @row-click="open"
+      >
+        <ElTableColumn :label="tr.campaignList.columns.name" min-width="260">
+          <template #default="{ row }">
+            <div class="list__name">{{ row.name || tr.campaignList.untitled }}</div>
+            <div class="list__excerpt">{{ excerpt(row.brief) }}</div>
+          </template>
+        </ElTableColumn>
+        <ElTableColumn :label="tr.campaignList.columns.channels" min-width="120">
+          <template #default="{ row }">
+            <ElTag v-for="channel in row.channels" :key="channel" class="list__tag" size="small">
+              {{ tr.channels[channel as 'sms' | 'email'] }}
+            </ElTag>
+          </template>
+        </ElTableColumn>
+        <ElTableColumn :label="tr.campaignList.columns.status" width="120">
+          <template #default="{ row }">
+            <ElTag :type="row.status === 'draft' ? 'info' : 'success'" size="small">
+              {{ tr.status[row.status as 'draft' | 'audience_ready'] }}
+            </ElTag>
+          </template>
+        </ElTableColumn>
+        <ElTableColumn :label="tr.campaignList.columns.createdAt" width="170">
+          <template #default="{ row }">{{ dateFormat.format(new Date(row.created_at)) }}</template>
+        </ElTableColumn>
+      </ElTable>
+
+      <div v-loading="loading" class="list__cards">
+        <p v-if="!loading && campaigns.length === 0" class="list__empty">
+          {{ tr.campaignList.empty }}
+        </p>
+        <div
+          v-for="campaign in campaigns"
+          :key="campaign.id"
+          class="list__card"
+          role="link"
+          tabindex="0"
+          @click="open(campaign)"
+          @keydown.enter="open(campaign)"
+        >
+          <div class="list__name">{{ campaign.name || tr.campaignList.untitled }}</div>
+          <div class="list__excerpt">{{ excerpt(campaign.brief) }}</div>
+          <div class="list__meta">
+            <ElTag v-for="channel in campaign.channels" :key="channel" size="small">
+              {{ tr.channels[channel] }}
+            </ElTag>
+            <ElTag :type="campaign.status === 'draft' ? 'info' : 'success'" size="small">
+              {{ tr.status[campaign.status] }}
+            </ElTag>
+            <span class="list__date">{{ dateFormat.format(new Date(campaign.created_at)) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <ElPagination
+        v-if="meta && meta.last_page > 1"
+        class="list__pagination"
+        layout="prev, pager, next"
+        :pager-count="5"
+        :current-page="meta.current_page"
+        :page-size="meta.per_page"
+        :total="meta.total"
+        @current-change="load"
+      />
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.list__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.list__head .page-title {
+  margin: 0;
+}
+
+:deep(.list__row) {
+  cursor: pointer;
+}
+
+.list__name {
+  font-weight: 600;
+}
+
+.list__excerpt {
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.list__tag + .list__tag {
+  margin-left: 4px;
+}
+
+.list__cards {
+  display: none;
+}
+
+.list__card {
+  padding: 12px;
+  cursor: pointer;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
+  border-radius: var(--el-border-radius-base);
+}
+
+.list__card + .list__card {
+  margin-top: 8px;
+}
+
+.list__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.list__date,
+.list__empty {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.list__empty {
+  text-align: center;
+}
+
+@media (max-width: 767px) {
+  .list__table {
+    display: none;
+  }
+
+  .list__cards {
+    display: block;
+    min-height: 60px;
+  }
+
+  .list__head .el-button {
+    flex-shrink: 0;
+  }
+}
+
+.list__pagination {
+  justify-content: center;
+  margin-top: 16px;
+}
+</style>

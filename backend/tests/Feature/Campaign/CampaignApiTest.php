@@ -124,6 +124,25 @@ class CampaignApiTest extends TestCase
         $this->assertSame(['Ankara'], $campaign->refresh()->segment_rule['children'][0]['value']);
     }
 
+    public function test_the_list_is_newest_first_paginated_and_without_audience(): void
+    {
+        $this->getJson('/api/campaigns', $this->spaHeaders())->assertUnauthorized();
+
+        $older = Campaign::factory()->create(['created_at' => now()->subDay()]);
+        $newer = Campaign::factory()->create(['segment_rule' => $this->group('all', $this->attribute('city', 'in', ['Ankara']))]);
+        Campaign::factory()->count(20)->create(['created_at' => now()->subDays(2)]);
+
+        $response = $this->api('get', '/api/campaigns')
+            ->assertOk()
+            ->assertJsonCount(20, 'data')
+            ->assertJsonPath('data.0.id', $newer->id)
+            ->assertJsonPath('data.1.id', $older->id)
+            ->assertJsonPath('meta.total', 22)
+            ->assertJsonPath('meta.per_page', 20);
+
+        $this->assertSame(['id', 'name', 'brief', 'channels', 'status', 'created_at'], array_keys($response->json('data.0')));
+    }
+
     public function test_show_returns_the_campaign_and_unknown_ids_are_not_found(): void
     {
         $campaign = Campaign::factory()->create();

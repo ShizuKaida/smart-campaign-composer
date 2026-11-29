@@ -617,14 +617,18 @@ Switching to a real provider only requires changing the URL.
 
 ---
 
-## D-45: Frontend component library: PrimeVue
+## D-45: Frontend component library: Element Plus
 
-**Status:** Accepted · 2026-11-28
+**Status:** Accepted · 2026-11-28 · Revised 2026-11-29 (PrimeVue replaced by Element Plus)
 
-**Decision:** PrimeVue is used for UI components.
+**Decision:** Element Plus is used for UI components, imported as a whole (no auto-import plugin), with its Turkish locale.
 
-**Why:** Components such as a step wizard, a date-time picker, tables and dialogs come ready-made. No time is spent
-writing UI components within a one-week timeline.
+**Why:** Components such as a step wizard, searchable selects, number inputs, a date-time picker, dialogs and tables come
+ready-made, so no time is spent writing UI components within a one-week timeline. PrimeVue was the first choice, but
+PrimeVue 5 (since July 2026) is distributed under a commercial PrimeUI license that requires a license key and shows a
+notice without one; the free community license has eligibility conditions and annual renewal, which a reviewer running
+`docker compose up` should not have to deal with. PrimeVue 4.5.5 is still MIT but has had no release since April 2026.
+Element Plus is MIT, actively maintained and ships a Turkish locale (D-55).
 
 ---
 
@@ -815,7 +819,7 @@ Shell scripts with CRLF line endings fail inside Linux containers.
 | Node (inside the container) | 26 (active LTS) |
 | nginx | 1.30 (stable branch) |
 | Laravel Horizon | 5.x |
-| Frontend | Scaffolded with create-vue: Vue 3.5, Vite 8, Vue Router 5, Pinia 4, Vitest 4.1, TypeScript 6.0. PrimeVue 5 arrives in M4 |
+| Frontend | Scaffolded with create-vue: Vue 3.5, Vite 8, Vue Router 5, Pinia 4, Vitest 4.1, TypeScript 6.0. Element Plus 2.14 arrives in M4 (D-45) |
 
 - Redis client: the phpredis extension.
 - PHP extensions are installed in the Dockerfile with `install-php-extensions`.
@@ -1108,6 +1112,46 @@ output tokens instead of $4 / $20). The model choice is the project owner's.
   Results it produced are marked as such, so the UI can say so.
 
 **Why:** The whole flow works and is testable without an API key (D-03); the real adapter can be switched on with one setting.
+
+---
+
+## D-76: Campaign list endpoint
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:** `GET /api/campaigns` returns campaigns newest first, 20 per page, with Laravel's pagination fields. List
+items carry no audience counts, so the list does not run one audience query per row.
+
+**Why:** The campaign list screen (M4) needs it; audience counts belong to the campaign page.
+
+---
+
+## D-77: The frontend's HTTP layer is a small `fetch` wrapper
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:** All API calls go through one small wrapper around the browser's `fetch`. It sends JSON, adds the Sanctum
+CSRF header (`X-XSRF-TOKEN` from the `XSRF-TOKEN` cookie, fetched from `/sanctum/csrf-cookie` when missing), retries
+once after a 419, turns error responses into one typed error (D-62 codes and Laravel field validation errors), and
+reports 401 so the app can send the user to the login screen. No axios.
+
+**Why:** M5 streams generated text over SSE, which is read from `fetch`'s response body anyway; one mechanism for normal
+requests and streams instead of two, and no extra dependency. Axios's real advantage would only be the automatic CSRF
+header, which is a few lines here.
+
+---
+
+## D-78: Screens are responsive and easy to use on a phone
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:** Every screen that is built or changed gets a responsive mobile view in the same change (golden rule 7
+in `CONTRIBUTING.md`). It is checked at 360 px width and on a desktop screen: no horizontal page scrolling, no
+cut-off text or controls, controls large enough to tap, and the main action easy to find. How a screen adapts is chosen
+per screen; for example, a table can turn into a list of cards on a narrow screen.
+
+**Why:** The goal is the highest usability: the marketer should get the task done without effort, also from a phone.
+360 px is the width of the narrowest common phones, so a screen that works there works on the others.
 
 ---
 

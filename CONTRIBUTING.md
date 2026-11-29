@@ -29,6 +29,11 @@ SMS at most 160 characters, email subject at most 80 characters. Text is never s
 ### 6. Verify in a clean environment before delivery.
 Before delivery, verify `docker compose up` and `make test` in a clean environment.
 
+### 7. Every screen is easy to use on a phone too.
+When a screen is built or changed, make its mobile view responsive in the same change and check it at 360 px width
+and on a desktop screen: no horizontal page scrolling, no cut-off text or controls, controls large enough to tap, and
+the main action easy to find. The goal is the highest usability: the marketer gets the task done without effort.
+
 ## Language
 
 - **English:** code (identifiers, comments, test names), data model (tables, columns, enum values), segment rules and
@@ -58,6 +63,7 @@ Before delivery, verify `docker compose up` and `make test` in a clean environme
 
 - [ ] New behavior is covered by tests and `make test` passes.
 - [ ] Tests run without a real API key, using the fake LLM; no code path can send messages to real people.
+- [ ] Every new or changed screen was checked at 360 px width and on a desktop screen (rule 7).
 - [ ] Significant decisions are recorded in `DECISIONS.md`; undecided topics stay in its open topics list.
 - [ ] `README.md` describes only commands that actually work and features that exist; missing pieces are stated explicitly.
 - [ ] The English and Turkish versions of `README` and `DECISIONS` say the same thing.

@@ -1,0 +1,88 @@
+body {
+  margin: 0;
+  background: var(--el-bg-color-page);
+  color: var(--el-text-color-primary);
+  font-family: var(--el-font-family);
+}
+
+.page-title {
+  margin: 0 0 16px;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+/* Labelled form controls in a wrapping row, used by the rule editor's condition rows. */
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 140px;
+}
+
+.field__label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.field__control {
+  width: 100%;
+}
+
+.field--wide {
+  flex: 1 1 260px;
+}
+
+.field--medium {
+  min-width: 200px;
+}
+
+/* Phones (one breakpoint for the whole app, D-78). */
+@media (max-width: 767px) {
+  .page-title {
+    font-size: 20px;
+  }
+
+  /* Comfortable tap height for every button and checkbox. */
+  .el-button,
+  .el-button--small {
+    min-height: 40px;
+  }
+
+  .el-checkbox {
+    min-height: 40px;
+  }
+
+  .el-card__header,
+  .el-card__body {
+    padding: 12px;
+  }
+
+  /* One field per row, full width. */
+  .field,
+  .field--medium {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .field-row {
+    gap: 10px;
+  }
+
+  /* Dialogs and popups must fit a 360 px screen. */
+  .el-message-box {
+    width: calc(100vw - 32px);
+    max-width: 420px;
+  }
+
+  .el-select__popper,
+  .el-popper {
+    max-width: calc(100vw - 16px);
+  }
+}
