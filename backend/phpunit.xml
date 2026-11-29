@@ -28,6 +28,9 @@
         <env name="DB_DATABASE" value="scc_test"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
+        <!-- Tests never call the real Claude API (D-03, D-38). -->
+        <env name="LLM_DRIVER" value="fake" force="true"/>
+        <env name="ANTHROPIC_API_KEY" value="" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>

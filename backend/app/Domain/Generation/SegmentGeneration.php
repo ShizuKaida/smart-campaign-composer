@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Domain\Generation;
+
+/**
+ * The outcome of turning a brief into a rule: a valid rule with its assumptions, or a failure code with the problems.
+ */
+final readonly class SegmentGeneration
+{
+    /**
+     * @param  array<string, mixed>|null  $rule
+     * @param  list<string>  $assumptions
+     * @param  list<array{path: string, code: string, params: array<string, mixed>}>  $errors
+     */
+    private function __construct(
+        public ?array $rule,
+        public array $assumptions,
+        public ?string $driver,
+        public ?string $failure,
+        public array $errors,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $rule  a normalized rule from SegmentRuleValidator
+     * @param  list<string>  $assumptions
+     */
+    public static function succeeded(array $rule, array $assumptions, string $driver): self
+    {
+        return new self($rule, $assumptions, $driver, null, []);
+    }
+
+    /**
+     * @param  'llm_refused'|'segment_generation_failed'  $failure
+     * @param  list<array{path: string, code: string, params: array<string, mixed>}>  $errors
+     */
+    public static function failed(string $failure, array $errors = []): self
+    {
+        return new self(null, [], null, $failure, $errors);
+    }
+
+    public function isSuccessful(): bool
+    {
+        return $this->failure === null;
+    }
+}

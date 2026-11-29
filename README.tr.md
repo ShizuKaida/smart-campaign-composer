@@ -6,8 +6,9 @@ Pazarlamacı bir kampanya brief'i yazar; Claude hedef kitle kuralını ve seçil
 çıkarır; pazarlamacı metinleri düzenleyip onaylar; mesajlar kuyruk üzerinden mock bir sağlayıcıya gönderilir; gönderim
 durumu ve kampanya verimliliği bir dashboard'dan izlenir. Gerçek kişilere mesaj gitmez: kullanıcılar sahte, gönderim mock.
 
-**Durum:** geliştirme sürüyor. Altyapı (M0), veri modeli ve seed verisi (M1) ve segment motoru (M2) bitti; ekranlar,
-Claude entegrasyonu ve gönderim henüz yapılmadı (bkz. [Henüz yapılmayanlar](#henüz-yapılmayanlar)).
+**Durum:** geliştirme sürüyor. Altyapı (M0), veri modeli ve seed verisi (M1), segment motoru (M2) ve LLM katmanıyla
+brief'ten segment üretimi (M3) bitti; ekranlar, içerik üretimi ve gönderim henüz yapılmadı
+(bkz. [Henüz yapılmayanlar](#henüz-yapılmayanlar)).
 
 ## Gereksinimler
 
@@ -33,6 +34,23 @@ zaten hazır olan adımlar atlanır; seed yalnızca hiç müşteri yokken çalı
 
 **Demo giriş:** `marketer@example.com` / `password` (`backend/.env` içindeki `DEMO_USER_EMAIL` ve `DEMO_USER_PASSWORD`).
 Giriş ekranı M4'te gelecek; o zamana kadar giriş API'si `POST /api/login`.
+
+### Claude ya da sahte LLM
+
+Backend varsayılan olarak sahte bir LLM kullanır (`LLM_DRIVER=fake`); böylece her şey API key olmadan çalışır. Sahte
+LLM, brief'teki basit kalıplardan (şehir adları, "sepet", "son N gün", yaş aralıkları) bir kural üretir ve bunu
+varsayımlarda belirtir.
+
+Claude'u kullanmak için `backend/.env` içinde şunları ayarlayın:
+
+```env
+LLM_DRIVER=anthropic
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+Model `claude-sonnet-5-5` (`ANTHROPIC_MODEL`), effort `medium` (`ANTHROPIC_EFFORT`). Claude yolu, HTTP katmanı
+sahtelenmiş testlerle kapsanıyor; henüz canlı API'ye karşı çalıştırılmadı. API kullanımı Claude.ai aboneliğinden ayrı
+faturalandırılır.
 
 ## Komutlar
 
@@ -109,12 +127,19 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
   - `GET /api/catalog`: alanlar, operatörler, olaylar, filtreler, sınırlar, 81 il ve ürün kategorileri.
   - `{"rule": ...}` ile `POST /api/segments/preview`: normalize edilmiş kural ve kitle büyüklüğü (`total`, `sms`,
     `email`) ya da her sorunu yolu ve koduyla listeleyen bir 422 hatası.
-- Testler: 52 backend testi ve 3 frontend testi.
+- Kampanyalar ve segment üretimi:
+  - `brief` ve `channels` (`sms`, `email` ya da ikisi) ile `POST /api/campaigns` bir taslak oluşturur.
+  - `POST /api/campaigns/{id}/segment/generate` brief'i LLM ile bir kurala çevirir. Yanıt kuralın JSON Schema'sına
+    uymak zorundadır (structured outputs) ve elle düzenlenmiş bir kuralla aynı doğrulamadan geçer; geçmezse LLM
+    sorunları geri alır ve bir kez daha dener. Yanıtta kural, varsayımlar (Türkçe) ve kitle büyüklüğü bulunur.
+  - `PUT /api/campaigns/{id}/segment` elle düzenlenmiş bir kuralı kaydeder; `GET /api/campaigns/{id}` kampanyayı döndürür.
+  - Her LLM çağrısı token, süre ve doğrulama hatalarıyla birlikte `llm_calls` tablosuna yazılır.
+- Testler: 80 backend testi ve 3 frontend testi.
 
 ## Henüz yapılmayanlar
 
 - Giriş ekranı ve kampanya sihirbazı ekranları (M4, M6)
-- Claude entegrasyonu ve sahte LLM (M3, M5)
+- SMS ve email içerik üretimi, ekrana akarak (M5)
 - Mock SMS ve email sağlayıcısı (M7)
 - Onay, zamanlama, kuyrukla gönderim, rate limit ve retry (M8)
 - Dashboard, `/health/ready`, `/metrics` ve Prometheus sunucusu (M9)

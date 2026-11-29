@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Segment;
 
+use App\Domain\Segment\SegmentRuleSchema;
 use App\Domain\Segment\SegmentRuleValidator;
 use App\Domain\Segment\ValidationResult;
 use App\Models\Product;
@@ -62,6 +63,45 @@ class SegmentRuleValidatorTest extends TestCase
         $this->assertSame('invalid_structure', $result->errors()[0]['code']);
     }
 
+    public function test_structure_errors_inside_a_condition_name_only_that_condition_kind(): void
+    {
+        $result = $this->validate($this->group('all', ['type' => 'event', 'event' => 'cart_add', 'within_days' => 30,
+            'aggregate' => 'count', 'op' => 'about', 'value' => 1]));
+
+        $this->assertSame([['path' => 'children[0].op', 'code' => 'invalid_structure', 'params' => ['keyword' => 'enum']]],
+            array_map(fn (array $error) => ['path' => $error['path'], 'code' => $error['code'], 'params' => ['keyword' => $error['params']['keyword']]], $result->errors()));
+    }
+
+    public function test_an_unknown_node_type_is_reported_once(): void
+    {
+        $result = $this->validate($this->group('all', ['type' => 'magic']));
+
+        $this->assertCount(1, $result->errors());
+        $this->assertSame('children[0]', $result->errors()[0]['path']);
+    }
+
+    public function test_groups_cannot_be_empty(): void
+    {
+        $this->assertError('children', 'empty_group', $this->group('all'));
+        $this->assertError('children[0].children', 'empty_group', $this->group('all', $this->group('any')));
+    }
+
+    public function test_the_schema_has_no_constructs_that_structured_outputs_reject(): void
+    {
+        $schema = file_get_contents(SegmentRuleSchema::path());
+
+        foreach (['"if"', '"then"', '"minItems"', '"maxItems"', '"minimum"', '"maximum"', '"oneOf"', '"$ref": "#/$defs/group_level_1"'] as $construct) {
+            if ($construct === '"$ref": "#/$defs/group_level_1"') {
+                // Only the root may point at the level-1 group; anything else would make the schema recursive.
+                $this->assertSame(1, substr_count($schema, $construct));
+
+                continue;
+            }
+
+            $this->assertStringNotContainsString($construct, $schema);
+        }
+    }
+
     public function test_invalid_json_is_reported(): void
     {
         $this->assertSame('invalid_json', $this->validate('{"type":')->errors()[0]['code']);
@@ -94,7 +134,8 @@ class SegmentRuleValidatorTest extends TestCase
         $this->assertError('children[0].value', 'invalid_value', $this->group('all', $this->attribute('city', 'in', [])));
         $this->assertError('children[0].value', 'invalid_value', $this->group('all', $this->attribute('age', 'between', [40, 25])));
         $this->assertError('children[0].value', 'invalid_value', $this->group('all', $this->attribute('age', 'gte', 300)));
-        $this->assertError('children[0].value', 'invalid_value', $this->group('all', $this->attribute('age', 'gte', '30')));
+        // A string where a number belongs is caught by the schema itself, which types the value (D-71).
+        $this->assertError('children[0].value', 'invalid_structure', $this->group('all', $this->attribute('age', 'gte', '30')));
     }
 
     public function test_events_aggregates_and_windows_are_checked(): void

@@ -6,8 +6,9 @@ A marketer writes a campaign brief; Claude derives the audience rule and the SMS
 channels; the marketer edits and approves them; messages go through a queue to a mock provider; delivery status and
 campaign performance are tracked on a dashboard. No message reaches real people: users are fake and sending is mocked.
 
-**Status:** in development. The infrastructure (M0), the data model with seed data (M1) and the segment engine (M2)
-are done; the screens, the Claude integration and sending are not built yet (see [Not implemented yet](#not-implemented-yet)).
+**Status:** in development. The infrastructure (M0), the data model with seed data (M1), the segment engine (M2) and
+segment generation from a brief with the LLM layer (M3) are done; the screens, content generation and sending are not
+built yet (see [Not implemented yet](#not-implemented-yet)).
 
 ## Requirements
 
@@ -33,6 +34,22 @@ whatever is already in place; the seed runs only while there are no customers.
 
 **Demo login:** `marketer@example.com` / `password` (set by `DEMO_USER_EMAIL` and `DEMO_USER_PASSWORD` in `backend/.env`).
 The login screen comes in M4; until then the login API is `POST /api/login`.
+
+### Claude or the fake LLM
+
+By default the backend uses a fake LLM (`LLM_DRIVER=fake`), so everything runs without an API key. The fake builds a
+rule from simple patterns in the brief (city names, "sepet", "son N gün", age ranges) and says so in the assumptions.
+
+To use Claude, set these in `backend/.env`:
+
+```env
+LLM_DRIVER=anthropic
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+The model is `claude-sonnet-5-5` (`ANTHROPIC_MODEL`), effort `medium` (`ANTHROPIC_EFFORT`). The Claude path is covered
+by tests with the HTTP layer mocked; it has not yet been run against the live API. API usage is billed separately from
+a Claude.ai subscription.
 
 ## Commands
 
@@ -109,12 +126,19 @@ Sanctum's SPA mode with a session cookie (D-61).
   - `GET /api/catalog`: fields, operators, events, filters, limits, the 81 provinces and the product categories.
   - `POST /api/segments/preview` with `{"rule": ...}`: the normalized rule and the audience size (`total`, `sms`,
     `email`), or a 422 error listing each problem with its path and code.
-- Tests: 52 backend tests and 3 frontend tests.
+- Campaigns and segment generation:
+  - `POST /api/campaigns` with `brief` and `channels` (`sms`, `email` or both) creates a draft.
+  - `POST /api/campaigns/{id}/segment/generate` turns the brief into a rule with the LLM. The answer must match the
+    rule's JSON Schema (structured outputs) and goes through the same validation as an edited rule; if it fails, the
+    LLM gets the problems back and tries once more. The response has the rule, the assumptions (in Turkish) and the audience.
+  - `PUT /api/campaigns/{id}/segment` stores a manually edited rule; `GET /api/campaigns/{id}` returns the campaign.
+  - Every LLM call is logged in `llm_calls` with tokens, latency and validation errors.
+- Tests: 80 backend tests and 3 frontend tests.
 
 ## Not implemented yet
 
 - Login screen and the campaign wizard screens (M4, M6)
-- Claude integration and the fake LLM (M3, M5)
+- SMS and email content generation, streamed to the screen (M5)
 - Mock SMS and email provider (M7)
 - Approval, scheduling, queued sending, rate limiting and retries (M8)
 - Dashboard, `/health/ready`, `/metrics` and the Prometheus server (M9)
