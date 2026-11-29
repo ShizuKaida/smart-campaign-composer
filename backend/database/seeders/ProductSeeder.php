@@ -20,7 +20,7 @@ class ProductSeeder extends Seeder
             flags: JSON_THROW_ON_ERROR,
         );
 
-        $shopUrl = rtrim(config('demo.shop_url'), '/');
+        $shopUrl = config('shop.url');
         $now = now();
 
         $rows = array_map(function (array $product) use ($shopUrl, $now) {

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://smart-campaign-composer.local/schemas/sms-content.schema.json",
+  "title": "SMS content",
+  "description": "The text of a campaign SMS with {{placeholders}} (D-32). Placeholders, HTML, links and the 160-character limit after personalization are checked by the backend (D-07).",
+  "type": "object",
+  "required": ["text"],
+  "additionalProperties": false,
+  "properties": {
+    "text": {
+      "description": "The SMS in Turkish. Plain text with {{placeholders}}; at most 160 characters once they are filled for each recipient.",
+      "type": "string"
+    }
+  }
+}

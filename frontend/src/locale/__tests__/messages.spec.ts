@@ -32,6 +32,24 @@ const KNOWN_CODES = [
   'too_deep',
   'too_many_conditions',
   'empty_group',
+  'missing_link',
+  'missing_category',
+  'audience_not_ready',
+  'channel_not_selected',
+  'content_generation_failed',
+  'invalid_content',
+  'missing_content',
+  'unknown_variable',
+  'html_not_allowed',
+  'url_not_allowed',
+  'empty_field',
+  'too_many_paragraphs',
+  'field_too_long',
+  'text_too_long',
+  'recipient_not_in_audience',
+  'content_not_found',
+  'no_recipients',
+  'link_not_allowed',
 ]
 
 describe('messages', () => {
@@ -46,6 +64,14 @@ describe('messages', () => {
       'Çok fazla deneme yaptınız. 42 saniye sonra tekrar deneyin.',
     )
     expect(errorMessage('unknown_city', { city: 'Londra' })).toBe('Bilinmeyen şehir: Londra.')
+    expect(errorMessage('unknown_variable', { variable: 'coupon' })).toBe(
+      'Bilinmeyen değişken: {{coupon}}.',
+    )
+    expect(
+      errorMessage('text_too_long', { limit: 160, recipients: 8, longest: 167, shorten_by: 7 }),
+    ).toBe(
+      'Kişiselleştirme sonrası 8 alıcıda 160 karakteri aşıyor. En uzun metin 167 karakter. Metni en az 7 karakter kısaltın.',
+    )
   })
 
   it('translates the reason of an unavailable LLM', () => {

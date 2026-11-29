@@ -28,7 +28,7 @@ class ProductFactory extends Factory
             'category' => fake()->randomElement(ProductCategory::cases()),
             'price' => fake()->randomFloat(2, 50, 5000),
             'image_url' => "https://cdn.example.com/product-images/{$slug}.webp",
-            'url' => config('demo.shop_url')."/urun/{$slug}",
+            'url' => config('shop.url')."/urun/{$slug}",
         ];
     }
 }

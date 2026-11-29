@@ -2,8 +2,11 @@
 
 namespace App\Domain\Generation;
 
+use App\Domain\Content\Links\LinkTarget;
+
 /**
- * The outcome of turning a brief into a rule: a valid rule with its assumptions, or a failure code with the problems.
+ * The outcome of turning a brief into a rule: a valid rule with its assumptions and the proposed link target, or a
+ * failure code with the problems.
  */
 final readonly class SegmentGeneration
 {
@@ -15,6 +18,7 @@ final readonly class SegmentGeneration
     private function __construct(
         public ?array $rule,
         public array $assumptions,
+        public ?LinkTarget $link,
         public ?string $driver,
         public ?string $failure,
         public array $errors,
@@ -24,9 +28,9 @@ final readonly class SegmentGeneration
      * @param  array<string, mixed>  $rule  a normalized rule from SegmentRuleValidator
      * @param  list<string>  $assumptions
      */
-    public static function succeeded(array $rule, array $assumptions, string $driver): self
+    public static function succeeded(array $rule, array $assumptions, LinkTarget $link, string $driver): self
     {
-        return new self($rule, $assumptions, $driver, null, []);
+        return new self($rule, $assumptions, $link, $driver, null, []);
     }
 
     /**
@@ -35,7 +39,7 @@ final readonly class SegmentGeneration
      */
     public static function failed(string $failure, array $errors = []): self
     {
-        return new self(null, [], null, $failure, $errors);
+        return new self(null, [], null, null, $failure, $errors);
     }
 
     public function isSuccessful(): bool

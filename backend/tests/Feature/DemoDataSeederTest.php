@@ -30,7 +30,7 @@ class DemoDataSeederTest extends TestCase
 
         foreach ($products as $product) {
             $this->assertMatchesRegularExpression('#^https://cdn\.dummyjson\.com/.+\.webp$#', $product->image_url);
-            $this->assertStringStartsWith(config('demo.shop_url').'/urun/', $product->url);
+            $this->assertStringStartsWith(config('shop.url').'/urun/', $product->url);
             $this->assertGreaterThan(0, (float) $product->price);
         }
     }

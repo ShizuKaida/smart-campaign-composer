@@ -2,12 +2,15 @@
 
 namespace App\Domain\Generation;
 
+use App\Domain\Catalog\Catalog;
+use App\Domain\Content\Links\LinkTarget;
 use App\Domain\Llm\LlmCallLog;
 use App\Domain\Llm\LlmClient;
 use App\Domain\Llm\LlmRequest;
 use App\Domain\Llm\LlmUnavailable;
 use App\Domain\Segment\RuleErrors;
 use App\Domain\Segment\SegmentRuleValidator;
+use App\Enums\LinkType;
 use App\Enums\LlmPurpose;
 use App\Models\Campaign;
 
@@ -24,6 +27,7 @@ final class SegmentGenerator
         private readonly SegmentPrompt $prompt,
         private readonly SegmentRuleValidator $validator,
         private readonly LlmCallLog $log,
+        private readonly Catalog $catalog,
     ) {}
 
     /**
@@ -59,7 +63,7 @@ final class SegmentGenerator
             $this->log->record($campaign, $request, $this->llm->driver(), $attempt, $startedAt, $response, $errors === [], $errors);
 
             if ($errors === []) {
-                return SegmentGeneration::succeeded($answer['rule'], $answer['assumptions'], $this->llm->driver());
+                return SegmentGeneration::succeeded($answer['rule'], $answer['assumptions'], $answer['link'], $this->llm->driver());
             }
 
             if ($attempt === self::MAX_ATTEMPTS) {
@@ -72,7 +76,7 @@ final class SegmentGenerator
     }
 
     /**
-     * @return array{0: array{rule: array<string, mixed>, assumptions: list<string>}|null, 1: list<array{path: string, code: string, params: array<string, mixed>}>}
+     * @return array{0: array{rule: array<string, mixed>, assumptions: list<string>, link: LinkTarget}|null, 1: list<array{path: string, code: string, params: array<string, mixed>}>}
      */
     private function read(string $text): array
     {
@@ -89,6 +93,8 @@ final class SegmentGenerator
             $errors[] = ['path' => 'assumptions', 'code' => 'invalid_structure', 'params' => ['keyword' => 'type']];
         }
 
+        $link = $this->link($answer->link ?? null, $errors);
+
         if (! isset($answer->rule) || ! is_object($answer->rule)) {
             return [null, [...$errors, ['path' => 'rule', 'code' => 'missing_rule', 'params' => []]]];
         }
@@ -100,7 +106,49 @@ final class SegmentGenerator
         }
 
         return $errors === []
-            ? [['rule' => $result->rule(), 'assumptions' => array_values($assumptions)], []]
+            ? [['rule' => $result->rule(), 'assumptions' => array_values($assumptions), 'link' => $link], []]
             : [null, $errors];
+    }
+
+    /**
+     * Claude proposes one of the link types that need no address (D-79); a category page needs a catalog category.
+     *
+     * @param  list<array{path: string, code: string, params: array<string, mixed>}>  $errors
+     */
+    private function link(mixed $link, array &$errors): ?LinkTarget
+    {
+        if (! is_object($link)) {
+            $errors[] = ['path' => 'link', 'code' => 'missing_link', 'params' => []];
+
+            return null;
+        }
+
+        $type = LinkType::tryFrom(is_string($link->type ?? null) ? $link->type : '');
+
+        if ($type === null || ! in_array($type->value, LinkType::proposable(), true)) {
+            $errors[] = ['path' => 'link.type', 'code' => 'invalid_value', 'params' => ['allowed' => LinkType::proposable()]];
+
+            return null;
+        }
+
+        if ($type !== LinkType::Category) {
+            return new LinkTarget($type);
+        }
+
+        $category = $link->category ?? null;
+
+        if (! is_string($category)) {
+            $errors[] = ['path' => 'link.category', 'code' => 'missing_category', 'params' => []];
+
+            return null;
+        }
+
+        if (! in_array($category, $this->catalog->categories(), true)) {
+            $errors[] = ['path' => 'link.category', 'code' => 'unknown_category', 'params' => ['category' => $category]];
+
+            return null;
+        }
+
+        return new LinkTarget($type, $category);
     }
 }

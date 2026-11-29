@@ -43,6 +43,19 @@ trait BuildsSegmentRules
     }
 
     /**
+     * Claude's answer for a segment: `{rule, assumptions, link}` (D-74, D-79).
+     *
+     * @param  array<string, mixed>  $rule
+     * @param  list<string>  $assumptions
+     * @param  array<string, mixed>|null  $link
+     * @return array<string, mixed>
+     */
+    protected function segmentAnswer(array $rule, array $assumptions = [], ?array $link = ['type' => 'home', 'category' => null]): array
+    {
+        return ['rule' => $rule, 'assumptions' => $assumptions] + ($link === null ? [] : ['link' => $link]);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     protected function sequence(string $first, int $withinDays, string $notFollowedBy, bool $sameProduct, ?int $thenWithinDays = null): array

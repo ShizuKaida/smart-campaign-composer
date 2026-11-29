@@ -41,8 +41,15 @@ class FakeSegmentWriterTest extends TestCase
         );
     }
 
+    public function test_the_link_follows_the_brief(): void
+    {
+        $this->assertSame(['type' => 'product', 'category' => null], $this->write('Sepetinde ürün unutanlara hatırlatma.')['link']);
+        $this->assertSame(['type' => 'category', 'category' => 'electronics'], $this->write('Elektronik ürünlerde kış indirimi.')['link']);
+        $this->assertSame(['type' => 'home', 'category' => null], $this->write('Yeni sezon ürünlerimizi duyuralım.')['link']);
+    }
+
     /**
-     * @return array{rule: array<string, mixed>, assumptions: list<string>}
+     * @return array{rule: array<string, mixed>, assumptions: list<string>, link: array{type: string, category: ?string}}
      */
     private function write(string $brief): array
     {

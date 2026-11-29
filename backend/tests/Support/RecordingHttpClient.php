@@ -31,6 +31,22 @@ final class RecordingHttpClient implements ClientInterface
         return $this;
     }
 
+    /**
+     * A Server-Sent Events response, as the Messages API streams it.
+     *
+     * @param  list<array<string, mixed>>  $events  each with its `type`, which is also the SSE event name
+     */
+    public function respondStream(array $events): self
+    {
+        $body = implode('', array_map(
+            fn (array $event) => "event: {$event['type']}\ndata: ".json_encode($event)."\n\n",
+            $events,
+        ));
+        $this->queue[] = new Response(200, ['content-type' => 'text/event-stream'], $body);
+
+        return $this;
+    }
+
     public function fail(Throwable $exception): self
     {
         $this->queue[] = $exception;

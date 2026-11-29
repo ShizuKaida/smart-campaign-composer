@@ -6,6 +6,7 @@ use App\Domain\Generation\SegmentGeneration;
 use App\Domain\Generation\SegmentGenerator;
 use App\Domain\Llm\Fake\FakeLlmClient;
 use App\Domain\Llm\LlmUnavailable;
+use App\Enums\LinkType;
 use App\Models\Campaign;
 use App\Models\LlmCall;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,13 +31,14 @@ class SegmentGeneratorTest extends TestCase
 
     public function test_a_valid_answer_is_accepted_and_logged(): void
     {
-        $this->llm->queue(FakeLlmClient::answer(['rule' => $this->istanbul('istanbul'), 'assumptions' => ['Varsayım']]));
+        $this->llm->queue(FakeLlmClient::answer($this->segmentAnswer($this->istanbul('istanbul'), ['Varsayım'])));
 
         $generation = $this->generate();
 
         $this->assertTrue($generation->isSuccessful());
         $this->assertSame(['İstanbul'], $generation->rule['children'][0]['value'], 'the rule is normalized');
         $this->assertSame(['Varsayım'], $generation->assumptions);
+        $this->assertSame(LinkType::Home, $generation->link->type);
         $this->assertSame('fake', $generation->driver);
 
         $call = LlmCall::query()->sole();
@@ -47,7 +49,7 @@ class SegmentGeneratorTest extends TestCase
 
     public function test_the_request_carries_the_catalog_the_brief_and_the_unrolled_schema(): void
     {
-        $this->llm->queue(FakeLlmClient::answer(['rule' => $this->istanbul(), 'assumptions' => []]));
+        $this->llm->queue(FakeLlmClient::answer($this->segmentAnswer($this->istanbul())));
 
         $this->generate();
 
@@ -55,16 +57,54 @@ class SegmentGeneratorTest extends TestCase
         $this->assertStringContainsString('<catalog>', $request->system);
         $this->assertStringContainsString('"days_since_signup"', $request->system);
         $this->assertStringContainsString("<brief>\n{$this->campaign->brief}\n</brief>", $request->messages[0]['content']);
-        $this->assertSame(['rule', 'assumptions'], $request->schema['required']);
+        $this->assertSame(['rule', 'assumptions', 'link'], $request->schema['required']);
+        $this->assertSame(['product', 'cart', 'category', 'home'], $request->schema['properties']['link']['properties']['type']['enum']);
         $this->assertSame(['group_level_1', 'group_level_2', 'group_level_3', 'condition', 'attribute', 'event', 'sequence', 'filters'],
             array_keys($request->schema['$defs']));
+    }
+
+    public function test_a_category_link_keeps_its_category_and_other_links_drop_it(): void
+    {
+        $this->llm->queue(
+            FakeLlmClient::answer($this->segmentAnswer($this->istanbul(), [], ['type' => 'category', 'category' => 'electronics'])),
+            FakeLlmClient::answer($this->segmentAnswer($this->istanbul(), [], ['type' => 'product', 'category' => 'electronics'])),
+        );
+
+        $category = $this->generate()->link;
+        $product = $this->generate()->link;
+
+        $this->assertSame([LinkType::Category, 'electronics'], [$category->type, $category->category]);
+        $this->assertSame([LinkType::Product, null], [$product->type, $product->category]);
+    }
+
+    public function test_an_invalid_link_is_repaired_like_the_rule(): void
+    {
+        $this->llm->queue(
+            FakeLlmClient::answer($this->segmentAnswer($this->istanbul(), [], ['type' => 'category', 'category' => null])),
+            FakeLlmClient::answer($this->segmentAnswer($this->istanbul(), [], ['type' => 'custom', 'category' => null])),
+        );
+
+        $generation = $this->generate();
+
+        $this->assertSame('segment_generation_failed', $generation->failure);
+        [$first, $second] = LlmCall::query()->orderBy('id')->get()->all();
+        $this->assertEquals(['path' => 'link.category', 'code' => 'missing_category', 'params' => []], $first->errors[0]);
+        $this->assertSame('link.type', $second->errors[0]['path'], 'only the marketer can choose a custom link');
+    }
+
+    public function test_an_answer_without_a_link_is_invalid(): void
+    {
+        $answer = FakeLlmClient::answer($this->segmentAnswer($this->istanbul(), [], null));
+        $this->llm->queue($answer, $answer);
+
+        $this->assertSame('missing_link', $this->generate()->errors[0]['code']);
     }
 
     public function test_an_invalid_answer_gets_one_repair_attempt(): void
     {
         $this->llm->queue(
-            FakeLlmClient::answer(['rule' => $this->group('all', $this->attribute('gender', 'in', ['female'])), 'assumptions' => []]),
-            FakeLlmClient::answer(['rule' => $this->istanbul(), 'assumptions' => ['Düzeltildi']]),
+            FakeLlmClient::answer($this->segmentAnswer($this->group('all', $this->attribute('gender', 'in', ['female'])))),
+            FakeLlmClient::answer($this->segmentAnswer($this->istanbul(), ['Düzeltildi'])),
         );
 
         $generation = $this->generate();
@@ -86,7 +126,7 @@ class SegmentGeneratorTest extends TestCase
 
     public function test_it_gives_up_after_the_repair_attempt(): void
     {
-        $bad = FakeLlmClient::answer(['rule' => $this->group('all', $this->attribute('gender', 'in', ['female'])), 'assumptions' => []]);
+        $bad = FakeLlmClient::answer($this->segmentAnswer($this->group('all', $this->attribute('gender', 'in', ['female']))));
         $this->llm->queue($bad, $bad);
 
         $generation = $this->generate();
@@ -101,7 +141,7 @@ class SegmentGeneratorTest extends TestCase
     {
         $this->llm->queue(
             FakeLlmClient::answer('Sorry, here is the rule: ...'),
-            FakeLlmClient::answer(['rule' => $this->istanbul(), 'assumptions' => []]),
+            FakeLlmClient::answer($this->segmentAnswer($this->istanbul())),
         );
 
         $this->assertTrue($this->generate()->isSuccessful());

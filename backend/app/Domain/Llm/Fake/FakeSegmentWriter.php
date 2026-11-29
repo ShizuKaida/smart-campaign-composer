@@ -4,6 +4,7 @@ namespace App\Domain\Llm\Fake;
 
 use App\Domain\Catalog\Cities;
 use App\Enums\CustomerEventType;
+use App\Enums\LinkType;
 
 /**
  * Writes a plausible segment answer from simple patterns in a Turkish brief, so the app works without an API key
@@ -14,8 +15,19 @@ final class FakeSegmentWriter
 {
     private const DEFAULT_WINDOW_DAYS = 30;
 
+    /** Words in a brief that point to one product category. */
+    private const CATEGORY_WORDS = [
+        'electronics' => '/elektronik/u',
+        'beauty' => '/kozmetik|makyaj|güzellik/u',
+        'home' => '/dekorasyon|mobilya|ev ürün/u',
+        'fashion' => '/giyim|kıyafet|moda/u',
+        'shoes_and_accessories' => '/ayakkabı|aksesuar|çanta/u',
+        'sports' => '/spor/u',
+        'groceries' => '/market|gıda/u',
+    ];
+
     /**
-     * @return array{rule: array<string, mixed>, assumptions: list<string>}
+     * @return array{rule: array<string, mixed>, assumptions: list<string>, link: array{type: string, category: ?string}}
      */
     public function write(string $brief): array
     {
@@ -49,10 +61,35 @@ final class FakeSegmentWriter
             $assumptions[] = "Brief'te davranış belirtilmediği için son {$days} günde ürün gezmiş müşteriler seçildi.";
         }
 
+        [$link, $linkAssumption] = $this->link($text);
+        $assumptions[] = $linkAssumption;
+
         return [
             'rule' => ['type' => 'group', 'match' => 'all', 'children' => $children],
             'assumptions' => $assumptions,
+            'link' => $link,
         ];
+    }
+
+    /**
+     * A category word gives a category page, a cart or viewed products give each customer's product, anything else
+     * the home page (D-79).
+     *
+     * @return array{0: array{type: string, category: ?string}, 1: string}
+     */
+    private function link(string $text): array
+    {
+        foreach (self::CATEGORY_WORDS as $category => $pattern) {
+            if (preg_match($pattern, $text) === 1) {
+                return [['type' => LinkType::Category->value, 'category' => $category], 'Link, kampanyanın kategorisinin sayfasını açar.'];
+            }
+        }
+
+        if (preg_match('/sepet|baktı|görüntüle|incele/u', $text) === 1) {
+            return [['type' => LinkType::Product->value, 'category' => null], 'Link, her müşterinin ilgilendiği ürünün sayfasını açar.'];
+        }
+
+        return [['type' => LinkType::Home->value, 'category' => null], 'Link, mağazanın ana sayfasını açar.'];
     }
 
     /**

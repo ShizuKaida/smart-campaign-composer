@@ -6,10 +6,15 @@ Pazarlamacı bir kampanya brief'i yazar; Claude hedef kitle kuralını ve seçil
 çıkarır; pazarlamacı metinleri düzenleyip onaylar; mesajlar kuyruk üzerinden mock bir sağlayıcıya gönderilir; gönderim
 durumu ve kampanya verimliliği bir dashboard'dan izlenir. Gerçek kişilere mesaj gitmez: kullanıcılar sahte, gönderim mock.
 
-**Durum:** geliştirme sürüyor. Altyapı (M0), veri modeli ve seed verisi (M1), segment motoru (M2) ve LLM katmanıyla
-brief'ten segment üretimi (M3) ve ilk ekranlar (M4: giriş, kampanya listesi, brief ve kitle adımları) bitti; içerik
-üretimi, içerik ve onay adımları ve gönderim henüz yapılmadı
-(bkz. [Henüz yapılmayanlar](#henüz-yapılmayanlar)).
+**Durum:** geliştirme sürüyor. Şu bölümler bitti:
+- altyapı (M0)
+- veri modeli ve seed verisi (M1)
+- segment motoru (M2)
+- LLM katmanıyla brief'ten segment üretimi (M3)
+- ilk ekranlar (M4: giriş, kampanya listesi, brief ve kitle adımları)
+- akışlı SMS ve email içerik üretimi, kişiselleştirme kontrolleri ve email şablonu (M5, backend)
+
+İçerik ve onay ekranları ile gönderim henüz yapılmadı (bkz. [Henüz yapılmayanlar](#henüz-yapılmayanlar)).
 
 ## Gereksinimler
 
@@ -38,8 +43,10 @@ zaten hazır olan adımlar atlanır; seed yalnızca hiç müşteri yokken çalı
 ### Claude ya da sahte LLM
 
 Backend varsayılan olarak sahte bir LLM kullanır (`LLM_DRIVER=fake`); böylece her şey API key olmadan çalışır. Sahte
-LLM, brief'teki basit kalıplardan (şehir adları, "sepet", "son N gün", yaş aralıkları) bir kural üretir ve bunu
-varsayımlarda belirtir.
+LLM, brief'teki basit kalıplardan (şehir adları, "sepet", "son N gün", yaş aralıkları, kategori kelimeleri) bir kural
+üretir ve bunu varsayımlarda belirtir. SMS ve email metinlerini, brief'teki "%30" gibi bir indirimi kullanarak bir
+şablondan yazar. Cevabını küçük parçalar halinde akıtır; parçalar arasındaki bekleme `LLM_FAKE_STREAM_DELAY_MS` ile
+ayarlanır.
 
 Claude'u kullanmak için `backend/.env` içinde şunları ayarlayın:
 
@@ -134,6 +141,28 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
   - `PUT /api/campaigns/{id}/segment` elle düzenlenmiş bir kuralı kaydeder; `GET /api/campaigns/{id}` kampanyayı döndürür;
     `GET /api/campaigns` kampanyaları en yeniden eskiye, sayfa başına 20 tane listeler.
   - Her LLM çağrısı token, süre ve doğrulama hatalarıyla birlikte `llm_calls` tablosuna yazılır.
+- Kampanya linkleri (D-79): metinlerde `{{link}}` bulunur; backend onu her alıcı için doldurur. Claude link hedefini
+  kuralla birlikte önerir:
+  - `product`: alıcının sepette bıraktığı, yoksa görüntülediği ve satın almadığı ürün
+  - `cart`, `category` ya da `home`
+  - `custom`: pazarlamacının girdiği, mağazanın adresinde ya da `CAMPAIGN_LINK_HOSTS` içinde olması gereken bir adres
+
+  `PUT /api/campaigns/{id}/link` hedefi değiştirir. Linkler `SHOP_URL`'deki sahte mağazayı gösterir.
+- İçerik üretimi (D-80, D-81):
+  - `POST /api/campaigns/{id}/contents/{sms|email}/generate` kanalın metinlerini LLM ile yazar ve Server-Sent Events
+    olarak akıtır: `attempt`, `delta` parçaları, ardından `done` ya da `error`.
+  - SMS içeriği tek bir metindir. Email içeriği konu, preheader, başlık, 1–3 paragraf ve düğme metninden oluşur; HTML'i
+    backend kendi şablonundan kurar.
+  - Metinler `{{first_name}}`, `{{last_name}}`, `{{city}}` ve SMS'te `{{link}}` kullanabilir. HTML, URL ve bilinmeyen yer
+    tutucular reddedilir.
+  - SMS metni (160) ve email konusu (80), kişiselleştirme sonrası her alıcı için kontrol edilir. Örneğin: 8 alıcıda
+    sınır aşılıyor, en uzun 167 karakter, 7 karakter kısaltın. Geçmeyen cevap LLM'e bir kez geri gönderilir.
+  - `PUT /api/campaigns/{id}/contents/{channel}` düzenlenmiş metinleri aynı kontrollerden sonra kaydeder.
+  - `POST .../contents/{channel}/preview` kaydedilmemiş metinleri bir örnek alıcı için doldurur (varsayılan en uzun
+    isim) ve her alıcıyı kontrol eder.
+  - `GET .../contents/email/preview` kayıtlı email'i HTML olarak döndürür. Uygulamanın kendi sayfaları içindir: oturum
+    yalnızca frontend'den gelen isteklerde geçerlidir.
+  - Seçilen her kanalın içeriği olunca kampanya `content_ready` olur.
 - Türkçe pazarlamacı ekranları (Element Plus ile Vue 3); 360 px genişlikten itibaren telefonda ve masaüstünde kullanılabilir (D-78):
   - Giriş ve kampanya listesi: ad, kanallar, durum ve oluşturulma tarihi (masaüstünde tablo, telefonda kartlar).
   - 1. adım: brief, isteğe bağlı ad ve kanallar. Kaydedince kampanya oluşur ve kural üretimi başlar.
@@ -143,12 +172,12 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
     kontrol edip kitleyi sayar; sorunlar ait oldukları koşulun yanında gösterilir ve kural geçerli olana kadar
     kaydedilemez. Düzenlerken canlı kitle ve kaydetme düğmeleri ekranın altında görünür kalır. Elle düzenlenmiş bir
     kuralı yeniden üretmeden önce onay istenir.
-- Testler: 81 backend testi ve 45 frontend testi.
+- Testler: 116 backend testi ve 45 frontend testi.
 
 ## Henüz yapılmayanlar
 
-- Kampanya sihirbazının içerik ve onay adımları (M6)
-- SMS ve email içerik üretimi, ekrana akarak (M5)
+- Kampanya sihirbazının içerik ve onay adımları; akan metinlerin ekranda gösterilmesi ve düzenlenmesi dahil (M6). İçerik
+  üretimi şimdilik yalnızca API üzerinden kullanılabilir.
 - Mock SMS ve email sağlayıcısı (M7)
 - Onay, zamanlama, kuyrukla gönderim, rate limit ve retry (M8)
 - Dashboard, `/health/ready`, `/metrics` ve Prometheus sunucusu (M9)

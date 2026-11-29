@@ -428,14 +428,14 @@ text is re-checked right before sending.
 
 ## D-32: Email HTML is produced from a backend template
 
-**Status:** Accepted · 2026-11-28
+**Status:** Accepted · 2026-11-28 · Revised 2026-11-29 (links are built by the backend, D-79)
 
 **Decision:**
 - Claude does not write HTML. It produces fields such as subject, preheader, headline, paragraphs and button text as
   JSON. The backend builds the HTML from its own template.
 - The product block comes from the recipient's own data. Claude only decides whether to use the block and writes its intro sentence.
-- Claude does not invent links. URLs come from product data or from the campaign link entered by the marketer, and
-  are checked against an allowed domain list.
+- Claude does not invent links. The backend builds each recipient's link from the campaign's link target (D-79); only
+  a custom link is typed by the marketer, once per campaign, and it must be on an allowed host.
 - Product images are generated during seeding and served by the backend.
 - Every variable has a defined behavior when it has no value (for example, the product block is hidden if there are no products).
 
@@ -860,6 +860,9 @@ template (Vitest 4.1, not the latest 5.x; TypeScript 6.0). This was fixed when t
 - Endpoints that do not require a login: `/health`, `/health/ready`, `POST /api/login`, `/sanctum/csrf-cookie` and the
   click links `/r/{code}` (P4). `/metrics` needs no user login but is protected by a static token that Prometheus sends.
   The Horizon dashboard is only available to logged-in users.
+- The backend never redirects a guest: the login screen is the frontend's, so a request without a session gets
+  `unauthenticated` (401), also when a page such as the email preview is opened directly. The session cookie only counts
+  for requests from the frontend's origin (Sanctum's stateful domains).
 - Data model: Laravel's built-in `users` and `sessions` tables are used; `campaigns` gets `created_by` and `approved_by`.
 - Placement: the backend part (Sanctum, the `login`, `logout` and `me` endpoints, the demo user, tests) is built in M0;
   the login screen comes in M4.
@@ -1083,12 +1086,12 @@ output tokens instead of $4 / $20). The model choice is the project owner's.
 
 ## D-74: Segment generation and the campaign API
 
-**Status:** Accepted · 2026-11-29
+**Status:** Accepted · 2026-11-29 · Revised 2026-11-29 (the answer also proposes the link target, D-79)
 
 **Decision:**
-- Claude's output for a segment is `{rule, assumptions}`. `assumptions` are the interpretations Claude made of the
-  brief, written in Turkish and shown to the marketer. The call is not streamed; if validation fails, Claude tries to
-  fix it once (D-40). Every call is logged in `llm_calls`.
+- Claude's output for a segment is `{rule, assumptions, link}`. `assumptions` are the interpretations Claude made of the
+  brief, written in Turkish and shown to the marketer; `link` is the proposed link target (D-79). The call is not
+  streamed; if validation fails, Claude tries to fix it once (D-40). Every call is logged in `llm_calls`.
 - `campaigns` (D-63): UUID, name, brief, channels, status (`draft` → `audience_ready`), segment rule and its source
   (`llm` or `manual`), assumptions, which LLM driver produced the rule, `created_by`, `approved_by`, `approved_at`, `cancelled_at`.
 - `llm_calls`: purpose, driver, model, request, raw response, validity, errors, attempt number, stop reason, latency, token counts.
@@ -1152,6 +1155,131 @@ per screen; for example, a table can turn into a list of cards on a narrow scree
 
 **Why:** The goal is the highest usability: the marketer should get the task done without effort, also from a phone.
 360 px is the width of the narrowest common phones, so a screen that works there works on the others.
+
+---
+
+## D-79: Campaign links are built automatically from a link target
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:**
+- Content contains only the `{{link}}` placeholder; the backend fills it for each recipient. The marketer never types a
+  link per recipient.
+- A campaign has a link target. Claude proposes it together with the segment rule (D-74); the marketer can change it.
+
+  | Type | Link |
+  |---|---|
+  | `product` | The product the recipient is interested in: `{SHOP_URL}/productDetails?productId={id}`. Without such a product, the shop's home page |
+  | `cart` | `{SHOP_URL}/cart` |
+  | `category` | `{SHOP_URL}/category?slug={category}`; the category must be in the catalog |
+  | `home` | `{SHOP_URL}` |
+  | `custom` | An address the marketer enters once per campaign. It must be on the shop's host, a subdomain of it, or a host in `CAMPAIGN_LINK_HOSTS` (`link_not_allowed` otherwise). Only the marketer can choose it |
+
+- The product of a `product` link: the latest product the recipient added to the cart and did not buy afterwards;
+  otherwise the latest product they viewed and did not buy afterwards. It looks back over the widest time window of the
+  rule's behavior conditions (30 days when there is none). When the rule filters categories or products, only those
+  count. Conditions under a `none` group are skipped, because they describe behavior the audience does not have.
+- One class builds the links, so the preview, the approval check and sending get the same link (D-31). The chosen
+  product is fixed at approval (D-41, M8).
+- Changing the target needs no rewriting of the texts, because they contain the placeholder; the limits are checked
+  again with the new links whenever the content is checked.
+- `PUT /api/campaigns/{id}/link` changes the target. The shop's address and paths are set in `config/shop.php` and `SHOP_URL`.
+- Later: the email's product block (P2) uses the same selection; click tracking (P4) will route links through a redirect.
+
+**Why:** Typing a link for each recipient is not workable. The page a campaign leads to depends on the campaign, so it
+is a setting of the campaign rather than of the recipient. Claude can tell from the brief what kind of page fits but
+never writes a URL (D-32).
+
+---
+
+## D-80: Content, personalization and checks
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:**
+- **Fields:** SMS content is `{text}`. Email content is `{subject, preheader, headline, paragraphs (1–3), button_text}`.
+  Their JSON Schemas (`resources/schemas/*-content.schema.json`) are the structured output schemas given to Claude and
+  the backend's structural check (D-39).
+- **Placeholders:** `{{first_name}}`, `{{last_name}}`, `{{city}}` and, in SMS only, `{{link}}`; the email's button
+  opens the link. Every placeholder always has a value. Any other text between double braces is an `unknown_variable`.
+- **Text rules:**
+  - No HTML (`html_not_allowed`).
+  - No URLs or `www.` addresses (`url_not_allowed`).
+  - No empty fields.
+  - At most 3 paragraphs.
+  - Template upper bounds that keep the email layout readable (`field_too_long`): preheader 120, headline 80,
+    paragraph 600 and button text 30 characters.
+  - Surrounding whitespace is trimmed; nothing else in a text is ever changed (rule 5).
+- **Limits after personalization (D-07):**
+  - The SMS text (160) and the email subject (80) are rendered and measured for every recipient. A recipient is a
+    customer the segment rule matches who accepts the channel.
+  - A text that is too long gives `text_too_long` with the limit, the number of recipients, the longest length and how
+    much to shorten. The UI shows these in the D-07 sentence.
+  - Characters are counted as Unicode characters: "İ" and "a" are one character each. This is not an SMS segment count.
+- **Preview sample:** the recipient with the longest name (D-31), or one the marketer picks from the audience.
+- **Generation (D-30, D-40):**
+  - Each channel is generated with its own call.
+  - The prompt contains the brief, the campaign name, the segment assumptions, the number of recipients, the longest
+    value of each placeholder in the audience and what the link opens. This lets Claude keep within the limits on the
+    first try.
+  - An answer that fails validation or the limit check goes back to Claude once with the problems.
+  - Every call is logged in `llm_calls` (`content_sms`, `content_email`).
+- **Edits:** edited content goes through the same validation and limit check and is stored only when it passes. The
+  preview endpoint checks unsaved fields.
+- **Tables (D-63):**
+  - `campaign_waves`: one row per send; the MVP has one.
+  - `campaign_contents`: one row per send and channel. It holds the fields with their placeholders, the source
+    (`llm`/`manual`), the LLM driver and the template version (`sms-v1`, `email-v1`, D-41).
+  - Rendered texts are not stored.
+- **Status:** a campaign becomes `content_ready` when every selected channel has content. It goes back to
+  `audience_ready` when a channel is missing and to `draft` when there is no rule.
+- **Email HTML (D-32):** the email is built from a Blade template with tables and inline styles. Every personalized
+  text is HTML-escaped. The shop name comes from `SHOP_NAME`.
+- **Endpoints:**
+  - `PUT /api/campaigns/{id}/contents/{channel}`: save edited content.
+  - `POST /api/campaigns/{id}/contents/{channel}/preview`: unsaved fields; an optional `customer_id` picks the sample.
+  - `GET /api/campaigns/{id}/contents/email/preview`: the stored email as HTML.
+  - The catalog lists the placeholders per channel and the link types.
+
+**Why:**
+- Checking every recipient is the only way to keep the limit promise of D-07 and rule 5.
+- Giving Claude the longest values turns most limit problems into first-try successes instead of repairs.
+- Counting characters as people read them matches the 160 and 80 limits of the case. Counting GSM segments would
+  measure something else (Turkish letters force UCS-2 and 70-character segments).
+
+---
+
+## D-81: Content is streamed per channel over Server-Sent Events
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:**
+- **Endpoint:** `POST /api/campaigns/{id}/contents/{channel}/generate` answers with `text/event-stream`. One stream per
+  channel, so both channels can be generated at the same time and either can be regenerated on its own (D-30).
+- **Events:**
+  - `attempt` `{attempt}` when a try starts.
+  - `delta` `{text}` for each piece of Claude's JSON answer.
+  - `done` `{campaign}` after the content is validated and stored.
+  - `error` `{code, params}`, for example `llm_unavailable`, `llm_refused` or `content_generation_failed` with the
+    problems.
+  - Problems found before the stream starts are ordinary JSON errors: `audience_not_ready` (409), `channel_not_selected` (422).
+- **What the backend sends:** Claude's raw text, piece by piece. The screen shows the fields as they are written by
+  reading the incomplete JSON (M6). The validated `done` event is the result that counts.
+- **Getting the stream through:**
+  - The official SDK's streaming call (`createStream`) runs with a Guzzle client in streaming mode. The default HTTP
+    client would wait for the whole answer.
+  - Laravel's event stream sends `X-Accel-Buffering: no`, so nginx does not buffer.
+  - Verified through the Vite proxy: the pieces arrive one by one.
+- **The fake LLM** streams its answer in small pieces with a short pause in development (`LLM_FAKE_STREAM_DELAY_MS`,
+  0 in tests).
+- `LlmClient` gains `stream()`, which yields text and returns the complete response, so the fake still plugs in at
+  the lowest layer (D-38).
+
+**Why:**
+- D-13 asks for SSE.
+- The request is a `POST` read with `fetch` (D-77), so it carries the CSRF header like every other change.
+- Sending the raw pieces keeps the backend simple. Turning partial JSON into per-field events in PHP would need a
+  streaming JSON parser for no extra benefit.
 
 ---
 

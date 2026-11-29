@@ -9,4 +9,6 @@ enum CampaignStatus: string
 {
     case Draft = 'draft';
     case AudienceReady = 'audience_ready';
+    /** Every selected channel has valid content. */
+    case ContentReady = 'content_ready';
 }

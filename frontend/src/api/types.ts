@@ -2,7 +2,7 @@
 
 export type Channel = 'sms' | 'email'
 
-export type CampaignStatus = 'draft' | 'audience_ready'
+export type CampaignStatus = 'draft' | 'audience_ready' | 'content_ready'
 
 export type GroupMatch = 'all' | 'any' | 'none'
 
@@ -75,6 +75,36 @@ export interface CampaignSegment {
   audience: Audience
 }
 
+/** The page a campaign's {{link}} opens (D-79). Only a custom target carries a URL. */
+export type LinkType = 'product' | 'cart' | 'category' | 'home' | 'custom'
+
+export interface CampaignLink {
+  type: LinkType
+  category: string | null
+  url: string | null
+}
+
+export interface SmsFields {
+  text: string
+}
+
+export interface EmailFields {
+  subject: string
+  preheader: string
+  headline: string
+  paragraphs: string[]
+  button_text: string
+}
+
+/** A channel's content template with {{placeholders}}; rendered texts are never stored (D-41). */
+export interface CampaignContent<Fields = SmsFields | EmailFields> {
+  fields: Fields
+  source: 'llm' | 'manual'
+  generated_by: 'fake' | 'anthropic' | null
+  template_version: string
+  updated_at: string
+}
+
 export interface Campaign {
   id: string
   name: string | null
@@ -82,6 +112,8 @@ export interface Campaign {
   channels: Channel[]
   status: CampaignStatus
   segment: CampaignSegment | null
+  link: CampaignLink
+  contents: { sms?: CampaignContent<SmsFields>; email?: CampaignContent<EmailFields> }
   created_at: string
   updated_at: string
 }
@@ -121,6 +153,9 @@ export interface Catalog {
   aggregate_operators: NumberOperator[]
   sequence_events: { first: EventName[]; not_followed_by: EventName[] }
   categories: string[]
+  /** The {{placeholders}} each channel's content may use (D-80). */
+  variables: Record<Channel, string[]>
+  link_types: LinkType[]
 }
 
 /** One problem in a rule: where it is and what is wrong (D-70). */

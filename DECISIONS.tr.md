@@ -422,14 +422,14 @@ arasında değişirse giden metin önizlemeden farklı olabilir; bu yüzden son 
 
 ## D-32: Email HTML'i backend şablonuyla üretilir
 
-**Durum:** Kabul edildi · 2026-11-28
+**Durum:** Kabul edildi · 2026-11-28 · Güncellendi 2026-11-29 (linkleri backend kurar, D-79)
 
 **Karar:**
 - Claude HTML yazmaz. Konu, önizleme metni, başlık, paragraflar ve buton metni gibi alanları JSON olarak üretir.
   HTML'i backend kendi şablonundan oluşturur.
 - Ürün bloğu alıcının kendi verisinden gelir. Claude yalnızca bloğun kullanılıp kullanılmayacağına ve giriş cümlesine karar verir.
-- Linkleri Claude uydurmaz. URL'ler ürün verisinden ya da pazarlamacının girdiği kampanya linkinden gelir ve
-  izin verilen domain listesine göre kontrol edilir.
+- Linkleri Claude uydurmaz. Her alıcının linkini backend, kampanyanın link hedefinden kurar (D-79); yalnızca özel bir
+  adres pazarlamacı tarafından, kampanya başına bir kez yazılır ve izin verilen bir adreste olmalıdır.
 - Ürün görselleri seed sırasında üretilir ve backend tarafından sunulur.
 - Değeri olmayan her değişkenin tanımlı bir davranışı vardır (örneğin ürün yoksa blok gizlenir).
 
@@ -855,6 +855,9 @@ yeni 5.x değil Vitest 4.1; TypeScript 6.0). Bu, proje M0'da oluşturulurken net
 - Giriş gerektirmeyen endpoint'ler: `/health`, `/health/ready`, `POST /api/login`, `/sanctum/csrf-cookie` ve tıklama
   linkleri `/r/{kod}` (P4). `/metrics` kullanıcı girişi istemez ama Prometheus'un gönderdiği sabit bir token ile korunur.
   Horizon paneli yalnızca giriş yapmış kullanıcıya açıktır.
+- Backend girişsiz kullanıcıyı hiçbir yere yönlendirmez: giriş ekranı frontend'dedir; oturumu olmayan istek, email
+  önizlemesi gibi doğrudan açılan bir sayfa da olsa `unauthenticated` (401) alır. Oturum cookie'si yalnızca frontend'in
+  adresinden gelen isteklerde geçerlidir (Sanctum'un stateful domain'leri).
 - Veri modeli: Laravel'in hazır `users` ve `sessions` tabloları kullanılır; `campaigns` tablosuna `created_by` ve `approved_by` eklenir.
 - Yerleşim: backend tarafı (Sanctum, `login`, `logout` ve `me` endpoint'leri, demo kullanıcı, testler) M0'da yapılır;
   giriş ekranı M4'te gelir.
@@ -1081,12 +1084,12 @@ başına 4$ / 20$ yerine 2$ / 10$). Model seçimi proje sahibinin kararıdır.
 
 ## D-74: Segment üretimi ve kampanya API'si
 
-**Durum:** Kabul edildi · 2026-11-29
+**Durum:** Kabul edildi · 2026-11-29 · Güncellendi 2026-11-29 (cevap link hedefini de önerir, D-79)
 
 **Karar:**
-- Claude'un segment çıktısı `{rule, assumptions}`'tır. `assumptions`, Claude'un brief'i yorumlarken yaptığı
-  varsayımlardır; Türkçe yazılır ve pazarlamacıya gösterilir. Çağrı stream edilmez; doğrulama geçmezse Claude bir kez
-  düzeltmeyi dener (D-40). Her çağrı `llm_calls` tablosuna yazılır.
+- Claude'un segment çıktısı `{rule, assumptions, link}`'tir. `assumptions`, Claude'un brief'i yorumlarken yaptığı
+  varsayımlardır; Türkçe yazılır ve pazarlamacıya gösterilir. `link` önerilen link hedefidir (D-79). Çağrı stream
+  edilmez; doğrulama geçmezse Claude bir kez düzeltmeyi dener (D-40). Her çağrı `llm_calls` tablosuna yazılır.
 - `campaigns` (D-63): UUID, ad, brief, kanallar, durum (`draft` → `audience_ready`), segment kuralı ve kaynağı (`llm` ya
   da `manual`), varsayımlar, kuralı hangi LLM driver'ının ürettiği, `created_by`, `approved_by`, `approved_at`, `cancelled_at`.
 - `llm_calls`: amaç, driver, model, istek, ham yanıt, geçerlilik, hatalar, deneme numarası, durma nedeni, süre, token sayıları.
@@ -1151,6 +1154,130 @@ sağlayacağı ekran ekran seçilir; örneğin bir tablo dar ekranda kart listes
 
 **Neden:** Amaç en yüksek kullanılabilirlik: pazarlamacı istediği işi, telefondan da, uğraşmadan yapabilmeli. 360 px
 yaygın en dar telefonların genişliği; orada çalışan bir ekran diğerlerinde de çalışır.
+
+---
+
+## D-79: Kampanya linkleri bir link hedefinden otomatik kurulur
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:**
+- İçerikte yalnızca `{{link}}` yer tutucusu bulunur; backend onu her alıcı için doldurur. Pazarlamacı alıcı başına link
+  yazmaz.
+- Kampanyanın bir link hedefi vardır. Claude onu segment kuralıyla birlikte önerir (D-74); pazarlamacı değiştirebilir.
+
+  | Tür | Link |
+  |---|---|
+  | `product` | Alıcının ilgilendiği ürün: `{SHOP_URL}/productDetails?productId={id}`. Böyle bir ürün yoksa mağazanın ana sayfası |
+  | `cart` | `{SHOP_URL}/cart` |
+  | `category` | `{SHOP_URL}/category?slug={kategori}`; kategori katalogda olmalıdır |
+  | `home` | `{SHOP_URL}` |
+  | `custom` | Pazarlamacının kampanya başına bir kez girdiği adres. Mağazanın adresinde, onun bir alt alan adında ya da `CAMPAIGN_LINK_HOSTS` içindeki bir adreste olmalıdır (değilse `link_not_allowed`). Yalnızca pazarlamacı seçebilir |
+
+- `product` linkinin ürünü: alıcının sepete eklediği ve sonrasında satın almadığı en son ürün; yoksa görüntülediği ve
+  sonrasında satın almadığı en son ürün. Kuralın davranış koşullarındaki en geniş zaman aralığı kadar geriye bakılır
+  (yoksa 30 gün). Kural kategori ya da ürün filtreliyorsa yalnızca onlar sayılır. `none` grubunun altındaki koşullar
+  atlanır, çünkü kitlenin sahip olmadığı davranışı anlatırlar.
+- Linkleri tek bir sınıf kurar; önizleme, onay kontrolü ve gönderim aynı linki alır (D-31). Seçilen ürün onayda
+  sabitlenir (D-41, M8).
+- Hedefi değiştirmek metinlerin yeniden yazılmasını gerektirmez, çünkü metinlerde yer tutucu vardır; içerik her
+  kontrol edildiğinde sınırlar yeni linklerle yeniden kontrol edilir.
+- `PUT /api/campaigns/{id}/link` hedefi değiştirir. Mağazanın adresi ve sayfa yolları `config/shop.php` ve `SHOP_URL` ile ayarlanır.
+- Sonrası: email'in ürün bloğu (P2) aynı seçimi kullanır; tıklama takibi (P4) linkleri bir yönlendirme adresinden geçirecek.
+
+**Neden:** Her alıcı için link yazmak uygulanabilir değil. Kampanyanın götüreceği sayfa kampanyaya bağlıdır, bu yüzden
+alıcının değil kampanyanın bir ayarıdır. Claude brief'ten hangi tür sayfanın uyduğunu çıkarabilir ama hiçbir zaman URL
+yazmaz (D-32).
+
+---
+
+## D-80: İçerik, kişiselleştirme ve kontroller
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:**
+- **Alanlar:** SMS içeriği `{text}`'tir. Email içeriği `{subject, preheader, headline, paragraphs (1–3), button_text}`'tir.
+  JSON Schema'ları (`resources/schemas/*-content.schema.json`) hem Claude'a verilen structured output şeması hem de
+  backend'in yapı kontrolüdür (D-39).
+- **Yer tutucular:** `{{first_name}}`, `{{last_name}}`, `{{city}}` ve yalnızca SMS'te `{{link}}`; email'de linki düğme
+  açar. Her yer tutucunun her zaman bir değeri vardır. Çift süslü parantez içindeki başka her metin `unknown_variable` olur.
+- **Metin kuralları:**
+  - HTML yok (`html_not_allowed`).
+  - URL ya da `www.` adresi yok (`url_not_allowed`).
+  - Boş alan yok.
+  - En fazla 3 paragraf.
+  - Email düzenini okunur tutan şablon üst sınırları (`field_too_long`): preheader 120, başlık 80, paragraf 600 ve düğme
+    metni 30 karakter.
+  - Baştaki ve sondaki boşluklar kırpılır; metnin başka hiçbir yeri değiştirilmez (kural 5).
+- **Kişiselleştirme sonrası sınırlar (D-07):**
+  - SMS metni (160) ve email konusu (80) her alıcı için doldurulup ölçülür. Alıcı, segment kuralına uyan ve o kanala
+    izin vermiş müşteridir.
+  - Fazla uzun bir metin `text_too_long` hatası verir. Parametreleri sınır, alıcı sayısı, en uzun uzunluk ve kısaltma
+    miktarıdır; arayüz bunları D-07'deki cümleyle gösterir.
+  - Karakterler Unicode karakter olarak sayılır: "İ" de "a" da tek karakterdir. Bu bir SMS segment sayımı değildir.
+- **Önizleme örneği:** en uzun isimli alıcı (D-31) ya da pazarlamacının kitleden seçtiği bir alıcı.
+- **Üretim (D-30, D-40):**
+  - Her kanal kendi çağrısıyla üretilir.
+  - Prompt'ta brief, kampanya adı, segment varsayımları, alıcı sayısı, kitledeki her yer tutucunun en uzun değeri ve
+    linkin neyi açtığı bulunur. Bu sayede Claude sınırları ilk denemede tutturabilir.
+  - Doğrulamadan ya da sınır kontrolünden geçmeyen cevap, sorunlarıyla birlikte bir kez Claude'a geri gönderilir.
+  - Her çağrı `llm_calls` tablosuna yazılır (`content_sms`, `content_email`).
+- **Düzenleme:** elle düzenlenen içerik aynı doğrulama ve sınır kontrolünden geçer ve yalnızca geçerse kaydedilir.
+  Önizleme ucu kaydedilmemiş alanları kontrol eder.
+- **Tablolar (D-63):**
+  - `campaign_waves`: gönderim başına bir satır; MVP'de bir tane.
+  - `campaign_contents`: gönderim ve kanal başına bir satır. Yer tutuculu alanları, kaynağı (`llm`/`manual`), LLM
+    driver'ını ve şablon sürümünü (`sms-v1`, `email-v1`, D-41) tutar.
+  - Kişiselleştirilmiş metin saklanmaz.
+- **Durum:** seçilen her kanalın içeriği olunca kampanya `content_ready` olur. Eksik kanal varsa `audience_ready`'ye,
+  kural yoksa `draft`'a döner.
+- **Email HTML'i (D-32):** email, tablo ve satır içi stil kullanan bir Blade şablonundan kurulur. Kişiselleştirilmiş her
+  metin HTML olarak kaçışlanır. Mağaza adı `SHOP_NAME`'den gelir.
+- **Endpoint'ler:**
+  - `PUT /api/campaigns/{id}/contents/{channel}`: düzenlenmiş içeriği kaydeder.
+  - `POST /api/campaigns/{id}/contents/{channel}/preview`: kaydedilmemiş alanlar; isteğe bağlı `customer_id` örnek
+    alıcıyı seçer.
+  - `GET /api/campaigns/{id}/contents/email/preview`: kayıtlı email'in HTML'i.
+  - Katalog, kanal başına yer tutucuları ve link türlerini listeler.
+
+**Neden:**
+- D-07'nin ve kural 5'in sınır sözünü tutmanın tek yolu her alıcıyı kontrol etmektir.
+- Claude'a en uzun değerleri vermek, sınır sorunlarının çoğunu düzeltme turuna kalmadan ilk denemede çözer.
+- Karakterleri insanların okuduğu gibi saymak, case'teki 160 ve 80 sınırlarıyla örtüşür. GSM segment sayımı başka bir
+  şeyi ölçerdi (Türkçe harfler UCS-2'ye ve 70 karakterlik segmentlere geçirir).
+
+---
+
+## D-81: İçerik kanal başına Server-Sent Events ile akarak gelir
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:**
+- **Uç nokta:** `POST /api/campaigns/{id}/contents/{channel}/generate`, `text/event-stream` ile yanıt verir. Kanal başına
+  bir akış vardır; iki kanal aynı anda üretilebilir ve biri tek başına yeniden üretilebilir (D-30).
+- **Olaylar:**
+  - `attempt` `{attempt}`: bir deneme başladığında.
+  - `delta` `{text}`: Claude'un JSON cevabının her parçası için.
+  - `done` `{campaign}`: içerik doğrulanıp kaydedildikten sonra.
+  - `error` `{code, params}`: örneğin `llm_unavailable`, `llm_refused` ya da sorunlarıyla birlikte `content_generation_failed`.
+  - Akış başlamadan bulunan sorunlar normal JSON hatalarıdır: `audience_not_ready` (409), `channel_not_selected` (422).
+- **Backend'in gönderdiği:** Claude'un ham metni, parça parça. Ekran, eksik JSON'u okuyarak alanları yazıldıkça
+  gösterir (M6). Geçerli sonuç, doğrulanmış `done` olayıdır.
+- **Akışın yol boyunca korunması:**
+  - Resmi SDK'nın akışlı çağrısı (`createStream`), akış modundaki bir Guzzle istemcisiyle çalışır. Varsayılan HTTP
+    istemcisi cevabın tamamını beklerdi.
+  - Laravel'in event stream'i `X-Accel-Buffering: no` gönderir, bu yüzden nginx tamponlamaz.
+  - Vite proxy'si üzerinden doğrulandı: parçalar tek tek geliyor.
+- **Sahte LLM**, geliştirmede cevabını kısa aralıklarla küçük parçalar halinde akıtır (`LLM_FAKE_STREAM_DELAY_MS`,
+  testlerde 0).
+- `LlmClient`'a `stream()` eklenir: metni parça parça verir ve tam cevabı döndürür. Böylece sahte LLM yine en alt
+  katmanda devreye girer (D-38).
+
+**Neden:**
+- D-13 SSE ister.
+- İstek `fetch` ile okunan bir `POST`'tur (D-77), bu yüzden her değişiklik gibi CSRF başlığını taşır.
+- Ham parçaları göndermek backend'i sade tutar. PHP'de eksik JSON'u alan alan olaylara çevirmek, ek bir fayda olmadan
+  akan JSON ayrıştırıcısı gerektirirdi.
 
 ---
 

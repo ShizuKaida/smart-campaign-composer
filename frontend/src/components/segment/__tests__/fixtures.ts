@@ -15,6 +15,11 @@ export const catalog: Catalog = {
   aggregate_operators: ['eq', 'gt', 'gte', 'lt', 'lte'],
   sequence_events: { first: ['product_view', 'cart_add'], not_followed_by: ['purchase'] },
   categories: ['electronics', 'beauty'],
+  variables: {
+    sms: ['first_name', 'last_name', 'city', 'link'],
+    email: ['first_name', 'last_name', 'city'],
+  },
+  link_types: ['product', 'cart', 'category', 'home', 'custom'],
 }
 
 export const simpleRule: SegmentRule = {
@@ -34,6 +39,8 @@ export function makeCampaign(segment: Campaign['segment']): Campaign {
     channels: ['sms'],
     status: segment === null ? 'draft' : 'audience_ready',
     segment,
+    link: { type: 'product', category: null, url: null },
+    contents: {},
     created_at: '2026-11-29T10:00:00Z',
     updated_at: '2026-11-29T10:00:00Z',
   }

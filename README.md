@@ -6,9 +6,15 @@ A marketer writes a campaign brief; Claude derives the audience rule and the SMS
 channels; the marketer edits and approves them; messages go through a queue to a mock provider; delivery status and
 campaign performance are tracked on a dashboard. No message reaches real people: users are fake and sending is mocked.
 
-**Status:** in development. The infrastructure (M0), the data model with seed data (M1), the segment engine (M2) and
-segment generation from a brief with the LLM layer (M3) and the first screens (M4: login, campaign list, brief and
-audience steps) are done; content generation, the content and approval steps and sending are not built yet (see [Not implemented yet](#not-implemented-yet)).
+**Status:** in development. These parts are done:
+- the infrastructure (M0)
+- the data model with seed data (M1)
+- the segment engine (M2)
+- segment generation from a brief with the LLM layer (M3)
+- the first screens (M4: login, campaign list, brief and audience steps)
+- SMS and email content generation with streaming, personalization checks and the email template (M5, backend)
+
+The content and approval screens and sending are not built yet (see [Not implemented yet](#not-implemented-yet)).
 
 ## Requirements
 
@@ -37,7 +43,9 @@ whatever is already in place; the seed runs only while there are no customers.
 ### Claude or the fake LLM
 
 By default the backend uses a fake LLM (`LLM_DRIVER=fake`), so everything runs without an API key. The fake builds a
-rule from simple patterns in the brief (city names, "sepet", "son N gün", age ranges) and says so in the assumptions.
+rule from simple patterns in the brief (city names, "sepet", "son N gün", age ranges, category words) and says so in
+the assumptions. It writes SMS and email texts from a template, using a discount such as "%30" from the brief. It
+streams its answer in small pieces, with a pause between them set by `LLM_FAKE_STREAM_DELAY_MS`.
 
 To use Claude, set these in `backend/.env`:
 
@@ -132,6 +140,28 @@ Sanctum's SPA mode with a session cookie (D-61).
   - `PUT /api/campaigns/{id}/segment` stores a manually edited rule; `GET /api/campaigns/{id}` returns the campaign;
     `GET /api/campaigns` lists campaigns, newest first, 20 per page.
   - Every LLM call is logged in `llm_calls` with tokens, latency and validation errors.
+- Campaign links (D-79): texts contain `{{link}}`, which the backend fills for each recipient. Claude proposes the
+  link target with the rule:
+  - `product`: the product the recipient left in the cart, or else viewed, without buying it
+  - `cart`, `category` or `home`
+  - `custom`: an address the marketer enters, which must be on the shop's host or `CAMPAIGN_LINK_HOSTS`
+
+  `PUT /api/campaigns/{id}/link` changes the target. Links point to the fake shop at `SHOP_URL`.
+- Content generation (D-80, D-81):
+  - `POST /api/campaigns/{id}/contents/{sms|email}/generate` writes the channel's texts with the LLM and streams them
+    as Server-Sent Events: `attempt`, `delta` pieces, then `done` or `error`.
+  - SMS content is one text. Email content is subject, preheader, headline, 1–3 paragraphs and button text; the backend
+    builds the HTML from its template.
+  - Texts may use `{{first_name}}`, `{{last_name}}`, `{{city}}` and, in SMS, `{{link}}`. HTML, URLs and unknown
+    placeholders are rejected.
+  - The SMS text (160) and the email subject (80) are checked for every recipient after personalization, for example:
+    8 recipients over the limit, longest 167 characters, shorten by 7. A failing answer goes back to the LLM once.
+  - `PUT /api/campaigns/{id}/contents/{channel}` stores edited texts after the same checks.
+  - `POST .../contents/{channel}/preview` renders unsaved texts for a sample recipient (the longest name by default)
+    and checks every recipient.
+  - `GET .../contents/email/preview` returns the stored email as HTML. It is meant for the app's own pages: the session
+    only counts for requests coming from the frontend.
+  - A campaign becomes `content_ready` when every selected channel has content.
 - Marketer screens in Turkish (Vue 3 with Element Plus), usable on phones from 360 px width and on desktops (D-78):
   - Login, and a campaign list with name, channels, status and creation date (a table on desktops, cards on phones).
   - Step 1: brief, optional name and channels. Saving creates the campaign and starts rule generation.
@@ -141,12 +171,12 @@ Sanctum's SPA mode with a session cookie (D-61).
     rule and counts the audience; its problems are shown next to the condition they belong to, and saving waits until
     the rule is valid. While editing, the live count and the save buttons stay visible at the bottom of the screen.
     Regenerating a hand-edited rule asks for confirmation first.
-- Tests: 81 backend tests and 45 frontend tests.
+- Tests: 116 backend tests and 45 frontend tests.
 
 ## Not implemented yet
 
-- The content and approval steps of the campaign wizard (M6)
-- SMS and email content generation, streamed to the screen (M5)
+- The content and approval steps of the campaign wizard, including showing the streamed texts and editing them (M6).
+  Content generation is available through the API only.
 - Mock SMS and email provider (M7)
 - Approval, scheduling, queued sending, rate limiting and retries (M8)
 - Dashboard, `/health/ready`, `/metrics` and the Prometheus server (M9)
