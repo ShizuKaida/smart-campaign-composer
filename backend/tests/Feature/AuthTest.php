@@ -5,11 +5,12 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
+use Tests\Concerns\MakesSpaRequests;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
 {
-    use RefreshDatabase;
+    use MakesSpaRequests, RefreshDatabase;
 
     public function test_user_can_log_in_and_fetch_their_profile(): void
     {
@@ -83,15 +84,5 @@ class AuthTest extends TestCase
     private function login(string $email, string $password): TestResponse
     {
         return $this->postJson('/api/login', ['email' => $email, 'password' => $password], $this->spaHeaders());
-    }
-
-    /**
-     * Sanctum only starts a session for requests coming from a configured frontend origin.
-     *
-     * @return array<string, string>
-     */
-    private function spaHeaders(): array
-    {
-        return ['Origin' => 'http://'.config('sanctum.stateful')[0]];
     }
 }

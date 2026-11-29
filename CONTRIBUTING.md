@@ -76,6 +76,10 @@ Before delivery, verify `docker compose up` and `make test` in a clean environme
 Everything runs in Docker; PHP, Composer or Node on the host are not required.
 Start, stop and test commands are in the Commands section of `README.md`.
 
+After switching git branches while the stack is running, restart the frontend dev server
+(`docker compose restart frontend`): files that disappear for a moment during the switch can leave Vite running
+without its config, and it then stops answering on port 5173.
+
 Format code before committing:
 
 ```sh

@@ -966,6 +966,72 @@ application only reads `image_url`, moving to a real bucket later only means cha
 
 ---
 
+## D-67: Segment rule format
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:**
+- A rule is a tree whose root is always a group: `{"type": "group", "match": "all" | "any" | "none", "children": [...]}`.
+  `none` means none of the children match; negation is a value of the group, not a separate node type.
+- `attribute`: `{"field", "op", "value"}`, for example `{"field": "city", "op": "in", "value": ["İstanbul"]}`.
+- `event`: `{"event", "within_days", "filters"?, "aggregate", "op", "value"}`. "Never did it" is written as `count` `eq 0`.
+- `sequence`: `{"first": {"event", "within_days", "filters"?}, "not_followed_by": {"event", "same_product", "within_days"?}}`.
+- Limits (D-29): at most 3 levels of groups, at most 20 conditions, a time window of 1–365 days.
+
+**Why:** One structure expresses very different briefs (D-04). Making negation a group value keeps the tree small and
+gives Claude, the editor and the compiler one less node type to handle.
+
+---
+
+## D-68: Field catalog
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:**
+- Customer attributes:
+  - `city`: one of the 81 provinces; matched without regard to case or Turkish characters ("istanbul" becomes "İstanbul"). Operators `in`, `not_in`.
+  - `age` (from the birth date) and `days_since_signup` (from the signup date). Operators `eq`, `gt`, `gte`, `lt`, `lte`, `between`.
+- Events: `product_view` and `cart_add` are read from `customer_events`; `purchase` from `orders` and `order_items` (D-65).
+  Filters: categories and product IDs.
+- Aggregates: `count` is the number of events, and for `purchase` the number of orders that contain a matching item;
+  `total_amount` (purchase only) is the sum of the matching order lines.
+- Sequences: `first` is `product_view` or `cart_add`; `not_followed_by` is `cart_add` or `purchase`.
+- The catalog API returns keys only; the frontend adds the Turkish labels (D-56).
+
+**Why:** Gives the validator, the editor and the prompt one shared definition of what can be queried (rule 4).
+
+---
+
+## D-69: JSON Schema validation with `opis/json-schema`
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:** The structural check of a segment rule uses `opis/json-schema` against
+`backend/resources/schemas/segment-rule.schema.json`. The schema describes the structure only; whether a field,
+event or value actually exists is checked against the catalog.
+
+**Why:** D-39 needs the schema given to Claude and the backend validation to be the same file, so a PHP JSON Schema
+validator is required. `opis/json-schema` supports draft 2020-12 and self-referencing schemas, which the rule tree needs.
+`justinrainbow/json-schema` targets older drafts; Laravel's validator does not read JSON Schema, so the schema would be written twice.
+
+---
+
+## D-70: Segment API
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:**
+- `GET /api/catalog`: fields, operators, events, filters, limits, cities and categories for the rule editor.
+- `POST /api/segments/preview` with `{rule}`: for a valid rule, 200 with the audience size (`total`, `sms`, `email`) and
+  the normalized rule; for an invalid rule, 422 with `invalid_segment_rule` in the D-62 format, where `params.errors`
+  lists each problem as `{path, code, params}`, for example `{"path": "children[1].field", "code": "unknown_field", "params": {"field": "gender"}}`.
+- Both endpoints require a logged-in user.
+
+**Why:** The editor needs the catalog to build its controls and a live count while the rule changes (D-29). Error
+codes with a path let the UI point at the exact part of the rule that is wrong.
+
+---
+
 ## Open topics
 
 These topics were discussed but not decided yet:

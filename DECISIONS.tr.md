@@ -962,6 +962,72 @@ bir yerde tutulması aynı bilginin iki kez saklanmasını önler (kural 4).
 
 ---
 
+## D-67: Segment kuralının biçimi
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:**
+- Kural, kökü her zaman bir grup olan bir ağaçtır: `{"type": "group", "match": "all" | "any" | "none", "children": [...]}`.
+  `none`, çocuklardan hiçbirinin uymadığı anlamına gelir; "değil" ayrı bir düğüm türü değil, grubun bir değeridir.
+- `attribute`: `{"field", "op", "value"}`, örneğin `{"field": "city", "op": "in", "value": ["İstanbul"]}`.
+- `event`: `{"event", "within_days", "filters"?, "aggregate", "op", "value"}`. "Hiç yapmamış" koşulu `count` `eq 0` olarak yazılır.
+- `sequence`: `{"first": {"event", "within_days", "filters"?}, "not_followed_by": {"event", "same_product", "within_days"?}}`.
+- Sınırlar (D-29): en fazla 3 seviye grup, en fazla 20 koşul, 1–365 günlük zaman penceresi.
+
+**Neden:** Tek bir yapı çok farklı brief'leri ifade eder (D-04). "Değil"in grubun bir değeri olması ağacı küçük tutar;
+Claude, editör ve derleyici bir düğüm türünü daha az ele alır.
+
+---
+
+## D-68: Alan kataloğu
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:**
+- Müşteri alanları:
+  - `city`: 81 ilden biri; büyük-küçük harf ve Türkçe karakterden bağımsız eşleşir ("istanbul", "İstanbul" olur). Operatörler `in`, `not_in`.
+  - `age` (doğum tarihinden) ve `days_since_signup` (üyelik tarihinden). Operatörler `eq`, `gt`, `gte`, `lt`, `lte`, `between`.
+- Olaylar: `product_view` ve `cart_add` `customer_events` tablosundan; `purchase` `orders` ve `order_items` tablolarından okunur (D-65).
+  Filtreler: kategoriler ve ürün kimlikleri.
+- Toplama türleri: `count` olay sayısıdır, `purchase` için filtreye uyan bir kalem içeren sipariş sayısıdır;
+  `total_amount` (yalnızca satın alma) filtreye uyan sipariş kalemlerinin toplamıdır.
+- Sıralamalar: `first` `product_view` ya da `cart_add`; `not_followed_by` `cart_add` ya da `purchase` olabilir.
+- Katalog API'si yalnızca anahtar döndürür; Türkçe etiketleri frontend ekler (D-56).
+
+**Neden:** Doğrulayıcı, editör ve prompt için neyin sorgulanabileceğinin tek ortak tanımı olur (kural 4).
+
+---
+
+## D-69: `opis/json-schema` ile JSON Schema doğrulaması
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:** Segment kuralının yapı kontrolü `opis/json-schema` ile `backend/resources/schemas/segment-rule.schema.json`
+dosyasına göre yapılır. Şema yalnızca yapıyı tarif eder; alanın, olayın ya da değerin gerçekten var olup olmadığı katalogla kontrol edilir.
+
+**Neden:** D-39, Claude'a verilen şemayla backend doğrulamasının aynı dosya olmasını istiyor; bunun için PHP'de bir JSON
+Schema doğrulayıcısı gerekir. `opis/json-schema` draft 2020-12'yi ve kural ağacının ihtiyaç duyduğu kendine referans
+veren şemaları destekler. `justinrainbow/json-schema` eski sürümleri hedefler; Laravel'in validator'ı JSON Schema okumaz,
+şemayı iki kez yazmak gerekirdi.
+
+---
+
+## D-70: Segment API'si
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:**
+- `GET /api/catalog`: kural editörü için alanlar, operatörler, olaylar, filtreler, sınırlar, şehirler ve kategoriler.
+- `POST /api/segments/preview` ve `{rule}`: geçerli bir kural için 200 ile kitle büyüklüğü (`total`, `sms`, `email`) ve
+  normalize edilmiş kural; geçersiz bir kural için D-62 biçiminde `invalid_segment_rule` ile 422. `params.errors` her
+  sorunu `{path, code, params}` olarak listeler, örneğin `{"path": "children[1].field", "code": "unknown_field", "params": {"field": "gender"}}`.
+- İki endpoint de giriş yapmış kullanıcı ister.
+
+**Neden:** Editörün kontrollerini oluşturmak için kataloğa, kural değişirken de canlı sayıma ihtiyacı var (D-29). Yolu
+olan hata kodları, arayüzün kuralın tam olarak hangi kısmının hatalı olduğunu göstermesini sağlar.
+
+---
+
 ## Açık konular
 
 Bu başlıklar konuşuldu ama henüz karar verilmedi:
