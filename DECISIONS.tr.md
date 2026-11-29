@@ -876,6 +876,92 @@ doğrulama hataları şimdilik Laravel'in varsayılan biçiminde kalır.
 
 ---
 
+## D-63: Veri modeli ve her tabloyu hangi modülün oluşturduğu
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:**
+- Veri modelinin tamamı baştan tasarlanır (D-36), ama her tablonun migration'ı o tabloyu ilk kullanan modülde eklenir.
+- M1, segment motorunun sorgulayacağı müşteri verisini oluşturur:
+  - `customers`: ad ve soyad, unique email, unique telefon, şehir, doğum tarihi, üyelik tarihi, `sms_opt_in`, `email_opt_in`
+  - `products`
+  - `customer_events`: ürün ve zaman bilgisiyle davranış olayları; `source` değeri `seed` ya da `simulator` (D-33)
+  - `customer_activity_profiles`: her müşteri için bir kalıp ve 24 saatlik ağırlık (D-25)
+- Sonraki modüller şunları ekler: `campaigns` ve `llm_calls` (M3), `campaign_waves` ve `campaign_contents` (M5),
+  `campaign_recipients` ve `deliveries` (M8).
+- `campaigns` ve `deliveries` UUID kullanır: mesaj kimliği provider'ın idempotency key'idir (D-18) ve kampanya
+  adreslerinde sıralı numaralar görünmez.
+- İzinler geçmişi tutulmadan açık/kapalı olarak saklanır; gönderimden hemen önceki kontrol için bu yeterlidir (kural 5).
+- Zamanlar UTC olarak saklanır; müşterinin yerel saati Türkiye saatidir (D-25).
+
+**Neden:** Modelin baştan tasarlanması sonraki özelliklerin büyük değişiklik gerektirmemesini sağlar; tabloların
+yalnızca kullanıldıklarında oluşturulması kullanılmayan altyapıyı önler (kural 3).
+
+**Not:** Satın almalar sipariş tablolarıyla modellenir (D-65); ürün görselleri D-66'da.
+
+---
+
+## D-64: Seed verisi
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:**
+- Sabit bir rastgelelik tohumu her makinede aynı veriyi üretir.
+- Türkçe isimler (Faker `tr_TR`); yaklaşık %5'i bilerek uzun (çift isim, uzun soyadlar).
+- Email adresleri ayrılmış `@example.com` alan adını kullanır. Telefonlar rastgele `+90 5xx` numaralarıdır ve yalnızca
+  mock provider'a gider.
+- Şehirler: İstanbul yaklaşık %35, ardından Ankara, İzmir, Bursa, Antalya ve diğerleri.
+- İzinler: SMS yaklaşık %65, email yaklaşık %75.
+- Birkaç kategoride ürünler (yaklaşık 60).
+- Son 120 günün davranışları: ürün görüntülemeleri kısmen sepete eklemeye, onlar da kısmen satın almaya dönüşür;
+  örnek brief'in kitlesi boş çıkmayacak şekilde ayarlanır.
+- Kullanım profilleri: 4 kalıp (sabahçı, öğlenci, akşamcı, gece kuşu) ve biraz rastgelelik; müşterilerin yaklaşık %5'inin profili yoktur.
+- Müşteri sayısını `SEED_CUSTOMERS` belirler; varsayılan 500 (D-49).
+- `app:seed-if-empty` kullanıcılar yerine müşterilere bakar; böylece mevcut veritabanları silinmeden müşteri verisini alır.
+
+**Neden:** Tekrarlanabilir demo ve testler; kişiselleştirme sonrası limit kontrolü için gerçek vakalar (D-07); ayrılmış
+email alan adı gerçek bir posta kutusuna asla yazılmamasını garanti eder (D-02); profili olmayan müşteriler planlayıcının
+yedek davranışını test eder.
+
+---
+
+## D-65: Satın almalar sipariş olarak saklanır
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:**
+- `orders`: müşteri, toplam tutar, siparişin verildiği zaman, `source` (`seed` ya da `simulator`).
+- `order_items`: sipariş, ürün, adet, birim fiyat, satır tutarı.
+- Satın almalar ayrıca olay olarak saklanmaz: `customer_events` yalnızca ürün görüntüleme ve sepete ekleme olaylarını tutar.
+- Katalog her davranışın hangi tablodan okunacağını bilir; satın alma koşulları sipariş tablolarını sorgular. Kural yapısı (D-29) değişmez.
+- İade ve iptal şimdilik modellenmez; her sipariş verilmiş sayılır.
+
+**Neden:** Yalnızca satın alma olaylarıyla üç ürünlü bir sipariş üç sipariş sayılırdı ve ortalama sepet tutarı
+hesaplanamazdı. Pazarlamacılar sipariş üzerinden düşünür ve gerçek e-ticaret verisi de böyledir. Satın almaların tek
+bir yerde tutulması aynı bilginin iki kez saklanmasını önler (kural 4).
+
+---
+
+## D-66: Ürün görselleri harici bir CDN'den gelir
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:**
+- `products.image_url`, harici bir CDN'deki webp görselin tam adresini tutar; görseller bir S3 bucket'ta duruyormuş gibi
+  kurgulanır. Uygulama bu adresleri yalnızca okur; görsel saklamaz ve sunmaz.
+- Kaynak: test ve prototip için yayımlanmış sahte ürün verisi olan DummyJSON (CDN'inde webp görseller). Seçilen ürünlere
+  Türkçe adlar ve TL fiyatları verilir, çünkü ürün adları Türkçe SMS ve email metinlerinde görünür (D-55). Liste depoda
+  bir fixture dosyası olarak durur.
+- Şimdilik seçilmeyen yol: compose içinde S3 uyumlu bir depolama servisi ve görsellerin açılışta yüklenmesi. İnternetsiz
+  çalışırdı ama bir servis, AWS SDK ve bir yükleme adımı ekler ve görselleri yeniden dağıtmış olurduk.
+
+**Neden:** İstendiği gibi görseller kendi sistemimizin dışında kalır ve MVP'ye ek altyapı eklenmez. Uygulama yalnızca
+`image_url` okuduğu için ileride gerçek bir bucket'a geçmek sadece adresleri değiştirmek demektir.
+
+**Etkisi:** İnternet olmadan görseller görünmez; akışın geri kalanı çalışmaya devam eder.
+
+---
+
 ## Açık konular
 
 Bu başlıklar konuşuldu ama henüz karar verilmedi:

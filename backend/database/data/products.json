@@ -1,0 +1,395 @@
+{
+  "source": "https://dummyjson.com - fake product data for testing; images are served from its CDN (D-66)",
+  "products": [
+    {
+      "name": "iPhone 13 Pro",
+      "category": "electronics",
+      "price": "43999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/thumbnail.webp"
+    },
+    {
+      "name": "Samsung Galaxy S10",
+      "category": "electronics",
+      "price": "27999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/smartphones/samsung-galaxy-s10/thumbnail.webp"
+    },
+    {
+      "name": "Oppo F19 Pro Plus",
+      "category": "electronics",
+      "price": "15999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/smartphones/oppo-f19-pro-plus/thumbnail.webp"
+    },
+    {
+      "name": "Realme XT",
+      "category": "electronics",
+      "price": "13999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/smartphones/realme-xt/thumbnail.webp"
+    },
+    {
+      "name": "Apple MacBook Pro 14 inç Uzay Grisi",
+      "category": "electronics",
+      "price": "79999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/laptops/apple-macbook-pro-14-inch-space-grey/thumbnail.webp"
+    },
+    {
+      "name": "Dell XPS 13 Dizüstü Bilgisayar",
+      "category": "electronics",
+      "price": "59999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/laptops/new-dell-xps-13-9300-laptop/thumbnail.webp"
+    },
+    {
+      "name": "Lenovo Yoga 920 Dizüstü Bilgisayar",
+      "category": "electronics",
+      "price": "43999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/laptops/lenovo-yoga-920/thumbnail.webp"
+    },
+    {
+      "name": "iPad Mini 2021 Yıldız Işığı",
+      "category": "electronics",
+      "price": "19999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/tablets/ipad-mini-2021-starlight/thumbnail.webp"
+    },
+    {
+      "name": "Samsung Galaxy Tab S8 Plus Gri",
+      "category": "electronics",
+      "price": "23999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/tablets/samsung-galaxy-tab-s8-plus-grey/thumbnail.webp"
+    },
+    {
+      "name": "Apple AirPods Kablosuz Kulaklık",
+      "category": "electronics",
+      "price": "5199.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-airpods/thumbnail.webp"
+    },
+    {
+      "name": "Apple AirPods Max Gümüş Kulaklık",
+      "category": "electronics",
+      "price": "21999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-airpods-max-silver/thumbnail.webp"
+    },
+    {
+      "name": "Beats Flex Kablosuz Kulak İçi Kulaklık",
+      "category": "electronics",
+      "price": "1999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mobile-accessories/beats-flex-wireless-earphones/thumbnail.webp"
+    },
+    {
+      "name": "Kablosuz Hızlı Şarj Cihazı",
+      "category": "electronics",
+      "price": "3199.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-airpower-wireless-charger/thumbnail.webp"
+    },
+    {
+      "name": "Apple Watch Series 4 Altın",
+      "category": "electronics",
+      "price": "13999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-watch-series-4-gold/thumbnail.webp"
+    },
+    {
+      "name": "Apple HomePod Mini Akıllı Hoparlör",
+      "category": "electronics",
+      "price": "3999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-homepod-mini-cosmic-grey/thumbnail.webp"
+    },
+    {
+      "name": "Essence Lash Princess Maskara",
+      "category": "beauty",
+      "price": "399.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/beauty/essence-mascara-lash-princess/thumbnail.webp"
+    },
+    {
+      "name": "Aynalı Far Paleti",
+      "category": "beauty",
+      "price": "799.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/beauty/eyeshadow-palette-with-mirror/thumbnail.webp"
+    },
+    {
+      "name": "Kırmızı Ruj",
+      "category": "beauty",
+      "price": "519.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/beauty/red-lipstick/thumbnail.webp"
+    },
+    {
+      "name": "Kırmızı Oje",
+      "category": "beauty",
+      "price": "359.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/beauty/red-nail-polish/thumbnail.webp"
+    },
+    {
+      "name": "Calvin Klein CK One Parfüm",
+      "category": "beauty",
+      "price": "1999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/fragrances/calvin-klein-ck-one/thumbnail.webp"
+    },
+    {
+      "name": "Dior J’adore Kadın Parfümü",
+      "category": "beauty",
+      "price": "3599.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/fragrances/dior-j'adore/thumbnail.webp"
+    },
+    {
+      "name": "Gucci Bloom Eau de Parfum",
+      "category": "beauty",
+      "price": "3199.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/fragrances/gucci-bloom-eau-de/thumbnail.webp"
+    },
+    {
+      "name": "Olay Shea Yağlı Nemlendirici Duş Jeli",
+      "category": "beauty",
+      "price": "519.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/skin-care/olay-ultra-moisture-shea-butter-body-wash/thumbnail.webp"
+    },
+    {
+      "name": "Vaseline Men Yüz ve Vücut Losyonu",
+      "category": "beauty",
+      "price": "399.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/skin-care/vaseline-men-body-and-face-lotion/thumbnail.webp"
+    },
+    {
+      "name": "Annibale Colombo Üçlü Kanepe",
+      "category": "home",
+      "price": "99999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/furniture/annibale-colombo-sofa/thumbnail.webp"
+    },
+    {
+      "name": "Afrika Kirazı Komodin",
+      "category": "home",
+      "price": "11999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/furniture/bedside-table-african-cherry/thumbnail.webp"
+    },
+    {
+      "name": "Knoll Saarinen Ofis Koltuğu",
+      "category": "home",
+      "price": "19999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/furniture/knoll-saarinen-executive-conference-chair/thumbnail.webp"
+    },
+    {
+      "name": "Masa Lambası",
+      "category": "home",
+      "price": "1999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/home-decoration/table-lamp/thumbnail.webp"
+    },
+    {
+      "name": "Dekoratif Saksı",
+      "category": "home",
+      "price": "599.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/home-decoration/plant-pot/thumbnail.webp"
+    },
+    {
+      "name": "Soy Ağacı Fotoğraf Çerçevesi",
+      "category": "home",
+      "price": "1199.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/home-decoration/family-tree-photo-frame/thumbnail.webp"
+    },
+    {
+      "name": "Smoothie Blender",
+      "category": "home",
+      "price": "1599.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/boxed-blender/thumbnail.webp"
+    },
+    {
+      "name": "El Blenderı",
+      "category": "home",
+      "price": "1399.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/hand-blender/thumbnail.webp"
+    },
+    {
+      "name": "Mikrodalga Fırın",
+      "category": "home",
+      "price": "3599.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/microwave-oven/thumbnail.webp"
+    },
+    {
+      "name": "Karbon Çelik Wok Tava",
+      "category": "home",
+      "price": "1199.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/carbon-steel-wok/thumbnail.webp"
+    },
+    {
+      "name": "Cam Kapaklı Çelik Tencere",
+      "category": "home",
+      "price": "1599.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/silver-pot-with-glass-cap/thumbnail.webp"
+    },
+    {
+      "name": "Mavi Siyah Ekose Gömlek",
+      "category": "fashion",
+      "price": "1199.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mens-shirts/blue-&-black-check-shirt/thumbnail.webp"
+    },
+    {
+      "name": "Erkek Kareli Gömlek",
+      "category": "fashion",
+      "price": "1399.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mens-shirts/man-plaid-shirt/thumbnail.webp"
+    },
+    {
+      "name": "Erkek Kısa Kollu Gömlek",
+      "category": "fashion",
+      "price": "799.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mens-shirts/man-short-sleeve-shirt/thumbnail.webp"
+    },
+    {
+      "name": "Erkek Oyuncu Tişörtü",
+      "category": "fashion",
+      "price": "999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mens-shirts/gigabyte-aorus-men-tshirt/thumbnail.webp"
+    },
+    {
+      "name": "Yazlık Elbise",
+      "category": "fashion",
+      "price": "799.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/tops/girl-summer-dress/thumbnail.webp"
+    },
+    {
+      "name": "Ekose Elbise",
+      "category": "fashion",
+      "price": "1599.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/tops/tartan-dress/thumbnail.webp"
+    },
+    {
+      "name": "Siyah Abiye Elbise",
+      "category": "fashion",
+      "price": "5199.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-dresses/black-women's-gown/thumbnail.webp"
+    },
+    {
+      "name": "Bezelye Yeşili Elbise",
+      "category": "fashion",
+      "price": "1999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-dresses/dress-pea/thumbnail.webp"
+    },
+    {
+      "name": "Heshe Deri Kadın Çantası",
+      "category": "fashion",
+      "price": "5199.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-bags/heshe-women's-leather-bag/thumbnail.webp"
+    },
+    {
+      "name": "Siyah Kadın El Çantası",
+      "category": "fashion",
+      "price": "2399.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-bags/women-handbag-black/thumbnail.webp"
+    },
+    {
+      "name": "Beyaz Suni Deri Sırt Çantası",
+      "category": "fashion",
+      "price": "1599.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-bags/white-faux-leather-backpack/thumbnail.webp"
+    },
+    {
+      "name": "Nike Air Jordan 1 Kırmızı Siyah",
+      "category": "shoes_and_accessories",
+      "price": "5999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mens-shoes/nike-air-jordan-1-red-and-black/thumbnail.webp"
+    },
+    {
+      "name": "Puma Future Rider Spor Ayakkabı",
+      "category": "shoes_and_accessories",
+      "price": "3599.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mens-shoes/puma-future-rider-trainers/thumbnail.webp"
+    },
+    {
+      "name": "Beyaz Kırmızı Spor Ayakkabı",
+      "category": "shoes_and_accessories",
+      "price": "4799.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mens-shoes/sports-sneakers-off-white-&-red/thumbnail.webp"
+    },
+    {
+      "name": "Kahverengi Deri Kordonlu Saat",
+      "category": "shoes_and_accessories",
+      "price": "3599.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mens-watches/brown-leather-belt-watch/thumbnail.webp"
+    },
+    {
+      "name": "Longines Master Collection Saat",
+      "category": "shoes_and_accessories",
+      "price": "59999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mens-watches/longines-master-collection/thumbnail.webp"
+    },
+    {
+      "name": "Siyah Güneş Gözlüğü",
+      "category": "shoes_and_accessories",
+      "price": "1199.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sunglasses/black-sun-glasses/thumbnail.webp"
+    },
+    {
+      "name": "Klasik Güneş Gözlüğü",
+      "category": "shoes_and_accessories",
+      "price": "999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sunglasses/classic-sun-glasses/thumbnail.webp"
+    },
+    {
+      "name": "Basketbol Topu",
+      "category": "sports",
+      "price": "599.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sports-accessories/basketball/thumbnail.webp"
+    },
+    {
+      "name": "Futbol Topu",
+      "category": "sports",
+      "price": "719.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sports-accessories/football/thumbnail.webp"
+    },
+    {
+      "name": "Tenis Raketi",
+      "category": "sports",
+      "price": "1999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sports-accessories/tennis-racket/thumbnail.webp"
+    },
+    {
+      "name": "Tenis Topu",
+      "category": "sports",
+      "price": "279.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sports-accessories/tennis-ball/thumbnail.webp"
+    },
+    {
+      "name": "Voleybol Topu",
+      "category": "sports",
+      "price": "479.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sports-accessories/volleyball/thumbnail.webp"
+    },
+    {
+      "name": "Golf Sopası",
+      "category": "sports",
+      "price": "1999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sports-accessories/iron-golf/thumbnail.webp"
+    },
+    {
+      "name": "Basketbol Çemberi",
+      "category": "sports",
+      "price": "1599.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sports-accessories/basketball-rim/thumbnail.webp"
+    },
+    {
+      "name": "Nescafé Hazır Kahve",
+      "category": "groceries",
+      "price": "319.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/nescafe-coffee/thumbnail.webp"
+    },
+    {
+      "name": "Kavanoz Bal",
+      "category": "groceries",
+      "price": "279.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/honey-jar/thumbnail.webp"
+    },
+    {
+      "name": "Protein Tozu",
+      "category": "groceries",
+      "price": "799.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/protein-powder/thumbnail.webp"
+    },
+    {
+      "name": "Baldo Pirinç",
+      "category": "groceries",
+      "price": "239.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/rice/thumbnail.webp"
+    },
+    {
+      "name": "Ayçiçek Yağı",
+      "category": "groceries",
+      "price": "199.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/cooking-oil/thumbnail.webp"
+    }
+  ]
+}

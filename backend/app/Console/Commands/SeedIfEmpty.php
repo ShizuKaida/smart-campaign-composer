@@ -2,21 +2,21 @@
 
 namespace App\Console\Commands;
 
-use App\Models\User;
+use App\Models\Customer;
 use Illuminate\Console\Command;
 
 /**
- * Run by the `init` compose service on every start; seeds only a fresh database (D-17).
+ * Run by the `init` compose service on every start; seeds only a database without customers (D-17, D-64).
  */
 class SeedIfEmpty extends Command
 {
     protected $signature = 'app:seed-if-empty';
 
-    protected $description = 'Seed the database unless it has already been seeded';
+    protected $description = 'Seed the database unless it already has customers';
 
     public function handle(): int
     {
-        if (User::query()->exists()) {
+        if (Customer::query()->exists()) {
             $this->components->info('Database already seeded; skipping.');
 
             return self::SUCCESS;

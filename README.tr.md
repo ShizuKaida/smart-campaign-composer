@@ -6,8 +6,8 @@ Pazarlamacı bir kampanya brief'i yazar; Claude hedef kitle kuralını ve seçil
 çıkarır; pazarlamacı metinleri düzenleyip onaylar; mesajlar kuyruk üzerinden mock bir sağlayıcıya gönderilir; gönderim
 durumu ve kampanya verimliliği bir dashboard'dan izlenir. Gerçek kişilere mesaj gitmez: kullanıcılar sahte, gönderim mock.
 
-**Durum:** geliştirme sürüyor. Altyapı modülü (M0) bitti; kampanya özellikleri henüz yapılmadı
-(bkz. [Henüz yapılmayanlar](#henüz-yapılmayanlar)).
+**Durum:** geliştirme sürüyor. Altyapı (M0) ile veri modeli ve seed verisi (M1) bitti; kampanya özellikleri henüz
+yapılmadı (bkz. [Henüz yapılmayanlar](#henüz-yapılmayanlar)).
 
 ## Gereksinimler
 
@@ -22,8 +22,8 @@ docker compose up --build
 ```
 
 İlk açılışta PHP imajı oluşturulur, Composer ve npm bağımlılıkları kurulur, `backend/.env.example` dosyasından yeni bir
-uygulama anahtarıyla `backend/.env` oluşturulur, migration'lar çalışır ve demo kullanıcı eklenir. Sonraki açılışlarda
-zaten hazır olan adımlar atlanır.
+uygulama anahtarıyla `backend/.env` oluşturulur, migration'lar çalışır ve demo verisi eklenir. Sonraki açılışlarda
+zaten hazır olan adımlar atlanır; seed yalnızca hiç müşteri yokken çalışır.
 
 | Adres | Ne |
 |---|---|
@@ -46,6 +46,19 @@ Giriş ekranı M4'te gelecek; o zamana kadar giriş API'si `POST /api/login`.
 | `make test-frontend` | `docker compose run --rm frontend npm run test:unit -- --run` | Frontend birim testleri (Vitest) |
 
 Testler API key istemez ve mesaj göndermez.
+
+## Seed verisi
+
+Her makine, sabit bir rastgelelik tohumuyla üretilen aynı sahte veriyi alır:
+
+| Veri | Miktar |
+|---|---|
+| Müşteriler | 500 (`SEED_CUSTOMERS`): Türkçe isimler, yaklaşık %5'i bilerek uzun; `@example.com` email adresleri; SMS ve email izinleri; müşterilerin çoğunda telefon kullanım profili |
+| Ürünler | 7 kategoride 65 ürün, Türkçe adlar ve TL fiyatları. Görseller harici bir CDN'deki (DummyJSON) webp dosyaları |
+| Davranış | Yaklaşık 120 günlük ürün görüntüleme ve sepete ekleme olayları, ayrıca kalemleriyle siparişler; sepetlerin çoğu siparişe dönüşmeden bırakılmış |
+
+Miktarı değiştirmek için `backend/.env` içinde `SEED_CUSTOMERS` değerini değiştirip `make fresh` çalıştırın. Ürün
+görselleri için internet gerekir; internet yoksa görseller görünmez, geri kalan her şey çalışır.
 
 ## Mimari özeti
 
@@ -88,12 +101,13 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
   `{"error": {"code": "invalid_credentials", "params": {}}}`.
 - Horizon çalışıyor; paneli yalnızca giriş yapmış kullanıcıya açık.
 - Frontend, backend'e ulaşılıp ulaşılamadığını gösteriyor.
-- Testler: 9 backend testi ve 3 frontend testi.
+- Müşteriler, ürünler, davranış olayları (ürün görüntüleme, sepete ekleme), kalemleriyle siparişler ve telefon kullanım
+  profilleri için veri modeli ve yukarıda anlatılan seed verisi.
+- Testler: 17 backend testi ve 3 frontend testi.
 
 ## Henüz yapılmayanlar
 
 - Giriş ekranı ve kampanya sihirbazı ekranları (M4, M6)
-- Müşteriler, ürünler, davranış olayları ve seed verisinin geri kalanı (M1)
 - Segment kuralları, alan kataloğu ve kişi sayımı (M2)
 - Claude entegrasyonu ve sahte LLM (M3, M5)
 - Mock SMS ve email sağlayıcısı (M7)
