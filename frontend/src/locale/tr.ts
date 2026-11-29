@@ -131,6 +131,7 @@ export const tr = {
   status: {
     draft: 'Taslak',
     audience_ready: 'Kitle hazır',
+    content_ready: 'İçerik hazır',
   },
 
   catalog: {
@@ -246,11 +247,11 @@ export const tr = {
     invalid_segment_rule: 'Kural geçersiz.',
     segment_generation_failed:
       "Brief geçerli bir kurala çevrilemedi. Brief'i düzenleyip tekrar deneyebilir ya da kuralı elle oluşturabilirsiniz.",
-    llm_refused: "Claude bu brief için kural üretmeyi reddetti. Brief'i düzenleyip tekrar deneyin.",
+    llm_refused: "Claude bu isteği yanıtlamayı reddetti. Brief'i düzenleyip tekrar deneyin.",
     llm_unavailable: "Claude'a şu an ulaşılamıyor ({reason}). Biraz sonra tekrar deneyin.",
     invalid_json: 'Yanıt geçerli JSON değil.',
     missing_rule: 'Kural eksik.',
-    invalid_structure: 'Kuralın yapısı hatalı.',
+    invalid_structure: 'Biçim hatalı.',
     unknown_field: 'Bilinmeyen alan: {field}.',
     operator_not_allowed: 'Bu alan için bu operatör kullanılamaz.',
     invalid_value: 'Değer geçersiz.',
@@ -264,6 +265,27 @@ export const tr = {
     too_deep: 'Gruplar en fazla {max} seviye iç içe olabilir.',
     too_many_conditions: 'Bir kuralda en fazla {max} koşul olabilir.',
     empty_group: 'Grup boş olamaz; en az bir koşul ekleyin.',
+    missing_link: 'Link hedefi eksik.',
+    missing_category: 'Bir kategori seçilmeli.',
+    // Content (D-07, D-32, D-79, D-80)
+    audience_not_ready: 'Önce kampanyanın kitlesini oluşturun.',
+    channel_not_selected: 'Bu kanal kampanya için seçilmemiş.',
+    content_generation_failed:
+      'İçerik kurallara uygun üretilemedi. Tekrar deneyebilir ya da metni elle düzenleyebilirsiniz.',
+    invalid_content: 'İçerik geçersiz.',
+    missing_content: 'İçerik eksik.',
+    unknown_variable: 'Bilinmeyen değişken: {{{variable}}}.',
+    html_not_allowed: 'Metinde HTML kullanılamaz.',
+    url_not_allowed: 'Metne link yazılamaz; link otomatik eklenir.',
+    empty_field: 'Bu alan boş olamaz.',
+    too_many_paragraphs: 'En fazla {max} paragraf olabilir.',
+    field_too_long: 'En fazla {limit} karakter olabilir; şu an {length} karakter.',
+    text_too_long:
+      'Kişiselleştirme sonrası {recipients} alıcıda {limit} karakteri aşıyor. En uzun metin {longest} karakter. Metni en az {shorten_by} karakter kısaltın.',
+    recipient_not_in_audience: 'Seçilen müşteri bu kanalın kitlesinde değil.',
+    content_not_found: 'Bu kanal için henüz içerik yok.',
+    no_recipients: 'Bu kanalda ulaşılabilecek alıcı yok.',
+    link_not_allowed: '{host} adresine link verilemez; yalnızca mağaza adresleri kullanılabilir.',
   } as Record<string, string>,
 
   llmUnavailableReasons: {

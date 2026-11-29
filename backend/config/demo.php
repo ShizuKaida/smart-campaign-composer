@@ -31,15 +31,4 @@ return [
         'random_seed' => (int) env('SEED_RANDOM_SEED', 20261129),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Shop
-    |--------------------------------------------------------------------------
-    |
-    | Product page links point here. The reserved example.com domain keeps every link fake.
-    |
-    */
-
-    'shop_url' => env('SHOP_URL', 'https://shop.example.com'),
-
 ];

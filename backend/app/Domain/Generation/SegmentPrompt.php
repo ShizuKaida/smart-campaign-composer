@@ -4,6 +4,7 @@ namespace App\Domain\Generation;
 
 use App\Domain\Catalog\Catalog;
 use App\Domain\Segment\SegmentRuleSchema;
+use App\Enums\LinkType;
 
 /**
  * The prompt and answer schema for turning a brief into a segment rule. Prompts are in English and ask for Turkish
@@ -21,11 +22,19 @@ final class SegmentPrompt
         return <<<PROMPT
         You turn a marketer's campaign brief into an audience rule for a Turkish e-commerce store.
 
-        Return JSON with two fields:
+        Return JSON with three fields:
         - "rule": the audience rule, following the response schema.
         - "assumptions": the interpretations you made of the brief, as short sentences in Turkish. Mention every choice
-          the brief left open, for example how a time window or "did not buy" was read. Return an empty list only if
-          nothing was open to interpretation.
+          the brief left open, for example how a time window or "did not buy" was read, and which page the link opens.
+          Return an empty list only if nothing was open to interpretation.
+        - "link": the page the campaign's messages link to. The system builds the address for each customer; you only
+          choose the kind of page in "type":
+          - "product": the product each customer is interested in, from their cart or recently viewed products. Use it
+            for cart and viewed-product reminders.
+          - "cart": the customer's shopping cart.
+          - "category": a category page, for a campaign about one category. Set "category" to a catalog category.
+          - "home": the shop's home page, for general campaigns.
+          Set "category" to null unless "type" is "category".
 
         How rules work:
         - A rule is a tree. The root is a group with "match": "all" (every child matches), "any" (at least one child
@@ -61,7 +70,7 @@ final class SegmentPrompt
     }
 
     /**
-     * `{rule, assumptions}`, with the rule part taken from the one segment rule schema file (D-39, D-71).
+     * `{rule, assumptions, link}`, with the rule part taken from the one segment rule schema file (D-39, D-71).
      *
      * @return array<string, mixed>
      */
@@ -70,13 +79,26 @@ final class SegmentPrompt
         return [
             'type' => 'object',
             'additionalProperties' => false,
-            'required' => ['rule', 'assumptions'],
+            'required' => ['rule', 'assumptions', 'link'],
             'properties' => [
                 'rule' => ['$ref' => '#/$defs/group_level_1'],
                 'assumptions' => [
                     'description' => 'Interpretations made of the brief, in Turkish.',
                     'type' => 'array',
                     'items' => ['type' => 'string'],
+                ],
+                'link' => [
+                    'description' => 'The kind of page the campaign links to (D-79).',
+                    'type' => 'object',
+                    'additionalProperties' => false,
+                    'required' => ['type', 'category'],
+                    'properties' => [
+                        'type' => ['type' => 'string', 'enum' => LinkType::proposable()],
+                        'category' => ['anyOf' => [
+                            ['type' => 'string', 'enum' => $this->catalog->categories()],
+                            ['type' => 'null'],
+                        ]],
+                    ],
                 ],
             ],
             '$defs' => SegmentRuleSchema::definition()['$defs'],

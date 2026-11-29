@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CampaignContentController;
 use App\Http\Controllers\CampaignController;
+use App\Http\Controllers\CampaignLinkController;
 use App\Http\Controllers\CampaignSegmentController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\SegmentPreviewController;
@@ -22,4 +24,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/campaigns/{campaign}', [CampaignController::class, 'show']);
     Route::post('/campaigns/{campaign}/segment/generate', [CampaignSegmentController::class, 'generate']);
     Route::put('/campaigns/{campaign}/segment', [CampaignSegmentController::class, 'update']);
+    Route::put('/campaigns/{campaign}/link', [CampaignLinkController::class, 'update']);
+
+    Route::get('/campaigns/{campaign}/contents/email/preview', [CampaignContentController::class, 'emailPreview']);
+    Route::post('/campaigns/{campaign}/contents/{channel}/generate', [CampaignContentController::class, 'generate'])->whereIn('channel', ['sms', 'email']);
+    Route::post('/campaigns/{campaign}/contents/{channel}/preview', [CampaignContentController::class, 'preview'])->whereIn('channel', ['sms', 'email']);
+    Route::put('/campaigns/{campaign}/contents/{channel}', [CampaignContentController::class, 'update'])->whereIn('channel', ['sms', 'email']);
 });

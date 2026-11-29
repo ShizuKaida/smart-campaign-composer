@@ -5,7 +5,9 @@ namespace App\Domain\Llm\Fake;
 use App\Domain\Llm\LlmClient;
 use App\Domain\Llm\LlmRequest;
 use App\Domain\Llm\LlmResponse;
+use App\Enums\Channel;
 use App\Enums\LlmPurpose;
+use Generator;
 use Throwable;
 
 /**
@@ -21,7 +23,13 @@ final class FakeLlmClient implements LlmClient
     /** @var list<LlmRequest> */
     private array $requests = [];
 
-    public function __construct(private readonly FakeSegmentWriter $segments) {}
+    /** Characters per streamed chunk, roughly what a model sends at a time. */
+    private const CHUNK_LENGTH = 12;
+
+    public function __construct(
+        private readonly FakeSegmentWriter $segments,
+        private readonly FakeContentWriter $contents,
+    ) {}
 
     public function driver(): string
     {
@@ -74,7 +82,29 @@ final class FakeLlmClient implements LlmClient
 
         return match ($request->purpose) {
             LlmPurpose::Segment => self::answer($this->segments->write($this->brief($request))),
+            LlmPurpose::ContentSms => self::answer($this->contents->write(Channel::Sms, $this->brief($request))),
+            LlmPurpose::ContentEmail => self::answer($this->contents->write(Channel::Email, $this->brief($request))),
         };
+    }
+
+    /**
+     * The same answer as complete(), handed over in small chunks. In development a short pause between chunks makes
+     * the stream visible; tests set it to 0.
+     */
+    public function stream(LlmRequest $request): Generator
+    {
+        $response = $this->complete($request);
+        $delay = (int) config('llm.fake.stream_delay_ms');
+
+        foreach (mb_str_split($response->text, self::CHUNK_LENGTH) as $chunk) {
+            if ($delay > 0) {
+                usleep($delay * 1000);
+            }
+
+            yield $chunk;
+        }
+
+        return $response;
     }
 
     /**

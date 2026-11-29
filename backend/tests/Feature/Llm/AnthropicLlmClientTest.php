@@ -108,6 +108,49 @@ class AnthropicLlmClientTest extends TestCase
         }
     }
 
+    public function test_a_stream_yields_the_text_and_returns_the_complete_answer(): void
+    {
+        $this->http->respondStream([
+            ['type' => 'message_start', 'message' => $this->message('', [], null) + ['content' => []]],
+            ['type' => 'content_block_start', 'index' => 0, 'content_block' => ['type' => 'thinking', 'thinking' => '', 'signature' => '']],
+            ['type' => 'content_block_delta', 'index' => 0, 'delta' => ['type' => 'thinking_delta', 'thinking' => 'Planning...']],
+            ['type' => 'content_block_stop', 'index' => 0],
+            ['type' => 'content_block_start', 'index' => 1, 'content_block' => ['type' => 'text', 'text' => '']],
+            ['type' => 'content_block_delta', 'index' => 1, 'delta' => ['type' => 'text_delta', 'text' => '{"text":']],
+            ['type' => 'content_block_delta', 'index' => 1, 'delta' => ['type' => 'text_delta', 'text' => '"Merhaba"}']],
+            ['type' => 'content_block_stop', 'index' => 1],
+            ['type' => 'message_delta', 'delta' => ['stop_reason' => 'end_turn', 'stop_sequence' => null], 'usage' => ['output_tokens' => 55]],
+            ['type' => 'message_stop'],
+        ]);
+
+        $stream = $this->client()->stream($this->segmentRequest());
+        $chunks = iterator_to_array($stream, false);
+        $response = $stream->getReturn();
+
+        $this->assertSame(['{"text":', '"Merhaba"}'], $chunks, 'thinking is not part of the answer');
+        $this->assertSame('{"text":"Merhaba"}', $response->text);
+        $this->assertSame('end_turn', $response->stopReason);
+        $this->assertSame('claude-sonnet-5-5', $response->model);
+        $this->assertSame(1200, $response->inputTokens);
+        $this->assertSame(55, $response->outputTokens);
+        $this->assertTrue($this->http->lastBody()['stream']);
+    }
+
+    public function test_an_error_event_in_the_stream_becomes_llm_unavailable(): void
+    {
+        $this->http->respondStream([
+            ['type' => 'message_start', 'message' => $this->message('', [], null) + ['content' => []]],
+            ['type' => 'error', 'error' => ['type' => 'overloaded_error', 'message' => 'Overloaded']],
+        ]);
+
+        try {
+            iterator_to_array($this->client()->stream($this->segmentRequest()));
+            $this->fail('Expected LlmUnavailable');
+        } catch (LlmUnavailable $e) {
+            $this->assertSame('provider_error', $e->reason);
+        }
+    }
+
     public function test_a_network_failure_becomes_llm_unavailable(): void
     {
         $this->http->fail(new class('connection refused') extends \RuntimeException implements NetworkExceptionInterface
@@ -151,7 +194,7 @@ class AnthropicLlmClientTest extends TestCase
      * @param  list<array<string, mixed>>  $before  content blocks before the text block
      * @return array<string, mixed>
      */
-    private function message(string $text, array $before = [], string $stopReason = 'end_turn'): array
+    private function message(string $text, array $before = [], ?string $stopReason = 'end_turn'): array
     {
         return [
             'id' => 'msg_test',

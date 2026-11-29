@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\CampaignStatus;
+use App\Enums\Channel;
+use App\Enums\LinkType;
 use App\Enums\RuleSource;
 use Database\Factories\CampaignFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -14,7 +16,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'name', 'brief', 'channels', 'status', 'segment_rule', 'segment_rule_source', 'segment_assumptions',
-    'segment_generated_by', 'created_by', 'approved_by', 'approved_at', 'cancelled_at',
+    'segment_generated_by', 'link_type', 'link_category', 'link_url', 'created_by', 'approved_by', 'approved_at',
+    'cancelled_at',
 ])]
 class Campaign extends Model
 {
@@ -32,9 +35,25 @@ class Campaign extends Model
             'segment_rule' => 'array',
             'segment_rule_source' => RuleSource::class,
             'segment_assumptions' => 'array',
+            'link_type' => LinkType::class,
             'approved_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The channels selected for this campaign (D-06).
+     *
+     * @return list<Channel>
+     */
+    public function selectedChannels(): array
+    {
+        return array_map(fn (string $channel) => Channel::from($channel), $this->channels);
+    }
+
+    public function usesChannel(Channel $channel): bool
+    {
+        return in_array($channel->value, $this->channels, true);
     }
 
     /**
@@ -43,6 +62,22 @@ class Campaign extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * @return HasMany<CampaignWave, $this>
+     */
+    public function waves(): HasMany
+    {
+        return $this->hasMany(CampaignWave::class);
+    }
+
+    /**
+     * @return HasMany<CampaignContent, $this>
+     */
+    public function contents(): HasMany
+    {
+        return $this->hasMany(CampaignContent::class);
     }
 
     /**

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://smart-campaign-composer.local/schemas/email-content.schema.json",
+  "title": "Email content",
+  "description": "The texts of a campaign email (D-32). The backend builds the HTML from its own template; the button opens the campaign link. Placeholders, HTML, links, the number of paragraphs and the 80-character subject limit after personalization are checked by the backend (D-07).",
+  "type": "object",
+  "required": ["subject", "preheader", "headline", "paragraphs", "button_text"],
+  "additionalProperties": false,
+  "properties": {
+    "subject": {
+      "description": "Subject line in Turkish; at most 80 characters once the {{placeholders}} are filled for each recipient.",
+      "type": "string"
+    },
+    "preheader": {
+      "description": "One short sentence shown next to the subject in the inbox.",
+      "type": "string"
+    },
+    "headline": {
+      "description": "The heading at the top of the email.",
+      "type": "string"
+    },
+    "paragraphs": {
+      "description": "One to three short paragraphs of body text.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "button_text": {
+      "description": "A short call to action on the button that opens the campaign link, for example \"Sepete git\".",
+      "type": "string"
+    }
+  }
+}

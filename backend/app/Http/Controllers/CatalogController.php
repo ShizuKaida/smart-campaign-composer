@@ -3,15 +3,25 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Catalog\Catalog;
+use App\Domain\Content\Variables;
+use App\Enums\Channel;
+use App\Enums\LinkType;
 use Illuminate\Http\JsonResponse;
 
 class CatalogController extends Controller
 {
     /**
-     * What the rule editor can offer (D-70). Keys only; the frontend adds the Turkish labels (D-56).
+     * What the rule and content editors can offer (D-70). Keys only; the frontend adds the Turkish labels (D-56).
+     * Variables and link types are for content (D-79, D-80), so they are not part of the segment catalog Claude reads.
      */
-    public function __invoke(Catalog $catalog): JsonResponse
+    public function __invoke(Catalog $catalog, Variables $variables): JsonResponse
     {
-        return response()->json(['data' => $catalog->toArray()]);
+        return response()->json(['data' => $catalog->toArray() + [
+            'variables' => [
+                Channel::Sms->value => $variables->forChannel(Channel::Sms),
+                Channel::Email->value => $variables->forChannel(Channel::Email),
+            ],
+            'link_types' => array_map(fn (LinkType $type) => $type->value, LinkType::cases()),
+        ]]);
     }
 }

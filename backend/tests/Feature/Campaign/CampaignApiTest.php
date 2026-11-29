@@ -71,12 +71,14 @@ class CampaignApiTest extends TestCase
             ->assertJsonPath('data.segment.source', 'llm')
             ->assertJsonPath('data.segment.generated_by', 'fake')
             ->assertJsonPath('data.segment.rule.children.0.value', ['İstanbul'])
+            ->assertJsonPath('data.link', ['type' => 'product', 'category' => null, 'url' => null])
+            ->assertJsonPath('data.contents', [])
             ->assertJsonStructure(['data' => ['segment' => ['assumptions', 'audience' => ['total', 'sms', 'email']]]]);
     }
 
     public function test_a_failed_generation_reports_the_problems_and_keeps_the_draft(): void
     {
-        $bad = FakeLlmClient::answer(['rule' => $this->group('all', $this->attribute('gender', 'in', ['female'])), 'assumptions' => []]);
+        $bad = FakeLlmClient::answer($this->segmentAnswer($this->group('all', $this->attribute('gender', 'in', ['female']))));
         $this->app->make(FakeLlmClient::class)->queue($bad, $bad);
         $campaign = Campaign::factory()->create();
 

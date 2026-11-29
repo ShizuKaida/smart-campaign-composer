@@ -2,8 +2,10 @@
 
 namespace App\Http\Resources;
 
+use App\Domain\Content\Links\LinkTarget;
 use App\Domain\Segment\AudienceCounter;
 use App\Models\Campaign;
+use App\Models\CampaignContent;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -30,6 +32,16 @@ class CampaignResource extends JsonResource
                 'generated_by' => $this->segment_generated_by,
                 'audience' => app(AudienceCounter::class)->count($this->segment_rule),
             ],
+            'link' => LinkTarget::of($this->resource)->toArray(),
+            'contents' => (object) $this->contents()->get()->mapWithKeys(fn (CampaignContent $content) => [
+                $content->channel->value => [
+                    'fields' => $content->fields,
+                    'source' => $content->source->value,
+                    'generated_by' => $content->generated_by,
+                    'template_version' => $content->template_version,
+                    'updated_at' => $content->updated_at?->toIso8601String(),
+                ],
+            ])->all(),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

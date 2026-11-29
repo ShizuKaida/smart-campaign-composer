@@ -43,6 +43,11 @@ class AuthTest extends TestCase
         $this->getJson('/api/me', $this->spaHeaders())
             ->assertUnauthorized()
             ->assertJsonPath('error.code', 'unauthenticated');
+
+        // A page opened directly in the browser, such as the email preview, does not ask for JSON.
+        $this->get('/api/me', $this->spaHeaders())
+            ->assertUnauthorized()
+            ->assertJsonPath('error.code', 'unauthenticated');
     }
 
     public function test_login_attempts_are_limited_to_five_per_minute(): void

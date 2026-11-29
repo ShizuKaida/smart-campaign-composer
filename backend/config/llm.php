@@ -24,4 +24,9 @@ return [
         'max_retries' => (int) env('ANTHROPIC_MAX_RETRIES', 2),
     ],
 
+    'fake' => [
+        // Pause between streamed chunks, so the stream is visible in development; tests set it to 0.
+        'stream_delay_ms' => (int) env('LLM_FAKE_STREAM_DELAY_MS', 15),
+    ],
+
 ];

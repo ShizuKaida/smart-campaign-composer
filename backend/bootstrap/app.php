@@ -18,6 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Sanctum SPA mode: requests from the frontend origin are authenticated with the session cookie (D-61).
         $middleware->statefulApi();
+
+        // The login screen is the frontend's, so the backend never redirects a guest; it answers 401 (D-61).
+        $middleware->redirectGuestsTo(fn () => null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

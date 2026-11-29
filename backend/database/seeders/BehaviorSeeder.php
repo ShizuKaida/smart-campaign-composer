@@ -31,6 +31,9 @@ class BehaviorSeeder extends Seeder
 
     private const PREFERRED_CATEGORY_SHARE = 0.75;
 
+    /** A session's events spread over at most 4 views × 5 minutes plus 10 minutes to the last cart addition. */
+    private const MAX_SESSION_MINUTES = 30;
+
     public function run(): void
     {
         $random = SeededRandom::for('behavior');
@@ -120,7 +123,8 @@ class BehaviorSeeder extends Seeder
             ->setTime($hour, $random->between(0, 59))
             ->utc();
 
-        if ($startsAt->greaterThan($now)) {
+        // A session that starts too close to now would have events in the future.
+        if ($startsAt->greaterThan($now->subMinutes(self::MAX_SESSION_MINUTES))) {
             $startsAt = $startsAt->subDay();
         }
 
