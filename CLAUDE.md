@@ -39,6 +39,8 @@ Before starting a change, read the related decisions in `DECISIONS.md` (rule 1).
   `docker compose run --rm app <command>` and frontend commands with `docker compose run --rm frontend <command>`.
 - Format before committing: `docker compose run --rm app vendor/bin/pint` and `docker compose run --rm frontend npm run format`.
 - `backend/vendor` and `frontend/node_modules` live in Docker volumes, not on the host.
+- When calling the API with curl from Git Bash on Windows, send bodies with Turkish characters from a UTF-8 file
+  (`--data-binary @body.json`); inline `-d` arguments are not sent as UTF-8 and the JSON arrives unreadable.
 - The Laravel skeleton ships `backend/CLAUDE.md` and `backend/AGENTS.md` (Laravel Boost setup that installs PHP on the
   host); they were removed because everything runs in Docker (D-17). Do not re-add them.
 

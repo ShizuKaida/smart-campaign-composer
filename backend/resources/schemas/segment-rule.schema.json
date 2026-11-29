@@ -2,32 +2,50 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://smart-campaign-composer.local/schemas/segment-rule.schema.json",
   "title": "Segment rule",
-  "description": "Audience rule for a campaign (D-67). This file only describes the structure; which fields, events and values exist is defined by the field catalog (D-68, D-69).",
-  "$ref": "#/$defs/group",
+  "description": "Audience rule for a campaign (D-67). This file only describes the structure; which fields, events and values exist is defined by the field catalog (D-68, D-69). It is unrolled to the 3-level group limit instead of referring to itself, because structured outputs do not support recursive schemas (D-71).",
+  "$ref": "#/$defs/group_level_1",
   "$defs": {
-    "node": {
-      "type": "object",
-      "required": ["type"],
-      "properties": {
-        "type": { "enum": ["group", "attribute", "event", "sequence"] }
-      },
-      "allOf": [
-        { "if": { "properties": { "type": { "const": "group" } } }, "then": { "$ref": "#/$defs/group" } },
-        { "if": { "properties": { "type": { "const": "attribute" } } }, "then": { "$ref": "#/$defs/attribute" } },
-        { "if": { "properties": { "type": { "const": "event" } } }, "then": { "$ref": "#/$defs/event" } },
-        { "if": { "properties": { "type": { "const": "sequence" } } }, "then": { "$ref": "#/$defs/sequence" } }
-      ]
-    },
-    "group": {
-      "description": "all: every child matches; any: at least one child matches; none: no child matches.",
+    "group_level_1": {
+      "description": "The root group. all: every child matches; any: at least one child matches; none: no child matches.",
       "type": "object",
       "required": ["type", "match", "children"],
       "additionalProperties": false,
       "properties": {
         "type": { "const": "group" },
         "match": { "enum": ["all", "any", "none"] },
-        "children": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/node" } }
+        "children": {
+          "type": "array",
+          "items": { "anyOf": [{ "$ref": "#/$defs/condition" }, { "$ref": "#/$defs/group_level_2" }] }
+        }
       }
+    },
+    "group_level_2": {
+      "description": "A group nested in the root group.",
+      "type": "object",
+      "required": ["type", "match", "children"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "group" },
+        "match": { "enum": ["all", "any", "none"] },
+        "children": {
+          "type": "array",
+          "items": { "anyOf": [{ "$ref": "#/$defs/condition" }, { "$ref": "#/$defs/group_level_3" }] }
+        }
+      }
+    },
+    "group_level_3": {
+      "description": "The deepest group level; it can only contain conditions.",
+      "type": "object",
+      "required": ["type", "match", "children"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "group" },
+        "match": { "enum": ["all", "any", "none"] },
+        "children": { "type": "array", "items": { "$ref": "#/$defs/condition" } }
+      }
+    },
+    "condition": {
+      "anyOf": [{ "$ref": "#/$defs/attribute" }, { "$ref": "#/$defs/event" }, { "$ref": "#/$defs/sequence" }]
     },
     "attribute": {
       "description": "A customer field compared with a value, e.g. city in [\"İstanbul\"] or age between [25, 40].",
@@ -38,7 +56,14 @@
         "type": { "const": "attribute" },
         "field": { "type": "string" },
         "op": { "enum": ["eq", "gt", "gte", "lt", "lte", "between", "in", "not_in"] },
-        "value": {}
+        "value": {
+          "description": "A number, a [min, max] pair for between, or a list of strings for in / not_in.",
+          "anyOf": [
+            { "type": "number" },
+            { "type": "array", "items": { "type": "number" } },
+            { "type": "array", "items": { "type": "string" } }
+          ]
+        }
       }
     },
     "event": {
@@ -89,8 +114,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "categories": { "type": "array", "minItems": 1, "items": { "type": "string" } },
-        "product_ids": { "type": "array", "minItems": 1, "items": { "type": "integer" } }
+        "categories": { "type": "array", "items": { "type": "string" } },
+        "product_ids": { "type": "array", "items": { "type": "integer" } }
       }
     }
   }

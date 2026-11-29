@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Domain\Llm\AnthropicLlmClient;
+use App\Domain\Llm\Fake\FakeLlmClient;
+use App\Domain\Llm\LlmClient;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -15,7 +18,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // One fake per application, so a test can queue answers on the instance the code under test uses.
+        $this->app->singleton(FakeLlmClient::class);
+
+        $this->app->bind(LlmClient::class, fn ($app) => match (config('llm.driver')) {
+            'anthropic' => new AnthropicLlmClient(config('llm.anthropic')),
+            default => $app->make(FakeLlmClient::class),
+        });
     }
 
     /**

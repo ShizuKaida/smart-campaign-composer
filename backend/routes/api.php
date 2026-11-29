@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CampaignController;
+use App\Http\Controllers\CampaignSegmentController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\SegmentPreviewController;
 use Illuminate\Support\Facades\Route;
@@ -14,4 +16,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/catalog', CatalogController::class);
     Route::post('/segments/preview', SegmentPreviewController::class);
+
+    Route::post('/campaigns', [CampaignController::class, 'store']);
+    Route::get('/campaigns/{campaign}', [CampaignController::class, 'show']);
+    Route::post('/campaigns/{campaign}/segment/generate', [CampaignSegmentController::class, 'generate']);
+    Route::put('/campaigns/{campaign}/segment', [CampaignSegmentController::class, 'update']);
 });

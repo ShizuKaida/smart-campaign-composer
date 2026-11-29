@@ -28,6 +28,13 @@ final class SegmentRuleValidator
             return ValidationResult::invalid([['path' => '', 'code' => 'invalid_json', 'params' => []]]);
         }
 
+        // The schema is unrolled to the depth limit (D-71), so a deeper rule would only get a generic structure error.
+        $depthError = $this->depthError($decoded, '', 1);
+
+        if ($depthError !== null) {
+            return ValidationResult::invalid([$depthError]);
+        }
+
         $structureErrors = $this->schema->validate($decoded);
 
         if ($structureErrors !== []) {
@@ -36,7 +43,7 @@ final class SegmentRuleValidator
 
         $errors = new RuleErrors;
         $conditions = 0;
-        $normalized = $this->group(json_decode(json_encode($decoded), true), '', 1, $errors, $conditions);
+        $normalized = $this->group(json_decode(json_encode($decoded), true), '', $errors, $conditions);
 
         if ($conditions > Catalog::MAX_CONDITIONS) {
             $errors->add('', 'too_many_conditions', ['max' => Catalog::MAX_CONDITIONS, 'count' => $conditions]);
@@ -49,12 +56,10 @@ final class SegmentRuleValidator
      * @param  array<string, mixed>  $group
      * @return array<string, mixed>
      */
-    private function group(array $group, string $path, int $depth, RuleErrors $errors, int &$conditions): array
+    private function group(array $group, string $path, RuleErrors $errors, int &$conditions): array
     {
-        if ($depth > Catalog::MAX_DEPTH) {
-            $errors->add($path, 'too_deep', ['max' => Catalog::MAX_DEPTH]);
-
-            return $group;
+        if ($group['children'] === []) {
+            $errors->add(RuleErrors::path($path, 'children'), 'empty_group');
         }
 
         $children = [];
@@ -63,7 +68,7 @@ final class SegmentRuleValidator
             $childPath = RuleErrors::path(RuleErrors::path($path, 'children'), $index);
 
             if ($child['type'] === 'group') {
-                $children[] = $this->group($child, $childPath, $depth + 1, $errors, $conditions);
+                $children[] = $this->group($child, $childPath, $errors, $conditions);
 
                 continue;
             }
@@ -73,6 +78,33 @@ final class SegmentRuleValidator
         }
 
         return ['type' => 'group', 'match' => $group['match'], 'children' => $children];
+    }
+
+    /**
+     * Finds the first group nested deeper than the limit. Tolerates malformed input; the schema reports that.
+     *
+     * @return array{path: string, code: string, params: array<string, mixed>}|null
+     */
+    private function depthError(mixed $node, string $path, int $depth): ?array
+    {
+        if (! is_object($node) || ($node->type ?? null) !== 'group' || ! is_array($node->children ?? null)) {
+            return null;
+        }
+
+        if ($depth > Catalog::MAX_DEPTH) {
+            return ['path' => $path, 'code' => 'too_deep', 'params' => ['max' => Catalog::MAX_DEPTH]];
+        }
+
+        foreach ($node->children as $index => $child) {
+            $childPath = RuleErrors::path(RuleErrors::path($path, 'children'), $index);
+            $error = $this->depthError($child, $childPath, $depth + 1);
+
+            if ($error !== null) {
+                return $error;
+            }
+        }
+
+        return null;
     }
 
     /**

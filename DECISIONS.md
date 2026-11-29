@@ -532,12 +532,11 @@ validation, repair and streaming code above it runs unchanged in tests. Only the
 
 ## D-39: The schema given to Claude and the backend validation come from the same JSON Schema
 
-**Status:** Accepted · 2026-11-28
+**Status:** Accepted · 2026-11-28 · Revised 2026-11-29 (structured outputs instead of a tool schema, D-71)
 
-**Decision:** The JSON Schema given to Claude as the tool schema and the backend's structural validation come from the
-same file. Semantic checks, such as whether a field really exists or whether an operator fits, are done separately
-against the catalog. If a revision is needed later (for example, a schema limitation on Claude's side), it will be
-re-evaluated case by case.
+**Decision:** The JSON Schema given to Claude as its structured output schema and the backend's structural validation
+come from the same file. Semantic checks, such as whether a field really exists or whether an operator fits, are done
+separately against the catalog.
 
 **Why:** The structure described to Claude and the structure the backend expects can never diverge.
 
@@ -1029,6 +1028,86 @@ validator is required. `opis/json-schema` supports draft 2020-12 and self-refere
 
 **Why:** The editor needs the catalog to build its controls and a live count while the rule changes (D-29). Error
 codes with a path let the UI point at the exact part of the rule that is wrong.
+
+---
+
+## D-71: Claude returns JSON through structured outputs; the rule schema is unrolled to the depth limit
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:**
+- Claude returns its answer through structured outputs (`output_config.format` with a JSON Schema), which guarantees
+  the response matches the schema. Forced tool use is not used: current models reject it with a 400.
+- Structured outputs do not support self-referencing schemas, `if/then`, `minItems` or numeric bounds. The rule schema
+  is therefore unrolled to the 3-level limit (D-29): a level-1 group holds conditions or level-2 groups, a level-2
+  group holds conditions or level-3 groups, a level-3 group holds conditions only. The condition kind is chosen with `anyOf`.
+- Empty groups and numeric bounds are checked by the backend's semantic validation (`empty_group` for an empty group).
+- Schema errors are reported only for the `anyOf` alternative whose `type` matches the node, so they stay precise.
+
+**Why:** The API guarantees the structure, Claude and the backend keep using one file (D-39), and the depth limit is
+now part of the schema itself. Keeping two schemas would break D-39; a non-forced tool would lose the structure guarantee.
+
+---
+
+## D-72: The official Anthropic PHP SDK
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:** The Anthropic adapter calls Claude through the official PHP SDK (`anthropic-ai/sdk`). Only the adapter
+uses it; everything above the `LlmClient` interface is SDK-independent.
+
+**Why:** The SDK is maintained, typed, and handles retries, streaming and error types; writing the HTTP calls with
+Laravel's client would reimplement that. Tests do not touch the SDK because the fake LLM plugs in below it (D-38).
+
+---
+
+## D-73: Model and request settings
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:**
+- Model: `claude-sonnet-5-5`, configurable with `ANTHROPIC_MODEL`.
+- Effort is set explicitly with `ANTHROPIC_EFFORT` (default `medium`). Thinking stays at the model default (adaptive);
+  Sonnet 5.5 rejects turning it off.
+- A refused request (`stop_reason: refusal`) is reported to the UI as `llm_refused`. The server-side fallback
+  (`fallbacks: "default"`), which sends a refused request to another model, is enabled.
+
+**Why:** This is a technical case that runs locally; Sonnet 5.5 costs half of Opus 5.5 ($2 / $10 per million input /
+output tokens instead of $4 / $20). The model choice is the project owner's.
+
+---
+
+## D-74: Segment generation and the campaign API
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:**
+- Claude's output for a segment is `{rule, assumptions}`. `assumptions` are the interpretations Claude made of the
+  brief, written in Turkish and shown to the marketer. The call is not streamed; if validation fails, Claude tries to
+  fix it once (D-40). Every call is logged in `llm_calls`.
+- `campaigns` (D-63): UUID, name, brief, channels, status (`draft` → `audience_ready`), segment rule and its source
+  (`llm` or `manual`), assumptions, which LLM driver produced the rule, `created_by`, `approved_by`, `approved_at`, `cancelled_at`.
+- `llm_calls`: purpose, driver, model, request, raw response, validity, errors, attempt number, stop reason, latency, token counts.
+- Endpoints: `POST /api/campaigns` (brief and channels), `GET /api/campaigns/{id}`,
+  `POST /api/campaigns/{id}/segment/generate`, `PUT /api/campaigns/{id}/segment` (a manually edited rule; same validation).
+  Errors: `segment_generation_failed` (422) and `llm_unavailable` (503).
+- Prompts are in English and ask for Turkish output (D-55); the segment prompt describes the catalog (D-68).
+
+**Why:** Shows the marketer how the brief was read, keeps the rule editable, and makes cost and failures measurable.
+
+---
+
+## D-75: The fake LLM
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:**
+- `LLM_DRIVER` selects `fake` (default) or `anthropic`.
+- In tests the fake returns responses queued by each test, so invalid-then-fixed output, refusals and timeouts can be exercised.
+- In development without a key, the fake builds a plausible rule from the brief (city names, "sepet", "son N gün").
+  Results it produced are marked as such, so the UI can say so.
+
+**Why:** The whole flow works and is testable without an API key (D-03); the real adapter can be switched on with one setting.
 
 ---
 

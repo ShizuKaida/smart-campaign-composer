@@ -525,11 +525,10 @@ düzeltme ve akış kodu testlerde gerçek haliyle çalışır. Yalnızca Claude
 
 ## D-39: Claude'a verilen şema ile backend doğrulaması aynı JSON Schema'dan gelir
 
-**Durum:** Kabul edildi · 2026-11-28
+**Durum:** Kabul edildi · 2026-11-28 · Revize edildi 2026-11-29 (tool şeması yerine structured outputs, D-71)
 
-**Karar:** Claude'a tool şeması olarak verilen JSON Schema ile backend'deki yapı doğrulaması aynı dosyadan gelir.
-Alanın gerçekten var olup olmadığı, operatörün uygun olup olmadığı gibi anlam kontrolleri ayrıca katalogla yapılır.
-İleride bir revizyon gerekirse (örneğin Claude tarafında bir şema kısıtı çıkarsa) duruma göre yeniden değerlendirilir.
+**Karar:** Claude'a structured output şeması olarak verilen JSON Schema ile backend'deki yapı doğrulaması aynı dosyadan
+gelir. Alanın gerçekten var olup olmadığı, operatörün uygun olup olmadığı gibi anlam kontrolleri ayrıca katalogla yapılır.
 
 **Neden:** Claude'a anlatılan yapı ile backend'in beklediği yapı hiçbir zaman ayrışmaz.
 
@@ -1025,6 +1024,88 @@ veren şemaları destekler. `justinrainbow/json-schema` eski sürümleri hedefle
 
 **Neden:** Editörün kontrollerini oluşturmak için kataloğa, kural değişirken de canlı sayıma ihtiyacı var (D-29). Yolu
 olan hata kodları, arayüzün kuralın tam olarak hangi kısmının hatalı olduğunu göstermesini sağlar.
+
+---
+
+## D-71: Claude JSON'u structured outputs ile döndürür; kural şeması derinlik sınırına göre açılır
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:**
+- Claude yanıtını structured outputs ile (`output_config.format` ve bir JSON Schema) döndürür; bu, yanıtın şemaya
+  uymasını garanti eder. Zorunlu tool çağrısı kullanılmaz: güncel modeller onu 400 ile reddeder.
+- Structured outputs kendine referans veren şemaları, `if/then`'i, `minItems`'ı ve sayı sınırlarını desteklemez. Bu
+  yüzden kural şeması 3 seviye sınırına (D-29) göre açılır: 1. seviye grup koşul ya da 2. seviye grup, 2. seviye grup
+  koşul ya da 3. seviye grup, 3. seviye grup yalnızca koşul içerir. Koşulun türü `anyOf` ile seçilir.
+- Boş gruplar ve sayı sınırları backend'in anlam kontrolünde denetlenir (boş grup için `empty_group`).
+- Şema hataları yalnızca düğümün `type` değeriyle eşleşen `anyOf` seçeneği için raporlanır; böylece net kalırlar.
+
+**Neden:** Yapıyı API garanti eder, Claude ve backend tek dosyayı kullanmaya devam eder (D-39) ve derinlik sınırı artık
+şemanın kendisindedir. İki şema tutmak D-39'u bozardı; zorunlu olmayan bir tool ise yapı garantisini kaybettirirdi.
+
+---
+
+## D-72: Resmi Anthropic PHP SDK'sı
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:** Anthropic adapter'ı Claude'u resmi PHP SDK'sı (`anthropic-ai/sdk`) ile çağırır. SDK'yı yalnızca adapter
+kullanır; `LlmClient` arayüzünün üstündeki her şey SDK'dan bağımsızdır.
+
+**Neden:** SDK bakımı yapılan, tipli bir kütüphanedir; retry'ları, streaming'i ve hata tiplerini kendisi yönetir. HTTP
+çağrılarını Laravel'in client'ıyla yazmak bunları yeniden yazmak olurdu. Sahte LLM SDK'nın altında devreye girdiği için
+testler SDK'ya dokunmaz (D-38).
+
+---
+
+## D-73: Model ve istek ayarları
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:**
+- Model: `claude-sonnet-5-5`, `ANTHROPIC_MODEL` ile değiştirilebilir.
+- Effort `ANTHROPIC_EFFORT` ile açıkça ayarlanır (varsayılan `medium`). Thinking modelin varsayılanında (adaptive) kalır;
+  Sonnet 5.5 kapatılmasını reddeder.
+- Reddedilen bir istek (`stop_reason: refusal`) arayüze `llm_refused` olarak bildirilir. Reddedilen isteği başka bir
+  modele gönderen sunucu taraflı yedek (`fallbacks: "default"`) açıktır.
+
+**Neden:** Bu, yerelde çalışan bir teknik case; Sonnet 5.5, Opus 5.5'in yarı fiyatına (milyon girdi / çıktı tokenı
+başına 4$ / 20$ yerine 2$ / 10$). Model seçimi proje sahibinin kararıdır.
+
+---
+
+## D-74: Segment üretimi ve kampanya API'si
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:**
+- Claude'un segment çıktısı `{rule, assumptions}`'tır. `assumptions`, Claude'un brief'i yorumlarken yaptığı
+  varsayımlardır; Türkçe yazılır ve pazarlamacıya gösterilir. Çağrı stream edilmez; doğrulama geçmezse Claude bir kez
+  düzeltmeyi dener (D-40). Her çağrı `llm_calls` tablosuna yazılır.
+- `campaigns` (D-63): UUID, ad, brief, kanallar, durum (`draft` → `audience_ready`), segment kuralı ve kaynağı (`llm` ya
+  da `manual`), varsayımlar, kuralı hangi LLM driver'ının ürettiği, `created_by`, `approved_by`, `approved_at`, `cancelled_at`.
+- `llm_calls`: amaç, driver, model, istek, ham yanıt, geçerlilik, hatalar, deneme numarası, durma nedeni, süre, token sayıları.
+- Endpoint'ler: `POST /api/campaigns` (brief ve kanallar), `GET /api/campaigns/{id}`,
+  `POST /api/campaigns/{id}/segment/generate`, `PUT /api/campaigns/{id}/segment` (elle düzenlenmiş kural; aynı doğrulama).
+  Hatalar: `segment_generation_failed` (422) ve `llm_unavailable` (503).
+- Prompt'lar İngilizcedir ve Türkçe çıktı ister (D-55); segment prompt'u kataloğu anlatır (D-68).
+
+**Neden:** Pazarlamacıya brief'in nasıl okunduğunu gösterir, kuralı düzenlenebilir tutar, maliyeti ve hataları ölçülebilir kılar.
+
+---
+
+## D-75: Sahte LLM
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:**
+- `LLM_DRIVER`, `fake` (varsayılan) ya da `anthropic` seçer.
+- Testlerde sahte LLM, her testin sıraya koyduğu yanıtları döndürür; böylece önce hatalı sonra düzeltilmiş çıktı,
+  reddetme ve zaman aşımı denenebilir.
+- Key olmayan geliştirme ortamında sahte LLM brief'ten (şehir adları, "sepet", "son N gün") makul bir kural üretir.
+  Ürettiği sonuçlar işaretlenir; arayüz bunu belirtebilir.
+
+**Neden:** Bütün akış API key olmadan çalışır ve test edilebilir (D-03); gerçek adapter tek bir ayarla açılır.
 
 ---
 
