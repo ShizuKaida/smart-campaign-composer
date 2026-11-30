@@ -54,6 +54,7 @@ class CampaignApprovalApiTest extends TestCase
         $this->postJson("{$base}/plan", [], $this->spaHeaders())->assertUnauthorized();
         $this->postJson("{$base}/approve", [], $this->spaHeaders())->assertUnauthorized();
         $this->postJson("{$base}/cancel", [], $this->spaHeaders())->assertUnauthorized();
+        $this->postJson("{$base}/retry-failed", [], $this->spaHeaders())->assertUnauthorized();
         $this->getJson("{$base}/deliveries/summary", $this->spaHeaders())->assertUnauthorized();
     }
 
@@ -200,6 +201,35 @@ class CampaignApprovalApiTest extends TestCase
             ->assertJsonPath('data.deliveries.channels.email.failed', 0)
             ->assertJsonPath('data.last_sent_at', now()->toIso8601String())
             ->assertJsonPath('data.rate_per_second', 100);
+    }
+
+    public function test_messages_that_ran_out_of_attempts_are_tried_again_through_the_api(): void
+    {
+        $this->api('POST', 'retry-failed')->assertConflict()->assertJsonPath('error.code', 'campaign_not_retryable');
+
+        $this->api('POST', 'approve', ['mode' => 'immediate'])->assertOk();
+        Delivery::query()->where('channel', 'sms')->update(['status' => DeliveryStatus::Failed, 'last_outcome' => 'not_sent', 'failed_at' => now()]);
+        Delivery::query()->where('customer_id', $this->emailOnly->id)->update(['status' => DeliveryStatus::Failed, 'last_outcome' => 'rejected', 'failed_at' => now()]);
+
+        $this->api('GET', 'deliveries/summary')->assertJsonPath('data.retryable', 1);
+        $this->api('POST', 'retry-failed')->assertOk()->assertJsonPath('data.retried', 1);
+        $this->api('GET', 'deliveries/summary')
+            ->assertJsonPath('data.retryable', 0)
+            ->assertJsonPath('data.deliveries.statuses.retry_wait', 1)
+            ->assertJsonPath('data.deliveries.statuses.failed', 1);
+    }
+
+    public function test_a_cancelled_campaign_offers_nothing_to_try_again(): void
+    {
+        $this->api('POST', 'approve', ['mode' => 'scheduled', 'starts_at' => now()->addHour()->toIso8601String()])->assertOk();
+        Delivery::query()->where('channel', 'sms')->update(['status' => DeliveryStatus::Failed, 'last_outcome' => 'not_sent', 'failed_at' => now()]);
+        $this->api('POST', 'cancel')->assertOk();
+
+        $this->api('GET', 'deliveries/summary')->assertJsonPath('data.retryable', 0);
+        $this->actingAs($this->user, 'web')->getJson('/api/dashboard', $this->spaHeaders())
+            ->assertJsonPath('data.campaigns.0.status', 'cancelled')
+            ->assertJsonPath('data.campaigns.0.retryable', 0);
+        $this->api('POST', 'retry-failed')->assertConflict()->assertJsonPath('error.code', 'campaign_not_retryable');
     }
 
     /**

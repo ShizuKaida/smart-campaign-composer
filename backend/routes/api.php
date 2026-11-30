@@ -7,6 +7,7 @@ use App\Http\Controllers\CampaignLinkController;
 use App\Http\Controllers\CampaignSegmentController;
 use App\Http\Controllers\CampaignSendController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\MonitoringController;
 use App\Http\Controllers\SegmentPreviewController;
 use App\Http\Middleware\EnsureCampaignIsEditable;
 use Illuminate\Support\Facades\Route;
@@ -40,5 +41,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/campaigns/{campaign}/plan', [CampaignSendController::class, 'plan']);
     Route::post('/campaigns/{campaign}/approve', [CampaignSendController::class, 'approve']);
     Route::post('/campaigns/{campaign}/cancel', [CampaignSendController::class, 'cancel']);
+    Route::post('/campaigns/{campaign}/retry-failed', [CampaignSendController::class, 'retryFailed']);
     Route::get('/campaigns/{campaign}/deliveries/summary', [CampaignSendController::class, 'summary']);
+
+    Route::get('/dashboard', [MonitoringController::class, 'dashboard']);
 });

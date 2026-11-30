@@ -1,0 +1,14 @@
+# Prometheus reads the application's metrics (D-46, D-57, D-85). The UI is at http://localhost:9090.
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: smart-campaign-composer
+    metrics_path: /metrics
+    # The same token the app service gets from METRICS_TOKEN (compose.yaml).
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/metrics-token
+    static_configs:
+      - targets: ["nginx:80"]

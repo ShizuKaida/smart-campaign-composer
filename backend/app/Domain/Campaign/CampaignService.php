@@ -6,6 +6,7 @@ use App\Domain\Content\ContentCheck;
 use App\Domain\Content\ContentValidator;
 use App\Domain\Content\Links\LinkTarget;
 use App\Domain\Content\MessageRenderer;
+use App\Domain\Delivery\DeliveryCounts;
 use App\Domain\Delivery\SendOutcome;
 use App\Domain\Generation\ContentGeneration;
 use App\Domain\Generation\ContentGenerator;
@@ -13,6 +14,7 @@ use App\Domain\Generation\GenerationEvent;
 use App\Domain\Generation\SegmentGeneration;
 use App\Domain\Generation\SegmentGenerator;
 use App\Domain\Llm\LlmUnavailable;
+use App\Domain\Scheduling\QuietHours;
 use App\Domain\Segment\SegmentRuleValidator;
 use App\Domain\Segment\ValidationResult;
 use App\Enums\CampaignStatus;
@@ -24,6 +26,7 @@ use App\Models\Campaign;
 use App\Models\CampaignContent;
 use App\Models\CampaignWave;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Closure;
 use Generator;
 use Illuminate\Support\Facades\DB;
@@ -202,31 +205,39 @@ final class CampaignService
     }
 
     /**
-     * How many messages are in each status, per channel and in total, for the sending card (D-14).
+     * Tries again the messages that ran out of attempts (D-18, D-85). They get a new round of attempts, starting outside
+     * the campaign's quiet hours; one whose last attempt was uncertain is asked about first, so it is never sent twice.
+     * A completed campaign goes back to sending.
      *
-     * @return array{total: int, statuses: array<string, int>, channels: array<string, array<string, int>>}
+     * @return int how many messages were put back
+     *
+     * @throws CampaignBlocked
      */
-    public function deliverySummary(Campaign $campaign): array
+    public function retryFailed(Campaign $campaign): int
     {
-        $statuses = array_fill_keys(array_map(fn (DeliveryStatus $status) => $status->value, DeliveryStatus::cases()), 0);
-        $summary = ['total' => 0, 'statuses' => $statuses, 'channels' => []];
+        return DB::transaction(function () use ($campaign) {
+            $locked = Campaign::query()->whereKey($campaign->id)->lockForUpdate()->firstOrFail();
 
-        foreach ($campaign->selectedChannels() as $channel) {
-            $summary['channels'][$channel->value] = $statuses;
-        }
+            if (! $locked->status->allowsRetry()) {
+                throw new CampaignBlocked('campaign_not_retryable', ['status' => $locked->status->value], 409);
+            }
 
-        $rows = $campaign->deliveries()->toBase()
-            ->selectRaw('channel, status, count(*) as count')
-            ->groupBy('channel', 'status')
-            ->get();
+            $retried = DeliveryCounts::retryableQuery(DB::table('deliveries'))
+                ->where('campaign_id', $locked->id)
+                ->update([
+                    'status' => DeliveryStatus::RetryWait->value,
+                    'attempts' => 0,
+                    'next_attempt_at' => QuietHours::forCampaign($locked)->firstMomentOutside(CarbonImmutable::now()),
+                    'failed_at' => null,
+                    'updated_at' => now(),
+                ]);
 
-        foreach ($rows as $row) {
-            $summary['total'] += $row->count;
-            $summary['statuses'][$row->status] += $row->count;
-            $summary['channels'][$row->channel][$row->status] = (int) $row->count;
-        }
+            if ($retried > 0 && $locked->status === CampaignStatus::Completed) {
+                $locked->update(['status' => CampaignStatus::Sending, 'completed_at' => null]);
+            }
 
-        return $summary;
+            return $retried;
+        });
     }
 
     public function content(Campaign $campaign, Channel $channel): ?CampaignContent

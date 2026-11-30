@@ -48,6 +48,9 @@ services:
 
   app:
     <<: *php
+    environment:
+      # The token Prometheus sends to /metrics (D-61, D-85); the prometheus service gets the same value below.
+      METRICS_TOKEN: ${METRICS_TOKEN:-local-metrics-token}
     depends_on: *after-init
 
   horizon:
@@ -99,7 +102,29 @@ services:
     depends_on:
       - nginx
 
+  # Scrapes the application's /metrics every 5 seconds (D-57, D-85). No Grafana; its own UI is at :9090.
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    configs:
+      - source: prometheus_config
+        target: /etc/prometheus/prometheus.yml
+      - source: metrics_token
+        target: /etc/prometheus/metrics-token
+    volumes:
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      - nginx
+
+configs:
+  prometheus_config:
+    file: ./docker/prometheus/prometheus.yml
+  metrics_token:
+    content: ${METRICS_TOKEN:-local-metrics-token}
+
 volumes:
   postgres_data:
   backend_vendor:
   frontend_node_modules:
+  prometheus_data:

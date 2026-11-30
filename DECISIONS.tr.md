@@ -1543,6 +1543,65 @@ yazmaz (D-32).
 
 ---
 
+## D-85: İzleme, metrikler ve gönderim paneli
+
+**Durum:** Kabul edildi · 2026-11-30
+
+**Karar:**
+- **Hazır olma** (`GET /health/ready`, giriş gerekmez, D-61):
+  - Veritabanı ve Redis cevap verince 200, vermezse 503 döner. Onlar olmadan hiçbir istek karşılanamaz.
+  - Cevap ayrıca Horizon'u (çalışıyor, duraklatıldı ya da çalışmıyor), kuyruk başına işçi süreçlerini ve zamanlayıcıyı
+    bildirir. Bunlar yalnızca gönderimi etkiler; bu yüzden uygulamayı "hazır değil" yapmaz.
+  - Dispatcher son 10 saniye içinde çalıştıysa zamanlayıcı çalışıyor sayılır. Dispatcher her çalışmasını önbelleğe
+    kaydeder.
+- **Metrikler** (`GET /metrics`, D-46):
+  - Prometheus metin biçimi, `promphp/prometheus_client_php` ile.
+  - Sabit bir bearer token (`METRICS_TOKEN`) ile korunur; token tanımlı değilse kimseye cevap vermez (D-61). Token,
+    Redis gerektiren her şeyden önce kontrol edilir.
+  - Redis ya da veritabanı çalışmıyorsa okuyabildiklerini yine döner; neyin çalışmadığını `scc_up` gösterir.
+  - Gönderim sırasında olanlar Redis'te sayılır; böylece her işçi aynı sayılara ekler. Kayıt asla gönderimi bozmaz.
+    - sonuca göre sağlayıcı istekleri ve süreleri (histogram)
+    - cevaba göre sağlayıcı sorguları
+    - gönderim sırası için beklenen süre
+    - dispatcher'ın kuyruğa aldığı mesajlar
+  - Anlık durum, Prometheus sorduğunda okunur:
+    - kanal ve duruma göre mesajlar
+    - zamanı gelmiş ama henüz kuyruğa alınmamış mesajlar ve en eskisinin ne kadar beklediği
+    - duruma göre kampanyalar
+    - kuyruk uzunlukları ve kuyruk başına işçi süreçleri
+    - zamanlayıcının son çalışma zamanı
+    - `llm_calls` tablosundan LLM çağrıları, token'lar ve bekleme süresi
+    - veritabanı, Redis, Horizon ve zamanlayıcı için `scc_up`
+  - Metrik adları `scc_` ile başlar.
+- **Prometheus sunucusu (D-57):**
+  - `prometheus` compose servisi (v3.16) `/metrics`'i her 5 saniyede okur. Arayüzü http://localhost:9090 adresindedir.
+  - Uygulama servisi ve Prometheus token'ı aynı compose değişkeninden (`METRICS_TOKEN`) alır. Varsayılanı
+    `local-metrics-token`'dır; kabukta ya da `compose.yaml`'ın yanındaki bir `.env` dosyasında değiştirilebilir.
+  - Grafana yok.
+- **Gönderim paneli** (`GET /api/dashboard`, her saniye sorgulanır, D-14):
+  - Kanal başına: son 10 saniyede saniye başına gönderilen mesaj, gönderim sınırıyla birlikte, ve duruma göre bütün
+    mesajlar.
+  - Yukarıdaki hazır olma raporu.
+  - Son onaylanan 20 kampanya: kanal ve duruma göre mesajları, mesajların neden gönderilemediği ve kaç tanesinin
+    yeniden denenebileceği.
+  - Tıklama, dönüşüm ve gelir, tıklama takibiyle gelir (P4, D-47); ekran bunu açıkça söyler.
+- **Başarısız mesajları yeniden deneme** (`POST /api/campaigns/{id}/retry-failed`, D-18):
+  - Yalnızca sağlayıcı almadığı ya da söyleyemediği için denemeleri biten mesajlar. Reddedilen alıcı, sınırı aşan metin
+    ve geri çekilen izin kalıcıdır; olduğu gibi kalır.
+  - Bu mesajlar, kampanyanın sessiz saatlerinin dışında başlayan yeni bir deneme turu alır. Son denemesi belirsiz olan
+    mesaj önce sağlayıcıya sorulur; böylece asla iki kez gönderilmez (D-84).
+  - Tamamlanmış kampanya `sending` durumuna döner; iptal edilmiş kampanya yeniden denenemez (`campaign_not_retryable`).
+  - Gönderim panelinde ve kampanyanın gönderim kartında kullanılabilir.
+
+**Neden:**
+- Hazır olma yalnızca her isteğin ihtiyaç duyduğu şeylere bağlıdır; böylece duran bir işçi API'yi kapatmadan raporda
+  ve metriklerde görünür.
+- Kütüphane Prometheus biçimini ve histogram kurallarını doğru tutar; Redis her işçinin tek bir sayaç kümesine
+  eklemesini sağlar.
+- Anlık durumu Prometheus sorduğunda veritabanından okumak, ek bir kayıt tutmadan onu kesin tutar.
+
+---
+
 ## Açık konular
 
 Bu başlıklar konuşuldu ama henüz karar verilmedi:

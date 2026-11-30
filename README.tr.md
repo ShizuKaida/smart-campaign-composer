@@ -20,8 +20,9 @@ Kampanya onayı, zamanlama ve kuyrukla gönderim henüz yapılmadı (bkz. [Henü
 
 ## Gereksinimler
 
-- Docker Compose v2 ile Docker (Docker Engine 29.9 ve Compose 5.7 ile doğrulandı)
-- Boş `8080`, `8081` ve `5173` portları
+- Docker Compose 2.23 ya da daha yeni bir sürümle Docker; satır içi içerikli `configs` bunu gerektirir (Docker Engine 29.9
+  ve Compose 5.7 ile doğrulandı)
+- Boş `8080`, `8081`, `5173` ve `9090` portları
 - `make` isteğe bağlı: aşağıdaki her hedefin düz bir `docker compose` karşılığı var
 
 ## Kurulum ve çalıştırma
@@ -37,11 +38,27 @@ zaten hazır olan adımlar atlanır; seed yalnızca hiç müşteri yokken çalı
 | Adres | Ne |
 |---|---|
 | http://localhost:5173 | Pazarlamacı ekranları (Türkçe) |
-| http://localhost:8080/health | Backend sağlık kontrolü |
+| http://localhost:5173/dashboard | Gönderim paneli (giriş gerekir) |
+| http://localhost:8080/health | Backend sağlık kontrolü: süreç cevap veriyor |
+| http://localhost:8080/health/ready | Hazır olma: veritabanı ve Redis cevap verince 200, vermezse 503; işçileri ve zamanlayıcıyı da bildirir |
+| http://localhost:8080/metrics | Prometheus metrikleri (bearer token, aşağıya bakın) |
+| http://localhost:9090 | `/metrics`'i her 5 saniyede okuyan Prometheus |
 | http://localhost:8080/horizon | Horizon kuyruk paneli (giriş gerekir) |
 | http://localhost:8081 | Sahte sağlayıcının gelen kutusu: kabul ettiği bütün SMS ve email'ler (giriş istemez; yerelde çalışan sahte bir servis) |
 
 **Demo giriş:** `marketer@example.com` / `password` (`backend/.env` içindeki `DEMO_USER_EMAIL` ve `DEMO_USER_PASSWORD`).
+
+### Metrik token'ı
+
+`/metrics` yalnızca `Authorization: Bearer <METRICS_TOKEN>` başlığı olan isteklere cevap verir (D-61, D-85). Uygulama
+ve Prometheus token'ı aynı compose değişkeninden alır; varsayılanı `local-metrics-token`'dır:
+
+```sh
+curl -H "Authorization: Bearer local-metrics-token" http://localhost:8080/metrics
+```
+
+Değiştirmek için `METRICS_TOKEN`'ı kabukta ya da `compose.yaml`'ın yanındaki bir `.env` dosyasında tanımlayın, sonra
+`docker compose up -d app prometheus` çalıştırın.
 
 ### Claude ya da sahte LLM
 
@@ -142,6 +159,7 @@ tarayıcı ──▶ http://localhost:8081 (sağlayıcının gelen kutusu)
 | `horizon` | Laravel Horizon kuyruk worker'ları; `sms` ve `email` kuyrukları mesajları gönderir |
 | `scheduler` | Laravel scheduler; zamanı gelen mesajları her saniye kuyruğa alır |
 | `frontend` | 5173 portunda Vue 3 + TypeScript geliştirme sunucusu |
+| `prometheus` | 9090 portunda Prometheus 3.16; uygulamanın `/metrics` ucunu her 5 saniyede okur (D-57) |
 
 | Klasör | İçerik |
 |---|---|
@@ -233,6 +251,14 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
       başlangıç ve son gönderim zamanı ve "Gönderimi iptal et". Kitle ve içerik adımları salt okunur açılır.
   - Adım çubuğu, kampanyanın durumunun izin verdiği adımları açar. Liste, içeriği hazır ya da onaylanmış kampanyayı
     kontrol adımında, diğerlerini kitle adımında açar.
+  - "Gönderim paneli" (D-85), üst menüde "Kampanyalar"ın yanında, her saniye güncellenir:
+    - SMS ve email: saniye başına gönderilen mesaj ve sınır, duruma göre bütün mesajlar.
+    - Sistem durumu: veritabanı, Redis, Horizon, zamanlayıcının son çalışması ve kuyruk başına işçiler.
+    - Son onaylanan kampanyalar: ilerleme, kanal başına sayılar, başlangıç ve bitiş zamanı, mesajların neden
+      gönderilemediği ve kampanyaya giden bağlantı.
+    - "Başarısızları yeniden dene" önce onay ister ve denemeleri biten mesajları yeniden dener. Aynı düğme kampanyanın
+      gönderim kartında da var.
+    - Bir not, tıklama, dönüşüm ve gelirin henüz izlenmediğini söyler.
 - Sahte SMS ve email sağlayıcısı (D-83), http://localhost:8081 adresinde ayrı bir servis:
   - `POST /v1/sms` ve `POST /v1/email` bir `Idempotency-Key` ister. Tekrarlanan bir anahtar ilk cevabı döner ve
     hiçbir şeyi yeniden göndermez; o alıcı için bir hata taklit ediliyor olsa bile.
@@ -269,15 +295,27 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
     - Yeniden denemeler ve geç çalışan işler kampanyanın sessiz saatlerine uyar ve bitişlerini bekler.
   - Geliştirme ortamında ölçülen bir denemede 707 mesaj yaklaşık 20 saniyede gönderildi. Hiçbir saniye sınırı aşmadı ve
     sağlayıcı her mesajı tam bir kez aldı.
-- Testler: 188 backend testi ve 106 frontend testi.
+- İzleme (D-85):
+  - Yukarıda anlatılan `/health/ready` ve `/metrics`. Metrikler arasında sonuca göre sağlayıcı istekleri ve süreleri,
+    kanal ve duruma göre mesajlar, kuyruğa alınmayı bekleyen mesajlar, kuyruk uzunlukları ve işçiler, zamanlayıcının
+    son çalışması, duruma göre kampanyalar ve token'larıyla LLM çağrıları var. Adlar `scc_` ile başlar.
+  - Prometheus bunları her 5 saniyede okur; örneğin arayüzündeki `rate(scc_provider_requests_total[1m])` sorgusu kanal
+    ve sonuca göre gönderim hızını gösterir.
+  - `GET /api/dashboard`, gönderim paneli tarafından her saniye sorgulanır: kanal başına gönderim hızı ve sınır,
+    duruma göre mesajlar, sistem durumu ve son onaylanan 20 kampanya, sayıları ve mesajların neden gönderilemediğiyle
+    birlikte.
+  - `POST /api/campaigns/{id}/retry-failed`, denemeleri biten mesajlara sessiz saatlerin dışında yeni bir tur verir;
+    belirsiz olan önce sağlayıcıya sorulur. Kalıcı hatalar (geçersiz alıcı, sınırı aşan metin, izin yok) yeniden
+    denenmez.
+- Testler: 200 backend testi ve 120 frontend testi.
 
 ## Henüz yapılmayanlar
 
 - Bilinen sınır: Docker Desktop for Windows'ta sahte sağlayıcı toplamda saniyede yaklaşık 60 mesaj alıyor (ölçüldü);
   bu, kanal başına saniyede 50 mesajlık varsayılan gönderim sınırından düşük. Gönderim bu durumda sağlayıcıyla
   sınırlanır, kanal başına saniyede yaklaşık 30 mesaj. Geliştirme ortamının sınırı olarak kabul edildi (D-83)
-- Dashboard, `/health/ready`, `/metrics` ve Prometheus sunucusu (M9). Denemeleri biten mesajları dashboard'dan yeniden
-  deneme (D-18) de henüz yok
+- Gönderim panelinde tıklama, dönüşüm ve gelir: tıklama takibi gerektirir (P4, D-47)
+- Grafana: planlanmadı; Prometheus'un kendi arayüzü kullanılır (D-57)
 - MVP'den sonrası için planlananlar: çoklu gönderim, planlayıcı, ürün bloğu, satın alanların atlanması, tıklama takibi,
   davranış simülatörü (P1–P6)
 - `make` Windows'ta varsayılan olarak yok; orada "make olmadan" sütunundaki komutları kullanın

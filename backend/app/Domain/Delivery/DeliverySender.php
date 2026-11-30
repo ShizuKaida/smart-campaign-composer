@@ -2,6 +2,7 @@
 
 namespace App\Domain\Delivery;
 
+use App\Domain\Monitoring\Metrics;
 use App\Domain\Scheduling\QuietHours;
 use App\Enums\CampaignStatus;
 use App\Enums\DeliveryStatus;
@@ -31,6 +32,7 @@ final class DeliverySender
         private readonly MessageBuilder $builder,
         private readonly SendRateLimiter $limiter,
         private readonly DeliveryAttempt $attempt,
+        private readonly Metrics $metrics,
     ) {}
 
     /**
@@ -48,6 +50,11 @@ final class DeliverySender
 
         if ($delivery->last_outcome === SendOutcome::Uncertain->value) {
             $lookup = $this->attempt->lookup($delivery->id);
+            $this->metrics->providerLookup($delivery->channel, match ($lookup->found) {
+                true => 'found',
+                false => 'not_found',
+                null => 'unknown',
+            });
 
             if ($lookup->found === true) {
                 $this->markFound($delivery, (string) $lookup->providerMessageId);
@@ -83,6 +90,7 @@ final class DeliverySender
             }
 
             usleep((int) ceil($wait * 1_000_000));
+            $this->metrics->sendSlotWait($delivery->channel, $wait);
         }
 
         $quiet = QuietHours::forCampaign($delivery->campaign);
@@ -100,7 +108,10 @@ final class DeliverySender
 
         // When the lookup could not answer, the message goes out again with the same key; a provider that has it
         // answers with its first result instead of sending it twice (D-83).
-        $this->record($delivery, $this->attempt->run($prepared->message), $quiet);
+        $started = hrtime(true);
+        $result = $this->attempt->run($prepared->message);
+        $this->metrics->providerRequest($delivery->channel, $result->outcome, (hrtime(true) - $started) / 1e9);
+        $this->record($delivery, $result, $quiet);
 
         return null;
     }

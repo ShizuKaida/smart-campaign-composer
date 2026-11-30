@@ -158,17 +158,63 @@ export interface SendPlan {
 
 export type DeliveryCounts = Record<DeliveryStatus, number>
 
+/** A campaign's message counts by status, per channel and in total. */
+export interface CampaignDeliveries {
+  total: number
+  statuses: DeliveryCounts
+  channels: Partial<Record<Channel, DeliveryCounts>>
+}
+
 /** Message counts for the sending card, polled every second (D-14). */
 export interface DeliverySummary {
   status: CampaignStatus
-  deliveries: {
-    total: number
-    statuses: DeliveryCounts
-    channels: Partial<Record<Channel, DeliveryCounts>>
-  }
+  deliveries: CampaignDeliveries
+  /** Failed messages that ran out of attempts and can be tried again (D-18). */
+  retryable: number
   send_at: string | null
   last_sent_at: string | null
   rate_per_second: number
+}
+
+/** `/health/ready` and the dashboard's system part (D-85). */
+export interface SystemReport {
+  status: 'ready' | 'not_ready'
+  checks: {
+    database: 'ok' | 'failed'
+    redis: 'ok' | 'failed'
+    horizon: 'running' | 'paused' | 'inactive' | 'unknown'
+    /** Worker processes per queue, e.g. `{ sms: 10, email: 10, default: 1 }`. */
+    workers: Record<string, number>
+    scheduler: { running: boolean; last_run_at: string | null }
+  }
+}
+
+export interface DashboardCampaign {
+  id: string
+  name: string | null
+  brief: string
+  channels: Channel[]
+  status: CampaignStatus
+  approved_at: string | null
+  send_at: string | null
+  completed_at: string | null
+  cancelled_at: string | null
+  deliveries: CampaignDeliveries
+  /** Failed and skipped messages by reason, e.g. `{ invalid_recipient: 3, consent_withdrawn: 1 }`. */
+  not_sent_reasons: Record<string, number>
+  retryable: number
+}
+
+/** Polled every second by the dashboard (D-14, D-85). */
+export interface Dashboard {
+  generated_at: string
+  rate_per_second: number
+  throughput_window_seconds: number
+  /** Per channel: messages sent per second over the window, and all messages by status. */
+  channels: Record<Channel, { per_second: number; statuses: DeliveryCounts }>
+  system: SystemReport
+  /** The latest approved campaigns, newest first. */
+  campaigns: DashboardCampaign[]
 }
 
 export interface CampaignSummary {

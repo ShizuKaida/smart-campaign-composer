@@ -23,4 +23,12 @@ enum CampaignStatus: string
     {
         return in_array($this, [self::Scheduled, self::Sending, self::Completed, self::Cancelled], true);
     }
+
+    /**
+     * Messages that ran out of attempts can be tried again while the campaign is approved and not cancelled (D-85).
+     */
+    public function allowsRetry(): bool
+    {
+        return in_array($this, [self::Scheduled, self::Sending, self::Completed], true);
+    }
 }

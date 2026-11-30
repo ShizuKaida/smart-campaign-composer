@@ -2,6 +2,8 @@
 
 namespace App\Domain\Delivery;
 
+use App\Domain\Monitoring\Heartbeat;
+use App\Domain\Monitoring\Metrics;
 use App\Enums\CampaignStatus;
 use App\Enums\Channel;
 use App\Enums\DeliveryStatus;
@@ -14,10 +16,16 @@ use Illuminate\Support\Facades\DB;
  *   long ago (queued again);
  * - queues each channel's due messages, picked with FOR UPDATE SKIP LOCKED so two dispatchers never take the same row;
  *   the channel's queue never holds more than one second of its sending rate;
- * - moves campaigns to `sending` and, when nothing is left, to `completed`.
+ * - moves campaigns to `sending` and, when nothing is left, to `completed`;
+ * - records that it ran, so health checks can tell whether the scheduler is running (D-85).
  */
 final class Dispatcher
 {
+    public function __construct(
+        private readonly Heartbeat $heartbeat,
+        private readonly Metrics $metrics,
+    ) {}
+
     /**
      * @return array<string, int> messages queued per channel
      */
@@ -29,9 +37,11 @@ final class Dispatcher
 
         foreach (Channel::cases() as $channel) {
             $queued[$channel->value] = $this->queueDue($channel, (int) config('delivery.rate_per_second'));
+            $this->metrics->queued($channel, $queued[$channel->value]);
         }
 
         $this->updateCampaigns();
+        $this->heartbeat->beat(Heartbeat::DISPATCHER);
 
         return $queued;
     }

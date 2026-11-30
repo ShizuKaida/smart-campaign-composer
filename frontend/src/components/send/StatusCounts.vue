@@ -1,0 +1,42 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+import type { DeliveryCounts } from '@/api/types'
+import { tr } from '@/locale/tr'
+import { visibleStatuses } from '@/send/progress'
+
+const props = defineProps<{ counts: Partial<DeliveryCounts> }>()
+
+const numberFormat = new Intl.NumberFormat('tr-TR')
+const statuses = computed(() => visibleStatuses(props.counts))
+</script>
+
+<template>
+  <span class="counts">
+    <span v-if="statuses.length === 0" class="counts__empty">0</span>
+    <span v-for="status in statuses" :key="status" class="counts__chip">
+      {{ tr.sendStep.deliveryStatus[status] }}: {{ numberFormat.format(counts[status] ?? 0) }}
+    </span>
+  </span>
+</template>
+
+<style scoped>
+.counts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.counts__chip {
+  padding: 2px 8px;
+  font-size: 13px;
+  background: var(--el-fill-color-light);
+  border-radius: 10px;
+}
+
+.counts__empty {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+</style>

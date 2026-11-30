@@ -35,6 +35,14 @@ export function isRunning(status: CampaignStatus): boolean {
 }
 
 /**
+ * Messages that ran out of attempts can be tried again while the campaign is approved and not cancelled; the backend
+ * refuses a cancelled one (D-85).
+ */
+export function canRetry(status: CampaignStatus, retryable: number): boolean {
+  return retryable > 0 && (isRunning(status) || status === 'completed')
+}
+
+/**
  * The card keeps asking while anything can still change: a running campaign, or messages of a cancelled one that are
  * still being settled with the provider (D-84).
  */

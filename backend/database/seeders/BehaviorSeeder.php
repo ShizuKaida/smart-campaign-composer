@@ -76,7 +76,9 @@ class BehaviorSeeder extends Seeder
                 }
 
                 if ($carted !== [] && $random->chance(self::ORDER_CHANCE)) {
-                    $placedAt = end($carted)[1]->addMinutes($random->between(5, 72 * 60));
+                    // After the latest cart addition: views are not in time order, so that is not always the last one.
+                    $lastCartedAt = array_reduce($carted, fn (?CarbonImmutable $latest, array $entry) => $latest === null || $entry[1]->greaterThan($latest) ? $entry[1] : $latest);
+                    $placedAt = $lastCartedAt->addMinutes($random->between(5, 72 * 60));
 
                     if ($placedAt->lessThan($now)) {
                         $orders[] = [$customer->id, $placedAt, $this->orderedProducts($random, $carted)];

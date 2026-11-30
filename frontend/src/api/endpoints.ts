@@ -9,6 +9,7 @@ import type {
   Catalog,
   Channel,
   ContentPreview,
+  Dashboard,
   DeliverySummary,
   EmailFields,
   EmailMessage,
@@ -72,8 +73,16 @@ export const sendApi = {
     http.post<{ data: Campaign }>(`/api/campaigns/${id}/approve`, settings),
   /** Stops messages not yet handed to the provider. */
   cancel: (id: string) => http.post<{ data: Campaign }>(`/api/campaigns/${id}/cancel`),
+  /** Gives messages that ran out of attempts a new round (D-18); `campaign_not_retryable` for a cancelled one. */
+  retryFailed: (id: string) =>
+    http.post<{ data: { retried: number } }>(`/api/campaigns/${id}/retry-failed`),
   summary: (id: string) =>
     http.get<{ data: DeliverySummary }>(`/api/campaigns/${id}/deliveries/summary`),
+}
+
+/** Monitoring (D-85). */
+export const monitoringApi = {
+  dashboard: () => http.get<{ data: Dashboard }>('/api/dashboard'),
 }
 
 export const contentApi = {

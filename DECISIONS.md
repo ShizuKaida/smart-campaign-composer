@@ -1538,6 +1538,65 @@ never writes a URL (D-32).
 
 ---
 
+## D-85: Monitoring, metrics and the dashboard
+
+**Status:** Accepted · 2026-11-30
+
+**Decision:**
+- **Readiness** (`GET /health/ready`, no login, D-61):
+  - 200 when the database and Redis answer, otherwise 503. Without them no request can be served.
+  - The answer also reports Horizon (running, paused or inactive), the worker processes per queue and the scheduler.
+    These only affect sending, so they do not make the application "not ready".
+  - The scheduler counts as running when the dispatcher ran in the last 10 seconds. It records each run in the cache.
+- **Metrics** (`GET /metrics`, D-46):
+  - Prometheus text format, with `promphp/prometheus_client_php`.
+  - Protected by a static bearer token, `METRICS_TOKEN`; without a configured token it answers nobody (D-61). The
+    token is checked before anything that needs Redis.
+  - When Redis or the database is down, it still answers with what it can read, and `scc_up` shows what is down.
+  - What happens while sending is counted in Redis, so every worker adds to the same numbers. Recording never breaks
+    sending.
+    - provider requests by outcome, and their duration as a histogram
+    - provider lookups by answer
+    - time spent waiting for a send slot
+    - messages queued by the dispatcher
+  - The current state is read when Prometheus asks:
+    - messages by channel and status
+    - due messages not queued yet, and how long the oldest has waited
+    - campaigns by status
+    - queue lengths and worker processes per queue
+    - when the scheduler last ran
+    - LLM calls, tokens and waiting time from `llm_calls`
+    - `scc_up` for the database, Redis, Horizon and the scheduler
+  - Metric names start with `scc_`.
+- **Prometheus server (D-57):**
+  - The `prometheus` compose service (v3.16) scrapes `/metrics` every 5 seconds. Its UI is at http://localhost:9090.
+  - The app service and Prometheus get the token from the same compose variable, `METRICS_TOKEN`. Its default is
+    `local-metrics-token`; it can be set in the shell or in a `.env` file next to `compose.yaml`.
+  - No Grafana.
+- **Dashboard** (`GET /api/dashboard`, polled every second, D-14):
+  - Per channel: messages sent per second over the last 10 seconds, against the sending limit, and all messages by
+    status.
+  - The readiness report above.
+  - The latest 20 approved campaigns, with their messages by status per channel, why messages were not sent, and how
+    many can be tried again.
+  - Clicks, conversion and revenue come with click tracking (P4, D-47); the screen says so.
+- **Trying failed messages again** (`POST /api/campaigns/{id}/retry-failed`, D-18):
+  - Only messages that ran out of attempts because the provider did not take them or could not say. A rejected
+    recipient, a text over its limit and a withdrawn consent are permanent and stay as they are.
+  - They get a new round of attempts, starting outside the campaign's quiet hours. A message whose last attempt was
+    uncertain is asked about first, so it is never sent twice (D-84).
+  - A completed campaign goes back to `sending`; a cancelled one cannot be retried (`campaign_not_retryable`).
+  - Available on the dashboard and on the campaign's sending card.
+
+**Why:**
+- Readiness depends only on what every request needs, so a stopped worker shows up in the report and in the metrics
+  without taking the API down.
+- A library keeps the Prometheus format and histogram rules right; Redis lets every worker add to one set of
+  counters.
+- Reading the current state from the database when Prometheus asks keeps it exact without extra bookkeeping.
+
+---
+
 ## Open topics
 
 These topics were discussed but not decided yet:

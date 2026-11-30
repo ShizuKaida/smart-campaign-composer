@@ -41,6 +41,8 @@
         <!-- Rate limiter keys apart from a running development stack's, and a fast rate so tests do not wait (D-84). -->
         <env name="REDIS_PREFIX" value="scc-test-" force="true"/>
         <env name="DELIVERY_RATE_PER_SECOND" value="100" force="true"/>
+        <!-- The app container gets METRICS_TOKEN from compose, a real variable that <env> cannot override (D-85). -->
+        <server name="METRICS_TOKEN" value="test-metrics-token" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
