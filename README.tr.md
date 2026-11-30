@@ -14,13 +14,14 @@ durumu ve kampanya verimliliği bir dashboard'dan izlenir. Gerçek kişilere mes
 - ilk ekranlar (M4: giriş, kampanya listesi, brief ve kitle adımları)
 - akışlı SMS ve email içerik üretimi, kişiselleştirme kontrolleri ve email şablonu (M5, backend)
 - içerik ve kontrol ekranları (M6: sihirbazın 3. ve 4. adımları)
+- gelen kutusuyla birlikte sahte SMS ve email sağlayıcısı ve uygulamanın sağlayıcı adaptörü (M7)
 
-Onay, zamanlama ve gönderim henüz yapılmadı (bkz. [Henüz yapılmayanlar](#henüz-yapılmayanlar)).
+Kampanya onayı, zamanlama ve kuyrukla gönderim henüz yapılmadı (bkz. [Henüz yapılmayanlar](#henüz-yapılmayanlar)).
 
 ## Gereksinimler
 
 - Docker Compose v2 ile Docker (Docker Engine 29.9 ve Compose 5.7 ile doğrulandı)
-- Boş `8080` ve `5173` portları
+- Boş `8080`, `8081` ve `5173` portları
 - `make` isteğe bağlı: aşağıdaki her hedefin düz bir `docker compose` karşılığı var
 
 ## Kurulum ve çalıştırma
@@ -38,6 +39,7 @@ zaten hazır olan adımlar atlanır; seed yalnızca hiç müşteri yokken çalı
 | http://localhost:5173 | Pazarlamacı ekranları (Türkçe) |
 | http://localhost:8080/health | Backend sağlık kontrolü |
 | http://localhost:8080/horizon | Horizon kuyruk paneli (giriş gerekir) |
+| http://localhost:8081 | Sahte sağlayıcının gelen kutusu: kabul ettiği bütün SMS ve email'ler (giriş istemez; yerelde çalışan sahte bir servis) |
 
 **Demo giriş:** `marketer@example.com` / `password` (`backend/.env` içindeki `DEMO_USER_EMAIL` ve `DEMO_USER_PASSWORD`).
 
@@ -59,6 +61,28 @@ ANTHROPIC_API_KEY=sk-ant-...
 Model `claude-sonnet-5-5` (`ANTHROPIC_MODEL`), effort `medium` (`ANTHROPIC_EFFORT`). Claude yolu, HTTP katmanı
 sahtelenmiş testlerle kapsanıyor; henüz canlı API'ye karşı çalıştırılmadı. API kullanımı Claude.ai aboneliğinden ayrı
 faturalandırılır.
+
+### Sahte sağlayıcı
+
+SMS ve email'ler gerçek kişilere değil, sahte bir sağlayıcı servisine gider (D-02, D-83). Bu servis gerçek bir
+sağlayıcının hatalarını (hız sınırı, 5xx, timeout, geçersiz alıcı) küçük oranlarda taklit eder. Hatasız bir sunum için
+`backend/.env` içinde `MOCK_PROVIDER_FAILURES=off` ayarlayın. Taklit edilen gecikme `MOCK_PROVIDER_LATENCY_MS` ile
+ayarlanır (varsayılan `30-200`).
+
+Bir hatanın nasıl ele alındığını göstermek için bir alıcıya dönülecek sonuçlar sıraya konabilir. Örneğin önce hız
+sınırı, sonra başarı:
+
+```sh
+curl -X POST http://localhost:8081/mock/scenarios -H "Content-Type: application/json" \
+  -d '{"to": "+905551112233", "outcomes": ["rate_limited", "accepted"]}'
+```
+
+Sonuçlar:
+- `accepted`, `invalid_recipient`, `rate_limited`, `unavailable`
+- `server_error_before_store`, `server_error_after_store`
+- `timeout_before_store`, `timeout_after_store`
+
+`DELETE /mock/scenarios` sırayı temizler.
 
 ## Komutlar
 
@@ -94,16 +118,20 @@ tarayıcı ──▶ frontend (Vite, :5173) ──proxy /api, /sanctum, /health�
                                           horizon (kuyruk worker'ları) ◀── redis ◀─────────┤
                                           scheduler ───────────────────────────────────────┤
                                                                                            ▼
-                                                                                        postgres
+                                                                                  postgres (scc)
+
+app / horizon ──HTTP──▶ nginx (:8081) ──▶ mock-provider (aynı kod, ayrı süreç) ──▶ postgres (scc_provider)
+tarayıcı ──▶ http://localhost:8081 (sağlayıcının gelen kutusu)
 ```
 
 | Servis | Görevi |
 |---|---|
-| `postgres` | PostgreSQL 18: uygulama veritabanı `scc` ve test veritabanı `scc_test` |
+| `postgres` | PostgreSQL 18: uygulama veritabanı `scc`, test veritabanı `scc_test` ve sahte sağlayıcının veritabanı `scc_provider` |
 | `redis` | Redis 8.10: kuyruklar ve cache |
-| `init` | Tek seferlik kurulum: bağımlılıklar, `.env`, migration'lar, seed. Aşağıdaki servisler onu bekler |
+| `init` | Tek seferlik kurulum: bağımlılıklar, `.env`, veritabanları, migration'lar, seed. Aşağıdaki servisler onu bekler |
 | `app` | PHP 8.5 üzerinde Laravel 13 API (php-fpm) |
-| `nginx` | API'yi 8080 portundan sunar |
+| `mock-provider` | Sahte SMS ve email sağlayıcısı: yalnızca sağlayıcının rotalarını yükleyen aynı kod; kendi php-fpm havuzu ve veritabanı var (D-83) |
+| `nginx` | API'yi 8080, sahte sağlayıcıyı 8081 portundan sunar |
 | `horizon` | Laravel Horizon kuyruk worker'ları |
 | `scheduler` | Laravel scheduler |
 | `frontend` | 5173 portunda Vue 3 + TypeScript geliştirme sunucusu |
@@ -191,12 +219,27 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
     kontrolü ve örnek mesaj. "Onayla" düğmesi M8'e kadar pasif görünür.
   - Adım çubuğu, kampanyanın durumunun izin verdiği adımları açar. Liste, içeriği hazır kampanyayı kontrol adımında,
     diğerlerini kitle adımında açar.
-- Testler: 116 backend testi ve 75 frontend testi.
+- Sahte SMS ve email sağlayıcısı (D-83), http://localhost:8081 adresinde ayrı bir servis:
+  - `POST /v1/sms` ve `POST /v1/email` bir `Idempotency-Key` ister. Tekrarlanan bir anahtar ilk cevabı döner ve
+    hiçbir şeyi yeniden göndermez.
+  - `GET /v1/messages/{key}` bir mesajın kabul edilip edilmediğini söyler.
+  - Yukarıda anlatılan taklit edilen hatalar ve sıraya konan senaryolar.
+  - Gelen kutusu sayfası, kabul edilen mesajları kanala ve kampanyaya göre listeler ve email'leri alıcıya ulaşacağı
+    haliyle gösterir.
+- Uygulamadaki sağlayıcı adaptörü:
+  - Her cevabı gönderildi, reddedildi, hız sınırı, gönderilmedi ya da belirsiz olarak okur. 500 ya da timeout
+    belirsizdir, çünkü sağlayıcı mesajı zaten almış olabilir.
+  - Belirsiz bir denemeden sonraki deneme, yeniden göndermeden önce sağlayıcıya sorar; böylece bir mesaj asla iki kez
+    gönderilmez.
+  - Uygulamada henüz kampanya gönderen bir şey yok; bu M8 ile gelecek.
+- Testler: 141 backend testi ve 75 frontend testi.
 
 ## Henüz yapılmayanlar
 
-- Mock SMS ve email sağlayıcısı (M7)
 - Onay (4. adımdaki "Onayla" düğmesi), zamanlama, kuyrukla gönderim, rate limit ve retry (M8)
+- Bilinen sınır: Docker Desktop for Windows'ta sahte sağlayıcı saniyede yaklaşık 45–50 mesaj alıyor (ölçüldü); bu, M8
+  için planlanan kanal başına saniyede 75 mesajlık gönderim sınırından düşük. Geliştirme ortamının sınırı olarak kabul
+  edildi (D-83)
 - Dashboard, `/health/ready`, `/metrics` ve Prometheus sunucusu (M9)
 - MVP'den sonrası için planlananlar: çoklu gönderim, planlayıcı, ürün bloğu, satın alanların atlanması, tıklama takibi,
   davranış simülatörü (P1–P6)

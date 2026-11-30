@@ -60,15 +60,28 @@ services:
     command: ["php", "artisan", "schedule:work"]
     depends_on: *after-init
 
+  # Fake SMS and email provider: same code, its own process, routes and database (D-44, D-83). nginx serves it on 8081.
+  mock-provider:
+    <<: *php
+    environment:
+      MOCK_PROVIDER: "true"
+    volumes:
+      - ./backend:/var/www/backend
+      - backend_vendor:/var/www/backend/vendor
+      - ./docker/php/mock-provider-fpm.conf:/usr/local/etc/php-fpm.d/zz-mock-provider.conf:ro
+    depends_on: *after-init
+
   nginx:
     image: nginx:1.30-alpine
     ports:
       - "8080:80"
+      - "8081:8081"
     volumes:
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ./backend/public:/var/www/backend/public:ro
     depends_on:
       - app
+      - mock-provider
 
   frontend:
     image: node:26-slim

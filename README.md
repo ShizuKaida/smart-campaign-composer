@@ -14,13 +14,14 @@ campaign performance are tracked on a dashboard. No message reaches real people:
 - the first screens (M4: login, campaign list, brief and audience steps)
 - SMS and email content generation with streaming, personalization checks and the email template (M5, backend)
 - the content and review screens (M6: wizard steps 3 and 4)
+- the mock SMS and email provider with its inbox, and the application's provider adapter (M7)
 
-Approval, scheduling and sending are not built yet (see [Not implemented yet](#not-implemented-yet)).
+Approving campaigns, scheduling and queued sending are not built yet (see [Not implemented yet](#not-implemented-yet)).
 
 ## Requirements
 
 - Docker with Docker Compose v2 (verified with Docker Engine 29.9 and Compose 5.7)
-- Free ports `8080` and `5173`
+- Free ports `8080`, `8081` and `5173`
 - `make` is optional: every target below has a plain `docker compose` equivalent
 
 ## Setup and run
@@ -38,6 +39,7 @@ whatever is already in place; the seed runs only while there are no customers.
 | http://localhost:5173 | Marketer screens (Turkish) |
 | http://localhost:8080/health | Backend health check |
 | http://localhost:8080/horizon | Horizon queue dashboard (login required) |
+| http://localhost:8081 | Mock provider inbox: every SMS and email it accepted (no login; it is a local fake service) |
 
 **Demo login:** `marketer@example.com` / `password` (set by `DEMO_USER_EMAIL` and `DEMO_USER_PASSWORD` in `backend/.env`).
 
@@ -58,6 +60,26 @@ ANTHROPIC_API_KEY=sk-ant-...
 The model is `claude-sonnet-5-5` (`ANTHROPIC_MODEL`), effort `medium` (`ANTHROPIC_EFFORT`). The Claude path is covered
 by tests with the HTTP layer mocked; it has not yet been run against the live API. API usage is billed separately from
 a Claude.ai subscription.
+
+### The mock provider
+
+SMS and email go to a fake provider service, never to real people (D-02, D-83). It simulates a real provider's failures
+(rate limits, 5xx, timeouts, invalid recipients) at small rates. Set `MOCK_PROVIDER_FAILURES=off` in `backend/.env`
+for a demo without failures. Its simulated latency is set by `MOCK_PROVIDER_LATENCY_MS` (default `30-200`).
+
+Outcomes can be scripted for one recipient, to show how a failure is handled, for example a rate limit and then success:
+
+```sh
+curl -X POST http://localhost:8081/mock/scenarios -H "Content-Type: application/json" \
+  -d '{"to": "+905551112233", "outcomes": ["rate_limited", "accepted"]}'
+```
+
+The outcomes are:
+- `accepted`, `invalid_recipient`, `rate_limited`, `unavailable`
+- `server_error_before_store`, `server_error_after_store`
+- `timeout_before_store`, `timeout_after_store`
+
+`DELETE /mock/scenarios` clears them.
 
 ## Commands
 
@@ -93,16 +115,20 @@ browser ──▶ frontend (Vite, :5173) ──proxy /api, /sanctum, /health─�
                                          horizon (queue workers) ◀── redis ◀──────────────┤
                                          scheduler ───────────────────────────────────────┤
                                                                                           ▼
-                                                                                       postgres
+                                                                                 postgres (scc)
+
+app / horizon ──HTTP──▶ nginx (:8081) ──▶ mock-provider (same code, own process) ──▶ postgres (scc_provider)
+browser ──▶ http://localhost:8081 (provider inbox)
 ```
 
 | Service | Role |
 |---|---|
-| `postgres` | PostgreSQL 18: application database `scc` and test database `scc_test` |
+| `postgres` | PostgreSQL 18: application database `scc`, test database `scc_test` and the mock provider's database `scc_provider` |
 | `redis` | Redis 8.10: queues and cache |
-| `init` | One-shot setup: dependencies, `.env`, migrations, seed. The services below wait for it |
+| `init` | One-shot setup: dependencies, `.env`, databases, migrations, seed. The services below wait for it |
 | `app` | Laravel 13 API on PHP 8.5 (php-fpm) |
-| `nginx` | Serves the API on port 8080 |
+| `mock-provider` | Fake SMS and email provider: the same code with only the provider's routes, its own php-fpm pool and database (D-83) |
+| `nginx` | Serves the API on port 8080 and the mock provider on port 8081 |
 | `horizon` | Laravel Horizon queue workers |
 | `scheduler` | Laravel scheduler |
 | `frontend` | Vue 3 + TypeScript dev server on port 5173 |
@@ -188,12 +214,25 @@ Sanctum's SPA mode with a session cookie (D-61).
     content against every recipient with the sample message. The "Onayla" button is shown disabled until M8.
   - The step bar opens the steps the campaign's status allows. The list opens a campaign at its review step when its
     content is ready, otherwise at its audience.
-- Tests: 116 backend tests and 75 frontend tests.
+- Mock SMS and email provider (D-83), a separate service at http://localhost:8081:
+  - `POST /v1/sms` and `POST /v1/email` require an `Idempotency-Key`. A repeated key returns the first answer and
+    sends nothing again.
+  - `GET /v1/messages/{key}` says whether a message was accepted.
+  - Simulated failures and scripted scenarios, as described above.
+  - The inbox page lists accepted messages by channel and campaign and shows emails as they would arrive.
+- Provider adapter in the application:
+  - Reads each answer as sent, rejected, rate limited, not sent or uncertain. A 500 or a timeout is uncertain,
+    because the provider may already have the message.
+  - After an uncertain attempt, the next one asks the provider before sending again, so a message is never sent twice.
+  - Nothing in the application sends campaigns yet; that comes with M8.
+- Tests: 141 backend tests and 75 frontend tests.
 
 ## Not implemented yet
 
-- Mock SMS and email provider (M7)
 - Approval (the "Onayla" button on step 4), scheduling, queued sending, rate limiting and retries (M8)
+- Known limit: on Docker Desktop for Windows the mock provider takes about 45–50 messages per second (measured), less
+  than the sending limit of 75 per second per channel planned for M8. This is accepted as a limit of the development
+  environment (D-83)
 - Dashboard, `/health/ready`, `/metrics` and the Prometheus server (M9)
 - Everything planned after the MVP: multiple sends, the planner, product blocks, skipping purchasers, click tracking,
   the behavior simulator (P1–P6)

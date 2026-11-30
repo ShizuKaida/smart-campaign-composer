@@ -32,6 +32,12 @@
         <env name="LLM_DRIVER" value="fake" force="true"/>
         <env name="ANTHROPIC_API_KEY" value="" force="true"/>
         <env name="LLM_FAKE_STREAM_DELAY_MS" value="0" force="true"/>
+        <!-- The mock provider's tables share the test database; requests to it never leave the test (D-83). -->
+        <env name="PROVIDER_DB_DATABASE" value="scc_test" force="true"/>
+        <env name="PROVIDER_URL" value="http://mock-provider.test" force="true"/>
+        <env name="MOCK_PROVIDER_FAILURES" value="off" force="true"/>
+        <env name="MOCK_PROVIDER_LATENCY_MS" value="0-0" force="true"/>
+        <env name="MOCK_PROVIDER_SLOW_SECONDS" value="0" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>

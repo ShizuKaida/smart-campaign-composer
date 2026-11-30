@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Domain\Delivery\HttpMessageProvider;
+use App\Domain\Delivery\MessageProvider;
 use App\Domain\Llm\AnthropicLlmClient;
 use App\Domain\Llm\Fake\FakeLlmClient;
 use App\Domain\Llm\LlmClient;
@@ -25,6 +27,9 @@ class AppServiceProvider extends ServiceProvider
             'anthropic' => new AnthropicLlmClient(config('llm.anthropic')),
             default => $app->make(FakeLlmClient::class),
         });
+
+        // The provider sits behind an adapter; pointing PROVIDER_URL at a real one is the only change needed (D-44).
+        $this->app->bind(MessageProvider::class, HttpMessageProvider::class);
     }
 
     /**
