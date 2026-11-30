@@ -56,6 +56,13 @@ const router = createRouter({
       props: true,
       meta: { requiresAuth: true },
     },
+    {
+      // Sending speed, system state and the latest approved campaigns, refreshed every second (D-14, D-85).
+      path: '/dashboard',
+      name: 'dashboard',
+      component: () => import('@/views/DashboardView.vue'),
+      meta: { requiresAuth: true },
+    },
     { path: '/:pathMatch(.*)*', redirect: { name: 'campaigns' } },
   ],
 })

@@ -7,11 +7,15 @@ use App\Domain\Delivery\MessageProvider;
 use App\Domain\Llm\AnthropicLlmClient;
 use App\Domain\Llm\Fake\FakeLlmClient;
 use App\Domain\Llm\LlmClient;
+use App\Domain\Monitoring\Metrics;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Prometheus\CollectorRegistry;
+use Prometheus\Storage\Redis as PrometheusRedis;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -30,6 +34,13 @@ class AppServiceProvider extends ServiceProvider
 
         // The provider sits behind an adapter; pointing PROVIDER_URL at a real one is the only change needed (D-44).
         $this->app->bind(MessageProvider::class, HttpMessageProvider::class);
+
+        // Counters every worker adds to live in Redis, under the application's Redis prefix (D-85). The connection is made
+        // on first use, so creating Metrics never fails while Redis is down.
+        $this->app->singleton(Metrics::class, fn () => new Metrics(fn () => new CollectorRegistry(
+            PrometheusRedis::fromExistingConnection(Redis::connection()->client()),
+            registerDefaultMetrics: false,
+        )));
     }
 
     /**

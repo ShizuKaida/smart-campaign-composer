@@ -21,7 +21,16 @@ return Application::configure(basePath: dirname(__DIR__))
         api: $mockProvider && ! $testing ? null : __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/health',
-        then: $mockProvider || $testing ? fn () => Route::group([], __DIR__.'/../routes/mock-provider.php') : null,
+        then: function () use ($mockProvider, $testing) {
+            // Readiness and metrics belong to the application; they need no session, so no middleware group (D-85).
+            if (! $mockProvider || $testing) {
+                Route::group([], __DIR__.'/../routes/monitoring.php');
+            }
+
+            if ($mockProvider || $testing) {
+                Route::group([], __DIR__.'/../routes/mock-provider.php');
+            }
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Sanctum SPA mode: requests from the frontend origin are authenticated with the session cookie (D-61).

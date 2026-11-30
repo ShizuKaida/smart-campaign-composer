@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { finishedCount, isRunning, percentDone, shouldPoll, visibleStatuses } from '../progress'
+import {
+  canRetry,
+  finishedCount,
+  isRunning,
+  percentDone,
+  shouldPoll,
+  visibleStatuses,
+} from '../progress'
 
 describe('sending progress helpers', () => {
   it('counts messages with an end result', () => {
@@ -25,6 +32,14 @@ describe('sending progress helpers', () => {
     expect(shouldPoll('cancelled', { sent: 1, cancelled: 2, retry_wait: 1 })).toBe(true)
     expect(isRunning('cancelled')).toBe(false)
     expect(isRunning('sending')).toBe(true)
+  })
+
+  it('offers a retry only for an approved campaign that is not cancelled', () => {
+    expect(canRetry('completed', 2)).toBe(true)
+    expect(canRetry('sending', 1)).toBe(true)
+    expect(canRetry('completed', 0)).toBe(false)
+    expect(canRetry('cancelled', 3)).toBe(false)
+    expect(canRetry('content_ready', 3)).toBe(false)
   })
 
   it('lists the non-zero statuses in display order', () => {

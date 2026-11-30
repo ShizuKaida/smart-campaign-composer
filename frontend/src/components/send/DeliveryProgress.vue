@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
+import StatusCounts from '@/components/send/StatusCounts.vue'
+import RetryFailedButton from '@/components/send/RetryFailedButton.vue'
 import { sendApi } from '@/api/endpoints'
 import { toApiError } from '@/api/http'
 import type { CampaignStatus, Channel, DeliverySummary } from '@/api/types'
@@ -9,11 +11,11 @@ import { errorMessage, formatText } from '@/locale/messages'
 import { tr } from '@/locale/tr'
 import {
   POLL_INTERVAL_MS,
+  canRetry,
   finishedCount,
   isRunning,
   percentDone,
   shouldPoll,
-  visibleStatuses,
 } from '@/send/progress'
 import { formatTurkeyTime } from '@/send/time'
 
@@ -49,7 +51,6 @@ const channels = computed(() => {
   return (Object.keys(byChannel) as Channel[]).map((channel) => ({
     channel,
     counts: byChannel[channel]!,
-    statuses: visibleStatuses(byChannel[channel]!),
   }))
 })
 
@@ -121,6 +122,13 @@ async function cancel() {
     cancelling.value = false
   }
 
+  await restartPolling()
+}
+
+/** Drops the answer in flight, then asks again at once; the fresh answer decides whether polling goes on. */
+async function restartPolling() {
+  epoch++
+  clearTimeout(timer)
   await running
 
   if (!stopped) {
@@ -176,15 +184,7 @@ onBeforeUnmount(() => {
       <ul class="progress__channels">
         <li v-for="item in channels" :key="item.channel">
           <strong>{{ tr.channels[item.channel] }}</strong>
-          <span v-if="item.statuses.length === 0" class="progress__muted">0</span>
-          <span
-            v-for="deliveryStatus in item.statuses"
-            :key="deliveryStatus"
-            class="progress__chip"
-          >
-            {{ tr.sendStep.deliveryStatus[deliveryStatus] }}:
-            {{ numberFormat.format(item.counts[deliveryStatus]) }}
-          </span>
+          <StatusCounts :counts="item.counts" />
         </li>
       </ul>
 
@@ -219,6 +219,15 @@ onBeforeUnmount(() => {
       :closable="false"
       class="progress__alert"
     />
+
+    <!-- A retry can bring a completed campaign back to sending, so ask again at once (D-18). -->
+    <div v-if="summary && canRetry(status, summary.retryable)" class="progress__retry">
+      <RetryFailedButton
+        :campaign-id="campaignId"
+        :count="summary.retryable"
+        @retried="restartPolling"
+      />
+    </div>
 
     <div v-if="active" class="progress__actions">
       <ElButton type="danger" plain :loading="cancelling" @click="cancel">
@@ -265,13 +274,6 @@ onBeforeUnmount(() => {
   align-items: center;
 }
 
-.progress__chip {
-  padding: 2px 8px;
-  font-size: 13px;
-  background: var(--el-fill-color-light);
-  border-radius: 10px;
-}
-
 .progress__list {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -292,6 +294,10 @@ onBeforeUnmount(() => {
   margin: 0;
   font-size: 13px;
   color: var(--el-text-color-secondary);
+}
+
+.progress__retry {
+  margin-top: 16px;
 }
 
 .progress__actions {

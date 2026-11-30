@@ -9,10 +9,11 @@ import { makeCampaign } from '@/components/segment/__tests__/fixtures'
 const mocks = vi.hoisted(() => ({
   summary: vi.fn<(id: string) => Promise<{ data: DeliverySummary }>>(),
   cancel: vi.fn<(id: string) => Promise<{ data: Campaign }>>(),
+  retryFailed: vi.fn<(id: string) => Promise<{ data: { retried: number } }>>(),
 }))
 
 vi.mock('@/api/endpoints', () => ({
-  sendApi: { summary: mocks.summary, cancel: mocks.cancel },
+  sendApi: { summary: mocks.summary, cancel: mocks.cancel, retryFailed: mocks.retryFailed },
 }))
 
 import DeliveryProgress from '../DeliveryProgress.vue'
@@ -42,6 +43,7 @@ function summaryOf(
         statuses,
         channels: { sms: statuses },
       },
+      retryable: 0,
       send_at: '2026-12-05T06:00:00Z',
       last_sent_at: null,
       rate_per_second: 50,
@@ -63,6 +65,7 @@ describe('DeliveryProgress', () => {
     vi.useFakeTimers()
     mocks.summary.mockReset()
     mocks.cancel.mockReset()
+    mocks.retryFailed.mockReset()
   })
 
   afterEach(() => {
@@ -183,6 +186,52 @@ describe('DeliveryProgress', () => {
     await tick()
 
     expect(wrapper.text()).toContain('Bu kampanyanın gönderimi iptal edilemez.')
+    wrapper.unmount()
+  })
+
+  it('offers a retry only when messages can be retried', async () => {
+    mocks.summary.mockResolvedValue(summaryOf('completed', { sent: 8, failed: 2 }))
+    const plain = mountCard('completed')
+    await tick()
+    expect(plain.text()).not.toContain('Başarısızları yeniden dene')
+    plain.unmount()
+
+    const withRetry = summaryOf('completed', { sent: 8, failed: 2 })
+    withRetry.data.retryable = 2
+    mocks.summary.mockResolvedValue(withRetry)
+    const second = mountCard('completed')
+    await tick()
+    expect(second.text()).toContain('Başarısızları yeniden dene (2)')
+    second.unmount()
+  })
+
+  it('polls again after a retry brings the campaign back to sending', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const failed = summaryOf('completed', { sent: 8, failed: 2 })
+    failed.data.retryable = 2
+    mocks.summary
+      .mockResolvedValueOnce(failed)
+      .mockResolvedValue(summaryOf('sending', { sent: 8, queued: 2 }))
+    mocks.retryFailed.mockResolvedValue({ data: { retried: 2 } })
+
+    const wrapper = mountCard('completed')
+    await tick()
+    await tick(3000)
+    expect(mocks.summary).toHaveBeenCalledTimes(1)
+
+    const button = wrapper
+      .findAll('button')
+      .find((item) => item.text().includes('Başarısızları yeniden dene'))
+    await button!.trigger('click')
+    await tick()
+
+    expect(mocks.retryFailed).toHaveBeenCalledWith('c1')
+    expect(wrapper.emitted('update:status')).toEqual([['sending']])
+    const calls = mocks.summary.mock.calls.length
+    expect(calls).toBe(2)
+
+    await tick(1000)
+    expect(mocks.summary.mock.calls.length).toBe(calls + 1)
     wrapper.unmount()
   })
 })

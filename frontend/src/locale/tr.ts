@@ -29,6 +29,7 @@ export const tr = {
   nav: {
     campaigns: 'Kampanyalar',
     newCampaign: 'Yeni kampanya',
+    dashboard: 'Gönderim paneli',
   },
 
   campaignList: {
@@ -276,6 +277,69 @@ export const tr = {
       completed: 'Gönderim tamamlandı.',
       cancelled: 'Gönderim iptal edildi.',
     },
+    // Messages that ran out of attempts (D-18, D-85)
+    retryFailed: 'Başarısızları yeniden dene ({count})',
+    retryFailedHint:
+      'Denemeleri biten mesajlar yeniden denenir. Geçersiz alıcı, metin sınırı ya da izin yok gibi kalıcı nedenler denenmez.',
+    retryConfirmTitle: 'Başarısız mesajları yeniden dene',
+    retryConfirm:
+      '{count} mesaj yeniden denenecek. Sağlayıcıya ulaşmış olabilecek mesajlar önce sorgulanır, iki kez gönderilmez. Devam edilsin mi?',
+    retrying: 'Yeniden deneniyor…',
+    retried: '{count} mesaj yeniden denenecek.',
+  },
+
+  // Monitoring (D-14, D-85)
+  dashboard: {
+    title: 'Gönderim paneli',
+    updatedAt: 'Son güncelleme: {time}',
+    refreshFailed: 'Panel güncellenemedi; tekrar deneniyor.',
+    channelsTitle: 'Kanallar',
+    perSecond: '{value} mesaj/sn',
+    rateLimit: 'Sınır: {rate} mesaj/sn',
+    windowHint: 'Son {seconds} saniyenin ortalaması',
+    systemTitle: 'Sistem durumu',
+    ready: 'Hazır',
+    notReady: 'Hazır değil',
+    checks: {
+      database: 'Veritabanı',
+      redis: 'Redis',
+      horizon: 'Kuyruk işçileri (Horizon)',
+      scheduler: 'Zamanlayıcı',
+    },
+    checkStates: {
+      ok: 'Çalışıyor',
+      failed: 'Ulaşılamıyor',
+      running: 'Çalışıyor',
+      paused: 'Duraklatıldı',
+      inactive: 'Çalışmıyor',
+      unknown: 'Bilinmiyor',
+    } as Record<string, string>,
+    workers: '{queue}: {count} işçi',
+    schedulerLastRun: 'Son çalışma: {time}',
+    schedulerStopped: 'Durdu',
+    campaignsTitle: 'Son onaylanan kampanyalar',
+    noCampaigns: 'Henüz onaylanan kampanya yok.',
+    unnamed: 'Adsız kampanya',
+    sendAt: 'Başlangıç',
+    completedAt: 'Bitiş',
+    notSentTitle: 'Gönderilemeyenler',
+    openCampaign: 'Kampanyayı aç',
+    performanceSoon: 'Tıklama, dönüşüm ve gelir takibi henüz yok; sonraki aşamada eklenecek.',
+    reasons: {
+      invalid_recipient: 'Geçersiz alıcı',
+      invalid_request: 'Geçersiz istek',
+      consent_withdrawn: 'İzin geri çekildi',
+      text_too_long: 'Metin sınırı aşıldı',
+      unavailable: 'Sağlayıcı hizmet dışı',
+      internal_error: 'Sağlayıcı hatası',
+      gateway_timeout: 'Zaman aşımı',
+      timeout: 'Zaman aşımı',
+      connection_failed: 'Bağlantı kurulamadı',
+      lookup_failed: 'Sağlayıcıya sorulamadı',
+      worker_lost: 'İşçi yanıt vermedi',
+      not_found_after_uncertain: 'Sağlayıcıda bulunamadı',
+      unknown: 'Bilinmiyor',
+    } as Record<string, string>,
   },
 
   catalog: {
@@ -436,6 +500,7 @@ export const tr = {
     campaign_not_ready: 'Kampanya onaya hazır değil; önce seçili her kanalın içeriğini kaydedin.',
     campaign_locked: 'Kampanya onaylandı; artık değiştirilemez.',
     campaign_not_cancellable: 'Bu kampanyanın gönderimi iptal edilemez.',
+    campaign_not_retryable: 'Bu kampanyanın mesajları yeniden denenemez.',
   } as Record<string, string>,
 
   llmUnavailableReasons: {

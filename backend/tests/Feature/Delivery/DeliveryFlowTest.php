@@ -3,6 +3,7 @@
 namespace Tests\Feature\Delivery;
 
 use App\Domain\Campaign\CampaignApproval;
+use App\Domain\Campaign\CampaignBlocked;
 use App\Domain\Campaign\CampaignService;
 use App\Domain\Delivery\DeliverySender;
 use App\Domain\Delivery\Dispatcher;
@@ -443,6 +444,63 @@ class DeliveryFlowTest extends TestCase
         $this->tick();
 
         $this->assertEquals(CarbonImmutable::parse('2026-12-01 15:00', 'Europe/Istanbul'), $this->delivery($this->ayse)->next_attempt_at);
+    }
+
+    public function test_messages_that_ran_out_of_attempts_can_be_tried_again(): void
+    {
+        $campaign = $this->approve($this->readyCampaign(['sms']));
+        $this->scenario($this->ayse, ...array_fill(0, 5, Outcome::Unavailable));
+        $this->scenario($this->can, Outcome::InvalidRecipient);
+
+        for ($attempt = 1; $attempt <= 5; $attempt++) {
+            $this->tick();
+            $this->travel(13)->minutes();
+        }
+
+        $this->assertSame(CampaignStatus::Completed, $campaign->refresh()->status);
+        $this->assertSame(1, $this->app->make(CampaignService::class)->retryFailed($campaign), 'the rejected number stays failed');
+
+        $waiting = $this->delivery($this->ayse);
+        $this->assertSame([DeliveryStatus::RetryWait, 0, null], [$waiting->status, $waiting->attempts, $waiting->failed_at]);
+        $this->assertSame([CampaignStatus::Sending, null], [$campaign->refresh()->status, $campaign->completed_at]);
+
+        $this->tick();
+
+        $this->assertSame([DeliveryStatus::Sent, 1], [$this->delivery($this->ayse)->status, $this->delivery($this->ayse)->attempts]);
+        $this->assertSame(DeliveryStatus::Failed, $this->delivery($this->can)->status);
+        $this->assertSame(CampaignStatus::Completed, $campaign->refresh()->status);
+    }
+
+    public function test_a_retry_respects_quiet_hours_and_asks_about_uncertain_messages_first(): void
+    {
+        $campaign = $this->approve($this->readyCampaign(['sms']));
+        $this->scenario($this->ayse, Outcome::ServerErrorAfterStore);
+        $this->tick();
+        // As if every attempt had been uncertain: the provider has the message, the application cannot know.
+        Delivery::query()->where('customer_id', $this->ayse->id)->update(['status' => DeliveryStatus::Failed, 'attempts' => 5, 'failed_at' => now()]);
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 23:00', 'Europe/Istanbul'));
+        $this->app->make(CampaignService::class)->retryFailed($campaign);
+        $this->assertEquals(CarbonImmutable::parse('2026-12-02 09:00', 'Europe/Istanbul'), $this->delivery($this->ayse)->next_attempt_at);
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 09:00', 'Europe/Istanbul'));
+        $this->tick();
+
+        $this->assertSame([DeliveryStatus::Sent, 'found_after_uncertain'], [$this->delivery($this->ayse)->status, $this->delivery($this->ayse)->last_reason]);
+        $this->assertSame(1, $this->sendRequestsTo($this->ayse->phone), 'asked, not sent again');
+    }
+
+    public function test_a_cancelled_campaign_cannot_be_tried_again(): void
+    {
+        $campaign = $this->approve($this->readyCampaign(['sms']), SendMode::Scheduled, CarbonImmutable::now()->addHour());
+        $this->app->make(CampaignService::class)->cancel($campaign);
+
+        try {
+            $this->app->make(CampaignService::class)->retryFailed($campaign);
+            $this->fail('A cancelled campaign was tried again.');
+        } catch (CampaignBlocked $e) {
+            $this->assertSame(['campaign_not_retryable', 409], [$e->errorCode, $e->status]);
+        }
     }
 
     private function cancelDuringCallTo(Customer $customer, Campaign $campaign): void

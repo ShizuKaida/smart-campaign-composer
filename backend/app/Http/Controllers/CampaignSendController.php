@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Campaign\CampaignApproval;
 use App\Domain\Campaign\CampaignService;
+use App\Domain\Delivery\DeliveryCounts;
 use App\Http\Requests\SendPlanRequest;
 use App\Http\Resources\CampaignResource;
 use App\Models\Campaign;
@@ -40,15 +41,24 @@ class CampaignSendController extends Controller
     }
 
     /**
+     * Tries again the messages that ran out of attempts (D-18, D-85).
+     */
+    public function retryFailed(Campaign $campaign, CampaignService $campaigns): JsonResponse
+    {
+        return response()->json(['data' => ['retried' => $campaigns->retryFailed($campaign)]]);
+    }
+
+    /**
      * Message counts by status, polled every second by the sending card (D-14).
      */
-    public function summary(Campaign $campaign, CampaignService $campaigns): JsonResponse
+    public function summary(Campaign $campaign, DeliveryCounts $counts): JsonResponse
     {
         $time = fn (?string $value) => $value === null ? null : CarbonImmutable::parse($value)->toIso8601String();
 
         return response()->json(['data' => [
             'status' => $campaign->status->value,
-            'deliveries' => $campaigns->deliverySummary($campaign),
+            'deliveries' => $counts->byStatus([$campaign])[$campaign->id],
+            'retryable' => $counts->retryable([$campaign->id])[$campaign->id],
             'send_at' => $time($campaign->deliveries()->min('send_at')),
             'last_sent_at' => $time($campaign->deliveries()->max('sent_at')),
             'rate_per_second' => (int) config('delivery.rate_per_second'),

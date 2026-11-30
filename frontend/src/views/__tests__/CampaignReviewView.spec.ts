@@ -139,6 +139,7 @@ function summaryOf(status: Campaign['status']): { data: DeliverySummary } {
     data: {
       status,
       deliveries: { total: 80, statuses, channels: { sms: statuses } },
+      retryable: 0,
       send_at: '2026-11-30T06:00:00Z',
       last_sent_at: '2026-11-30T06:00:05Z',
       rate_per_second: 50,

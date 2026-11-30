@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { campaignApi } from '@/api/endpoints'
 import { toApiError } from '@/api/http'
 import type { CampaignStatus, CampaignSummary, Paginated } from '@/api/types'
+import { STATUS_TAG_TYPES } from '@/campaign/status'
 import { STEP_ROUTES, openingStep } from '@/campaign/steps'
 import { errorMessage } from '@/locale/messages'
 import { tr } from '@/locale/tr'
@@ -18,20 +19,6 @@ const error = ref<string | null>(null)
 
 const dateFormat = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })
 const EXCERPT_LENGTH = 90
-
-/** Tag colour by how far the campaign is: waiting, ready, in flight, done, or stopped. */
-const STATUS_TAG_TYPES: Record<
-  CampaignStatus,
-  'info' | 'success' | 'warning' | 'primary' | 'danger'
-> = {
-  draft: 'info',
-  audience_ready: 'success',
-  content_ready: 'success',
-  scheduled: 'warning',
-  sending: 'primary',
-  completed: 'success',
-  cancelled: 'danger',
-}
 
 function excerpt(brief: string): string {
   return brief.length > EXCERPT_LENGTH ? `${brief.slice(0, EXCERPT_LENGTH)}…` : brief

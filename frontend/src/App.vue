@@ -22,6 +22,14 @@ async function logout() {
   <div class="app">
     <header v-if="auth.isLoggedIn" class="app__bar">
       <RouterLink :to="{ name: 'campaigns' }" class="app__title">{{ tr.appTitle }}</RouterLink>
+      <nav class="app__nav" :aria-label="tr.appTitle">
+        <RouterLink :to="{ name: 'campaigns' }" class="app__link">{{
+          tr.nav.campaigns
+        }}</RouterLink>
+        <RouterLink :to="{ name: 'dashboard' }" class="app__link">{{
+          tr.nav.dashboard
+        }}</RouterLink>
+      </nav>
       <div class="app__user">
         <span class="app__name">{{ auth.user?.name }}</span>
         <ElButton @click="logout">{{ tr.auth.logout }}</ElButton>
@@ -36,7 +44,7 @@ async function logout() {
 <style scoped>
 .app__bar {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   justify-content: space-between;
@@ -54,6 +62,31 @@ async function logout() {
   font-weight: 600;
   color: var(--el-color-primary);
   text-decoration: none;
+}
+
+.app__nav {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  margin-left: 16px;
+}
+
+.app__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+  color: var(--el-text-color-regular);
+  text-decoration: none;
+  border-radius: var(--el-border-radius-base);
+}
+
+.app__link.router-link-active {
+  font-weight: 600;
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
 }
 
 .app__user {
@@ -76,7 +109,21 @@ async function logout() {
   }
 
   .app__title {
+    flex: 1;
     font-size: 15px;
+  }
+
+  /* Own row under the title so the bar never overflows at 360 px. */
+  .app__nav {
+    flex: 1 0 100%;
+    order: 3;
+    margin-left: 0;
+  }
+
+  .app__link {
+    flex: 1;
+    justify-content: center;
+    min-height: 40px;
   }
 
   .app__name {

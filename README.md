@@ -20,8 +20,9 @@ Approving campaigns, scheduling and queued sending are not built yet (see [Not i
 
 ## Requirements
 
-- Docker with Docker Compose v2 (verified with Docker Engine 29.9 and Compose 5.7)
-- Free ports `8080`, `8081` and `5173`
+- Docker with Docker Compose 2.23 or newer, which `configs` with inline content need (verified with Docker Engine 29.9
+  and Compose 5.7)
+- Free ports `8080`, `8081`, `5173` and `9090`
 - `make` is optional: every target below has a plain `docker compose` equivalent
 
 ## Setup and run
@@ -37,11 +38,27 @@ whatever is already in place; the seed runs only while there are no customers.
 | URL | What it is |
 |---|---|
 | http://localhost:5173 | Marketer screens (Turkish) |
-| http://localhost:8080/health | Backend health check |
+| http://localhost:5173/dashboard | Sending dashboard (login required) |
+| http://localhost:8080/health | Backend health check: the process answers |
+| http://localhost:8080/health/ready | Readiness: 200 when the database and Redis answer, otherwise 503; also reports the workers and the scheduler |
+| http://localhost:8080/metrics | Prometheus metrics (bearer token, see below) |
+| http://localhost:9090 | Prometheus, reading `/metrics` every 5 seconds |
 | http://localhost:8080/horizon | Horizon queue dashboard (login required) |
 | http://localhost:8081 | Mock provider inbox: every SMS and email it accepted (no login; it is a local fake service) |
 
 **Demo login:** `marketer@example.com` / `password` (set by `DEMO_USER_EMAIL` and `DEMO_USER_PASSWORD` in `backend/.env`).
+
+### Metrics token
+
+`/metrics` answers only requests with `Authorization: Bearer <METRICS_TOKEN>` (D-61, D-85). The app and Prometheus get
+the token from the same compose variable; its default is `local-metrics-token`:
+
+```sh
+curl -H "Authorization: Bearer local-metrics-token" http://localhost:8080/metrics
+```
+
+To change it, set `METRICS_TOKEN` in the shell or in a `.env` file next to `compose.yaml`, then run
+`docker compose up -d app prometheus`.
 
 ### Claude or the fake LLM
 
@@ -138,6 +155,7 @@ browser ──▶ http://localhost:8081 (provider inbox)
 | `horizon` | Laravel Horizon queue workers; the `sms` and `email` queues send messages |
 | `scheduler` | Laravel scheduler; queues due messages every second |
 | `frontend` | Vue 3 + TypeScript dev server on port 5173 |
+| `prometheus` | Prometheus 3.16 on port 9090; reads the application's `/metrics` every 5 seconds (D-57) |
 
 | Directory | Contents |
 |---|---|
@@ -227,6 +245,14 @@ Sanctum's SPA mode with a session cookie (D-61).
       start and last send time, and "Gönderimi iptal et". The audience and content steps open read-only.
   - The step bar opens the steps the campaign's status allows. The list opens a campaign at its review step when its
     content is ready or it is approved, otherwise at its audience.
+  - "Gönderim paneli" (sending dashboard, D-85), in the header next to "Kampanyalar", refreshed every second:
+    - SMS and email: messages sent per second against the limit, and all messages by status.
+    - The system state: database, Redis, Horizon, the scheduler's last run and the workers per queue.
+    - The latest approved campaigns: progress, counts per channel, start and end time, why messages were not sent,
+      and a link to the campaign.
+    - "Başarısızları yeniden dene" asks for confirmation and retries messages that ran out of attempts. The same button
+      is on the campaign's sending card.
+    - A note says that clicks, conversion and revenue are not tracked yet.
 - Mock SMS and email provider (D-83), a separate service at http://localhost:8081:
   - `POST /v1/sms` and `POST /v1/email` require an `Idempotency-Key`. A repeated key returns the first answer and
     sends nothing again, also when a failure is simulated for that recipient.
@@ -261,15 +287,27 @@ Sanctum's SPA mode with a session cookie (D-61).
     - Retries and late jobs respect the campaign's quiet hours and wait for their end.
   - A measured run on the development stack sent 707 messages in about 20 seconds. No second exceeded the limit, and
     the provider received every message exactly once.
-- Tests: 188 backend tests and 106 frontend tests.
+- Monitoring (D-85):
+  - `/health/ready` and `/metrics` as described above. Metrics include provider requests by outcome and their
+    duration, messages by channel and status, due messages waiting to be queued, queue lengths and workers, the
+    scheduler's last run, campaigns by status and LLM calls with tokens. Names start with `scc_`.
+  - Prometheus reads them every 5 seconds; for example `rate(scc_provider_requests_total[1m])` in its UI shows the
+    sending speed per channel and outcome.
+  - `GET /api/dashboard`, polled every second by the sending dashboard: sending speed per channel against the limit,
+    messages by status, the system state and the latest 20 approved campaigns with their counts and the reasons
+    messages were not sent.
+  - `POST /api/campaigns/{id}/retry-failed` gives messages that ran out of attempts a new round, outside quiet hours;
+    an uncertain one is asked about first. Permanent failures (invalid recipient, text over its limit, no consent)
+    are not retried.
+- Tests: 200 backend tests and 120 frontend tests.
 
 ## Not implemented yet
 
 - Known limit: on Docker Desktop for Windows the mock provider takes about 60 messages per second in total (measured),
   less than the default sending limit of 50 per second per channel. Sending is then limited by the provider, about
   30 per second per channel. This is accepted as a limit of the development environment (D-83)
-- Dashboard, `/health/ready`, `/metrics` and the Prometheus server (M9). Retrying messages that ran out of attempts
-  from the dashboard (D-18) is not available yet either
+- Clicks, conversion and revenue on the dashboard: they need click tracking (P4, D-47)
+- Grafana: not planned; Prometheus's own UI is used (D-57)
 - Everything planned after the MVP: multiple sends, the planner, product blocks, skipping purchasers, click tracking,
   the behavior simulator (P1–P6)
 - `make` is not available on Windows by default; use the commands in the "Without make" column there
