@@ -9,6 +9,7 @@ import type { Audience, Campaign, RuleProblem, SegmentRule } from '@/api/types'
 import CampaignSteps from '@/components/CampaignSteps.vue'
 import RuleEditor from '@/components/segment/RuleEditor.vue'
 import RuleView from '@/components/segment/RuleView.vue'
+import { isLocked } from '@/campaign/steps'
 import { errorMessage, formatText } from '@/locale/messages'
 import { tr } from '@/locale/tr'
 import { emptyRule, problemsByNode } from '@/segment/tree'
@@ -44,6 +45,8 @@ let previewTimer: ReturnType<typeof setTimeout> | undefined
 let previewRun = 0
 
 const segment = computed(() => campaign.value?.segment ?? null)
+// After approval the rule is shown without editing, saving or regenerating (D-84).
+const locked = computed(() => campaign.value !== null && isLocked(campaign.value.status))
 const audience = computed(() => (editing.value ? preview.value : (segment.value?.audience ?? null)))
 const problemCount = computed(() => problems.value.size)
 const generationErrors = computed(() => {
@@ -66,7 +69,7 @@ async function load() {
     loading.value = false
   }
 
-  if (route.query.generate === '1' && campaign.value.segment === null) {
+  if (route.query.generate === '1' && campaign.value.segment === null && !locked.value) {
     // Drop the flag first, so a page refresh does not generate again.
     await router.replace({ name: 'campaign-audience', params: { id: props.id }, query: {} })
     await generate()
@@ -146,6 +149,8 @@ function change(rule: SegmentRule) {
 
 function schedulePreview() {
   clearTimeout(previewTimer)
+  // An answer still on its way belongs to an earlier rule; it must not mark this one valid.
+  previewRun++
   checking.value = true
   previewTimer = setTimeout(runPreview, PREVIEW_DELAY_MS)
 }
@@ -192,7 +197,10 @@ async function runPreview() {
 }
 
 async function save() {
-  if (working.value === null) {
+  // Edits replace the rule with a new object, so a different one means it was changed while saving.
+  const rule = working.value
+
+  if (rule === null) {
     return
   }
 
@@ -200,12 +208,16 @@ async function save() {
   saveError.value = null
 
   try {
-    campaign.value = (await campaignApi.updateSegment(props.id, working.value)).data
-    stopEditing()
+    campaign.value = (await campaignApi.updateSegment(props.id, rule)).data
+
+    // A rule changed while saving stays open as an unsaved change against what was just saved.
+    if (working.value === rule) {
+      stopEditing()
+    }
   } catch (e) {
     const apiError = toApiError(e)
 
-    if (apiError.code === 'invalid_segment_rule') {
+    if (apiError.code === 'invalid_segment_rule' && working.value === rule) {
       problems.value = problemsByNode((apiError.params.errors as RuleProblem[] | undefined) ?? [])
       previewValid.value = false
     }
@@ -242,6 +254,15 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
     <ElSkeleton v-else-if="loading" :rows="4" animated />
 
     <template v-else-if="campaign">
+      <ElAlert
+        v-if="locked"
+        :title="tr.sendStep.lockedNotice"
+        type="info"
+        show-icon
+        :closable="false"
+        class="audience__alert"
+      />
+
       <div v-if="campaign.name || campaign.brief" class="audience__brief">
         <strong v-if="campaign.name">{{ campaign.name }}</strong>
         <p>{{ campaign.brief }}</p>
@@ -379,8 +400,10 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
             </ElButton>
           </div>
           <div v-else class="audience__buttons">
-            <ElButton @click="regenerate">{{ tr.audienceStep.regenerate }}</ElButton>
-            <ElButton @click="startEditing(segment!.rule)">{{ tr.audienceStep.edit }}</ElButton>
+            <ElButton v-if="!locked" @click="regenerate">{{ tr.audienceStep.regenerate }}</ElButton>
+            <ElButton v-if="!locked" @click="startEditing(segment!.rule)">
+              {{ tr.audienceStep.edit }}
+            </ElButton>
             <ElButton type="primary" @click="toContent">{{ tr.audienceStep.toContent }}</ElButton>
           </div>
         </div>

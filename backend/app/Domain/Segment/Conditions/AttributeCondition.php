@@ -64,10 +64,11 @@ final class AttributeCondition implements ConditionType
         $today = CarbonImmutable::today();
         $now = CarbonImmutable::now();
 
-        // A customer is N years old from their Nth birthday until the day before their (N+1)th.
+        // A customer is N years old from their Nth birthday until the day before their (N+1)th. Going back from
+        // 29 February to a year without it must land on 28 February, not overflow into March.
         if ($condition['field'] === 'age') {
-            $min !== null && $query->where('birth_date', '<=', $today->subYears($min)->toDateString());
-            $max !== null && $query->where('birth_date', '>', $today->subYears($max + 1)->toDateString());
+            $min !== null && $query->where('birth_date', '<=', $today->subYearsNoOverflow($min)->toDateString());
+            $max !== null && $query->where('birth_date', '>', $today->subYearsNoOverflow($max + 1)->toDateString());
 
             return;
         }

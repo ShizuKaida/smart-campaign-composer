@@ -145,11 +145,12 @@ MySQL would also work, but its JSON and partial index support is weaker.
 
 ## D-12: Queue: Redis + Laravel Horizon
 
-**Status:** Accepted · 2026-11-28 · Revised 2026-11-30 (default limit 75, D-83)
+**Status:** Accepted · 2026-11-28 · Revised 2026-11-30 (default limit 50 per channel, even spacing, D-84)
 
 **Decision:** Messages are processed through Redis queues, one queue per channel. Workers are managed with Horizon.
-The limit of at most 100 messages per second per channel is enforced with a Redis-based rate limiter. The limit is
-configurable; its default is 75 messages per second per channel (D-83).
+The limit of at most 100 messages per second per channel is enforced with a Redis-based rate limiter that spaces
+sends evenly. The limit is shared by all campaigns and configurable; its default is 50 messages per second per
+channel, 100 in total (D-84).
 
 **Why:** Laravel's Redis-based rate limiter provides the 100-per-second limit out of the box. Horizon provides a queue
 monitoring screen. A database queue is weaker at high volume and for rate limiting.
@@ -932,6 +933,8 @@ used avoids unused infrastructure (rule 3).
 - Activity profiles: 4 patterns (morning, midday, evening, night owl) with some randomness; about 5% of customers have none.
 - `SEED_CUSTOMERS` sets the customer count; the default is 500 (D-49).
 - `app:seed-if-empty` checks for customers instead of users, so existing databases receive the customer data without being wiped.
+  It seeds in one transaction: an interrupted seed leaves nothing behind, so the next start seeds again instead of
+  skipping a database that has customers but no behavior.
 
 **Why:** Reproducible demos and tests; real cases for the limit check after personalization (D-07); a reserved email
 domain guarantees no real mailbox is ever addressed (D-02); customers without a profile exercise the planner's fallback.
@@ -1181,7 +1184,9 @@ per screen; for example, a table can turn into a list of cards on a narrow scree
 - The product of a `product` link: the latest product the recipient added to the cart and did not buy afterwards;
   otherwise the latest product they viewed and did not buy afterwards. It looks back over the widest time window of the
   rule's behavior conditions (30 days when there is none). When the rule filters categories or products, only those
-  count. Conditions under a `none` group are skipped, because they describe behavior the audience does not have.
+  count, with the segment's own filter code: a product must match all filters of one condition, and each condition
+  counts on its own. Conditions under a `none` group are skipped, because they describe behavior the audience does not
+  have.
 - One class builds the links, so the preview, the approval check and sending get the same link (D-31). The chosen
   product is fixed at approval (D-41, M8).
 - Changing the target needs no rewriting of the texts, because they contain the placeholder; the limits are checked
@@ -1290,13 +1295,23 @@ never writes a URL (D-32).
 
 ## D-82: Content and review screens
 
-**Status:** Accepted · 2026-11-29
+**Status:** Accepted · 2026-11-29 · Revised 2026-11-30 (approval and sending on step 4, D-84)
 
 **Decision:**
-- **Approval waits for M8.** Step 4 is a summary and a final check:
+- **Step 4 before approval** is a summary, a final check and the approval:
   - The summary shows the campaign, the audience counts of the selected channels, the link target and the rule.
   - Each channel's saved content is checked against every recipient and shown for the sample recipient.
-  - "Onayla" is shown disabled with a note. Approving, fixing the recipient list (D-41) and scheduling come together in M8.
+  - The "Onay ve gönderim" card holds the send settings: now or at a date and time, Turkey time, and the quiet hours
+    prefilled from the backend's defaults. Below them the plan shows when sending starts and whether quiet hours
+    moved it.
+  - "Onayla ve zamanla" asks for confirmation. It is enabled only when every channel's check has passed. If approval
+    is blocked, each problem is listed with its channel and field, with a button back to the content step.
+- **Step 4 after approval** shows the sending card:
+  - Progress, message counts per channel and status, the start and last send time, and the sending limit.
+  - It polls every second until the campaign is completed or cancelled (D-14).
+  - "Gönderimi iptal et" asks for confirmation.
+  - The audience and content steps open read-only with a notice. They have no edit, save or generate controls, so
+    opening them never starts a generation.
 - **When content is generated:**
   - "İçeriğe geç" on the audience step opens the content step with `generate=1` when a selected channel has no
     content. The page removes the flag and generates every missing channel in parallel.
@@ -1321,8 +1336,8 @@ never writes a URL (D-32).
 - **Navigation:**
   - The step bar opens the steps the campaign's status allows: content needs an audience, the review needs content
     for every selected channel.
-  - The campaign list opens a campaign at its review step when its content is ready, otherwise at its audience. Opening
-    a campaign therefore never starts a generation.
+  - The campaign list opens a campaign at its review step when its content is ready or it is approved, otherwise at
+    its audience. Opening a campaign therefore never starts a generation.
   - "Kontrole geç" is enabled when every selected channel has saved content and nothing is unsaved.
 - When both channels finish generating at about the same time, the content step reads the campaign again, so the
   slower answer cannot hide the other channel's content.
@@ -1353,6 +1368,7 @@ never writes a URL (D-32).
 - **API:**
   - `POST /v1/sms` with `{to, text, metadata}` and `POST /v1/email` with `{to, subject, preheader, html, metadata}`.
   - An `Idempotency-Key` header is required. A repeated key returns the first answer and stores nothing new (D-18).
+    A key the provider already accepted is answered before any failure is simulated.
   - `GET /v1/messages/{key}` tells whether a message with that key was accepted.
   - Answers: `202` with the provider's ID; `422` for an invalid request or recipient; `429` with `Retry-After`; `503`;
     `500`/`504`.
@@ -1412,14 +1428,113 @@ never writes a URL (D-32).
     measured from inside the Docker network with 40 parallel requests. Its empty health endpoint takes about 118
     requests per second, so the limit is Laravel starting for every request.
   - The sending side (Horizon workers) is long-running and not affected.
-  - The per-channel sending limit (D-12) is configurable, with a default of 75 messages per second. That is within
-    the case's maximum of 100, and tests check that the limit holds.
+  - The per-channel sending limit (D-12) is configurable, with a default of 50 messages per second (D-84). That is
+    within the case's maximum of 100, and tests check that the limit holds.
 
 **Why:**
 - A separate process and database keep the boundary of a real external service.
 - Treating 500 and timeouts as uncertain, settled by a lookup and the idempotency key, is what keeps "the same
   message never reaches the same person twice" true when the provider fails mid-request.
 - Scripted scenarios make every retry path testable and demonstrable, not only probable.
+
+---
+
+## D-84: Approval, scheduling and queued sending
+
+**Status:** Accepted · 2026-11-30 · Revised 2026-11-30 (cancel, quiet hours and uncertain messages after the QA review)
+
+**Decision:**
+- **Scope (M8):**
+  - A single send per campaign. Multiple sends come with P1 (D-08).
+  - Two modes: immediate and scheduled. Sending by usage hours comes with P5 (D-21).
+  - Quiet hours default to 22:00–09:00 Turkey time, and the marketer can change them at approval. Equal start and
+    end mean no quiet hours.
+  - `SendPlanner` moves a start that falls in quiet hours to their end. `POST /api/campaigns/{id}/plan` shows the
+    send time and whether it moved, without storing anything (D-25).
+- **Approval** (`POST /api/campaigns/{id}/approve`) runs in one database transaction with the campaign row locked:
+  - Only a `content_ready` campaign can be approved. Approving an approved campaign returns it unchanged (D-18,
+    layer 4).
+  - The content is checked once more against every recipient. Any text over its limit blocks approval with
+    `approval_blocked`, and nothing is created (D-07).
+  - The recipients and each person's product are fixed in `campaign_recipients` (D-41). One `deliveries` row per
+    message is created with its send time (D-15). Its ID is the provider's idempotency key.
+  - The campaign becomes `scheduled` and is locked. The rule, content and link endpoints answer 409
+    `campaign_locked`; previews still work.
+  - Every change to the rule, content or link locks the campaign row and checks the status again before writing. A
+    change that started before approval and finishes after it, such as a generation still running, is refused with
+    `campaign_locked`. It can neither change what was approved nor move the campaign back to an editable status.
+- **Statuses:**
+  - Campaign: `draft → audience_ready → content_ready → scheduled → sending → completed`, or `cancelled`.
+  - Message: `scheduled → queued → sending → sent`. It can also be `retry_wait`, `failed`, `skipped` (consent
+    withdrawn) or `cancelled`.
+- **Cancelling** (`POST /api/campaigns/{id}/cancel`):
+  - Messages not yet handed to the provider (scheduled, queued, waiting for a retry) are cancelled.
+  - A message whose last attempt was uncertain may already be at the provider, so it is not cancelled blindly. The
+    worker asks the provider right away: if the provider has it, it is `sent`; otherwise it is `cancelled`.
+  - A message being sent at that moment finishes and its outcome is recorded, but it is never sent again. After a 429
+    or a "not sent" it is `cancelled`; after an uncertain answer the provider is asked, as above.
+  - Cancelling again changes nothing.
+- **Sending rate (D-12):**
+  - The default is 50 messages per second per channel, 100 in total. `DELIVERY_RATE_PER_SECOND` changes it, capped
+    at 100.
+  - The limit is shared by all campaigns.
+  - It is enforced in two layers:
+    1. The dispatcher (`deliveries:dispatch`, every second, `FOR UPDATE SKIP LOCKED`, D-43) moves due messages to
+       their channel's queue (`sms`, `email`). It keeps at most one second of the rate waiting in each queue. When
+       the provider is slower than the rate, the rest waits in the database, in order, instead of piling up in Redis.
+    2. Right before the provider call, the worker takes a slot from a Redis limiter that spaces sends evenly (GCRA).
+       At 50 per second a send may start every 20 ms. Redis's own clock is used, so no second ever carries more than
+       the limit and the provider never gets a burst.
+- **Sending one message:**
+  1. The worker loads the message.
+  2. If the last attempt was uncertain, it asks the provider first (D-83). If the provider has the message, it is
+     `sent`, whatever changed since, and nothing else happens. Asking is not a send attempt.
+  3. It decides whether a new send may start. Not for a cancelled campaign (`cancelled`), a withdrawn consent
+     (`skipped`, rule 5) or a text now over its limit (`failed` with `text_too_long`; it is never shortened). If the
+     provider could not say whether it has the message, the message is not closed with a status that could be wrong:
+     the provider is asked again later. This counts as an attempt; without attempts left the message fails as
+     uncertain (D-18).
+  4. It renders the text with the product fixed at approval and the customer's current name (D-31, D-41).
+  5. It takes a send slot. It waits up to 1 s; a longer wait sends the job back to the queue.
+  6. It checks the campaign's quiet hours. If they have begun, for example because the job ran late, the message waits
+     for their end. This is not an attempt.
+  7. It claims the message with a single `UPDATE` from `queued` to `sending` and adds one attempt (D-18, layer 2). The
+     claim fails for a cancelled campaign.
+  8. It calls the provider. If the provider could not say whether it has the message, the message goes out again with
+     the same key, and a provider that has it answers with its first result.
+  9. It records the outcome.
+- **Outcomes and retries (D-18, D-42):**
+
+  | Outcome | What happens |
+  |---|---|
+  | Sent | `sent` |
+  | Rejected | `failed` at once |
+  | 429 | Waits for `Retry-After`; not counted as an attempt |
+  | Not sent or uncertain | `retry_wait`, then about 5 s, 20 s, 1 min, 3 min and 10 min (±20%), plus any `Retry-After` |
+  | 5 attempts used | `failed` |
+
+  - Retries go through the `deliveries` table, not the queue.
+  - Every retry time is moved out of the campaign's quiet hours, so a retry never reaches a person at night.
+  - Asking the provider about an uncertain message may happen during quiet hours, because nothing reaches the person.
+- **Recovery:**
+  - A message in `sending` for more than 120 s is treated as uncertain; its next attempt asks the provider first.
+  - A message in `queued` for more than 300 s is queued again.
+  - Claiming is atomic, so a duplicate job does nothing.
+- **Horizon:** one supervisor per channel queue (`sms`, `email`), with up to 10 workers each.
+- **Progress:** `GET /api/campaigns/{id}/deliveries/summary` gives message counts by status, per channel and in
+  total. The review page polls it every second (D-14).
+
+**Why:**
+- The final check, the fixed recipient list and the message rows are written in one transaction. An approval
+  therefore happens completely or not at all.
+- With even spacing there is no per-second window, so a window that starts mid-second can never see twice the limit.
+- Two layers: the dispatcher keeps the queues short and serves campaigns in order. The limiter right before the call
+  is what holds the limit across every worker.
+- A measured run on the development stack sent a campaign of 707 messages in about 20 seconds:
+  - The mock provider was the bottleneck at about 30 messages per second per channel.
+  - No second went over the limit.
+  - The provider received every message exactly once.
+  - Uncertain attempts were settled by the lookup.
 
 ---
 

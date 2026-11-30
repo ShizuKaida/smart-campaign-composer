@@ -42,6 +42,16 @@ class CampaignResource extends JsonResource
                     'updated_at' => $content->updated_at?->toIso8601String(),
                 ],
             ])->all(),
+            // How the campaign was approved and sent (D-84); null before approval.
+            'sending' => $this->approved_at === null ? null : [
+                'mode' => $this->send_mode?->value,
+                'starts_at' => $this->starts_at?->toIso8601String(),
+                'quiet_start' => $this->quiet_start,
+                'quiet_end' => $this->quiet_end,
+                'approved_at' => $this->approved_at->toIso8601String(),
+                'cancelled_at' => $this->cancelled_at?->toIso8601String(),
+                'completed_at' => $this->completed_at?->toIso8601String(),
+            ],
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

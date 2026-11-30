@@ -144,11 +144,12 @@ MySQL de çalışırdı ama JSON ve kısmi index tarafı daha zayıf.
 
 ## D-12: Kuyruk: Redis + Laravel Horizon
 
-**Durum:** Kabul edildi · 2026-11-28 · Güncellendi 2026-11-30 (varsayılan sınır 75, D-83)
+**Durum:** Kabul edildi · 2026-11-28 · Güncellendi 2026-11-30 (kanal başına varsayılan sınır 50, eşit aralık, D-84)
 
 **Karar:** Gönderimler Redis kuyruğu üzerinden, her kanal için ayrı kuyrukta işlenir. Worker'lar Horizon ile
-yönetilir. Kanal başına saniyede en fazla 100 mesaj sınırı Redis tabanlı rate limiter ile uygulanır. Sınır
-ayarlanabilir; varsayılanı kanal başına saniyede 75 mesajdır (D-83).
+yönetilir. Kanal başına saniyede en fazla 100 mesaj sınırı, gönderimleri eşit aralıklarla dağıtan Redis tabanlı bir
+rate limiter ile uygulanır. Sınır tüm kampanyalar için ortaktır ve ayarlanabilir; varsayılanı kanal başına saniyede
+50, toplamda 100 mesajdır (D-84).
 
 **Neden:** Laravel'in Redis tabanlı rate limiter'ı saniyede 100 sınırını hazır sağlıyor. Horizon kuyruk izleme
 ekranı veriyor. Veritabanı kuyruğu yüksek hacimde ve rate limit'te zayıf kalır.
@@ -928,6 +929,8 @@ yalnızca kullanıldıklarında oluşturulması kullanılmayan altyapıyı önle
 - Kullanım profilleri: 4 kalıp (sabahçı, öğlenci, akşamcı, gece kuşu) ve biraz rastgelelik; müşterilerin yaklaşık %5'inin profili yoktur.
 - Müşteri sayısını `SEED_CUSTOMERS` belirler; varsayılan 500 (D-49).
 - `app:seed-if-empty` kullanıcılar yerine müşterilere bakar; böylece mevcut veritabanları silinmeden müşteri verisini alır.
+  Seed tek bir transaction içinde çalışır: yarıda kesilen bir seed geride hiçbir şey bırakmaz; bir sonraki başlangıç,
+  müşterisi olup davranışı olmayan bir veritabanını atlamak yerine yeniden seed eder.
 
 **Neden:** Tekrarlanabilir demo ve testler; kişiselleştirme sonrası limit kontrolü için gerçek vakalar (D-07); ayrılmış
 email alan adı gerçek bir posta kutusuna asla yazılmamasını garanti eder (D-02); profili olmayan müşteriler planlayıcının
@@ -1179,7 +1182,8 @@ yaygın en dar telefonların genişliği; orada çalışan bir ekran diğerlerin
 
 - `product` linkinin ürünü: alıcının sepete eklediği ve sonrasında satın almadığı en son ürün; yoksa görüntülediği ve
   sonrasında satın almadığı en son ürün. Kuralın davranış koşullarındaki en geniş zaman aralığı kadar geriye bakılır
-  (yoksa 30 gün). Kural kategori ya da ürün filtreliyorsa yalnızca onlar sayılır. `none` grubunun altındaki koşullar
+  (yoksa 30 gün). Kural kategori ya da ürün filtreliyorsa yalnızca onlar sayılır; bunu segmentin kendi filtre kodu
+  belirler: ürün bir koşulun bütün filtrelerine uymalıdır ve her koşul ayrı sayılır. `none` grubunun altındaki koşullar
   atlanır, çünkü kitlenin sahip olmadığı davranışı anlatırlar.
 - Linkleri tek bir sınıf kurar; önizleme, onay kontrolü ve gönderim aynı linki alır (D-31). Seçilen ürün onayda
   sabitlenir (D-41, M8).
@@ -1288,14 +1292,23 @@ yazmaz (D-32).
 
 ## D-82: İçerik ve kontrol ekranları
 
-**Durum:** Kabul edildi · 2026-11-29
+**Durum:** Kabul edildi · 2026-11-29 · Güncellendi 2026-11-30 (4. adımda onay ve gönderim, D-84)
 
 **Karar:**
-- **Onay M8'i bekler.** 4. adım bir özet ve son kontrol ekranıdır:
+- **Onaydan önce 4. adım** bir özet, son kontrol ve onay ekranıdır:
   - Özette kampanya, seçilen kanalların kitle sayıları, link hedefi ve kural görünür.
   - Her kanalın kayıtlı içeriği bütün alıcılara göre kontrol edilir ve örnek alıcı için gösterilir.
-  - "Onayla" bir notla birlikte pasif gösterilir. Onay, alıcı listesinin sabitlenmesi (D-41) ve zamanlama M8'de
-    birlikte gelir.
+  - "Onay ve gönderim" kartı gönderim ayarlarını içerir: hemen ya da Türkiye saatiyle bir tarih ve saatte, ve
+    backend'in varsayılanlarıyla doldurulmuş sessiz saatler. Altındaki plan, gönderimin ne zaman başlayacağını ve
+    sessiz saatlerin onu kaydırıp kaydırmadığını gösterir.
+  - "Onayla ve zamanla" önce onay ister. Yalnızca her kanalın kontrolü geçtiğinde aktiftir. Onay engellenirse her
+    sorun kanalı ve alanıyla listelenir; içerik adımına dönen bir düğme de gösterilir.
+- **Onaydan sonra 4. adım** gönderim kartını gösterir:
+  - İlerleme, kanal ve duruma göre mesaj sayıları, başlangıç ve son gönderim zamanı ve gönderim sınırı.
+  - Kampanya tamamlanana ya da iptal edilene kadar her saniye sorgulanır (D-14).
+  - "Gönderimi iptal et" önce onay ister.
+  - Kitle ve içerik adımları bir uyarıyla salt okunur açılır. Düzenleme, kaydetme ya da üretme düğmeleri yoktur; bu
+    yüzden açılmaları hiçbir zaman üretim başlatmaz.
 - **İçeriğin ne zaman üretildiği:**
   - Kitle adımındaki "İçeriğe geç", seçilen bir kanalın içeriği yoksa içerik adımını `generate=1` ile açar. Sayfa bu
     işareti siler ve eksik bütün kanalları paralel üretir.
@@ -1319,8 +1332,8 @@ yazmaz (D-32).
 - **Gezinme:**
   - Adım çubuğu, kampanyanın durumunun izin verdiği adımları açar: içerik kitle ister, kontrol seçilen her kanalın
     içeriğini ister.
-  - Kampanya listesi, içeriği hazır olan kampanyayı kontrol adımında, diğerlerini kitle adımında açar. Bu yüzden bir
-    kampanyayı açmak hiçbir zaman üretim başlatmaz.
+  - Kampanya listesi, içeriği hazır olan ya da onaylanmış kampanyayı kontrol adımında, diğerlerini kitle adımında
+    açar. Bu yüzden bir kampanyayı açmak hiçbir zaman üretim başlatmaz.
   - "Kontrole geç", seçilen her kanalın kayıtlı içeriği olunca ve kaydedilmemiş değişiklik yokken aktiftir.
 - İki kanal aşağı yukarı aynı anda bittiğinde içerik adımı kampanyayı yeniden okur; böylece geç gelen cevap diğer
   kanalın içeriğini gizleyemez.
@@ -1351,6 +1364,7 @@ yazmaz (D-32).
 - **API:**
   - `POST /v1/sms` ile `{to, text, metadata}` ve `POST /v1/email` ile `{to, subject, preheader, html, metadata}`.
   - `Idempotency-Key` başlığı zorunludur. Tekrarlanan bir anahtar ilk cevabı döner ve yeni bir şey kaydetmez (D-18).
+    Sağlayıcının daha önce kabul ettiği bir anahtar, herhangi bir hata taklit edilmeden önce cevaplanır.
   - `GET /v1/messages/{key}` o anahtarlı bir mesajın kabul edilip edilmediğini söyler.
   - Cevaplar: sağlayıcının kimliğiyle `202`; geçersiz istek ya da alıcı için `422`; `Retry-After` ile `429`; `503`;
     `500`/`504`.
@@ -1413,14 +1427,119 @@ yazmaz (D-32).
     ölçüldüğünde sağlayıcı saniyede yaklaşık 45–50 mesaj alıyor. Boş sağlık ucu saniyede yaklaşık 118 istek alıyor;
     sınır, Laravel'in her istekte yeniden başlaması.
   - Gönderim tarafı (Horizon işçileri) sürekli çalıştığı için etkilenmez.
-  - Kanal başına gönderim sınırı (D-12) ayarlanabilir; varsayılanı saniyede 75 mesajdır. Bu, case'in en fazla 100
-    şartının içindedir ve sınırın tutulduğunu testler doğrular.
+  - Kanal başına gönderim sınırı (D-12) ayarlanabilir; varsayılanı saniyede 50 mesajdır (D-84). Bu, case'in en fazla
+    100 şartının içindedir ve sınırın tutulduğunu testler doğrular.
 
 **Neden:**
 - Ayrı süreç ve veritabanı gerçek bir dış servisin sınırını korur.
 - 500 ve timeout'u belirsiz saymak ve bunu sorgu ile idempotency key'le çözmek, sağlayıcı istek ortasında hata verse
   bile "aynı mesaj aynı kişiye iki kez gitmez" kuralını korur.
 - Sıraya konan senaryolar her tekrar deneme yolunu yalnızca olası değil, test edilebilir ve gösterilebilir kılar.
+
+---
+
+## D-84: Onay, zamanlama ve kuyruklu gönderim
+
+**Durum:** Kabul edildi · 2026-11-30 · Güncellendi 2026-11-30 (QA incelemesinden sonra iptal, sessiz saatler ve belirsiz mesajlar)
+
+**Karar:**
+- **Kapsam (M8):**
+  - Kampanya başına tek gönderim. Çoklu gönderim P1 ile gelir (D-08).
+  - İki mod: hemen ve ileri tarihli. Kullanım saatlerine göre gönderim P5 ile gelir (D-21).
+  - Sessiz saatler varsayılan olarak Türkiye saatiyle 22:00–09:00'dur ve pazarlamacı onay sırasında değiştirebilir.
+    Başlangıç ve bitiş aynıysa sessiz saat uygulanmaz.
+  - `SendPlanner`, sessiz saatlere denk gelen başlangıcı sessiz saatlerin bitişine kaydırır.
+    `POST /api/campaigns/{id}/plan` gönderim zamanını ve kaydırılıp kaydırılmadığını hiçbir şey kaydetmeden gösterir
+    (D-25).
+- **Onay** (`POST /api/campaigns/{id}/approve`), kampanya satırı kilitli olarak tek bir veritabanı transaction'ında
+  çalışır:
+  - Yalnızca `content_ready` durumundaki kampanya onaylanabilir. Onaylanmış bir kampanyayı yeniden onaylamak onu
+    değiştirmeden döndürür (D-18, 4. katman).
+  - İçerik tüm alıcılara karşı bir kez daha kontrol edilir. Sınırı aşan herhangi bir metin onayı
+    `approval_blocked` ile durdurur ve hiçbir şey oluşturulmaz (D-07).
+  - Alıcılar ve her kişinin ürünü `campaign_recipients` tablosunda sabitlenir (D-41). Her mesaj için gönderim zamanıyla
+    birlikte bir `deliveries` satırı oluşturulur (D-15). Bu satırın ID'si sağlayıcının idempotency key'idir.
+  - Kampanya `scheduled` olur ve kilitlenir. Kural, içerik ve link uçları 409 `campaign_locked` döner; önizlemeler
+    çalışmaya devam eder.
+  - Kural, içerik ya da linkteki her değişiklik, yazmadan önce kampanya satırını kilitler ve durumu yeniden kontrol
+    eder. Onaydan önce başlayıp onaydan sonra biten bir değişiklik, örneğin hâlâ süren bir üretim, `campaign_locked`
+    ile reddedilir. Bu değişiklik onaylanan içeriği değiştiremez, kampanyayı düzenlenebilir bir duruma da geri
+    döndüremez.
+- **Durumlar:**
+  - Kampanya: `draft → audience_ready → content_ready → scheduled → sending → completed` ya da `cancelled`.
+  - Mesaj: `scheduled → queued → sending → sent`. Ayrıca `retry_wait`, `failed`, `skipped` (izin geri çekildi) ya da
+    `cancelled` olabilir.
+- **İptal** (`POST /api/campaigns/{id}/cancel`):
+  - Henüz sağlayıcıya iletilmemiş mesajlar (zamanı bekleyen, kuyrukta olan, yeniden denemeyi bekleyen) iptal edilir.
+  - Son denemesi belirsiz olan mesaj sağlayıcıya ulaşmış olabilir; bu yüzden körü körüne iptal edilmez. İşçi hemen
+    sağlayıcıya sorar: sağlayıcıda varsa `sent`, yoksa `cancelled` olur.
+  - O anda gönderilmekte olan mesaj tamamlanır ve sonucu kaydedilir, ama asla yeniden gönderilmez. 429 ya da
+    "gönderilmedi" cevabından sonra `cancelled` olur; belirsiz bir cevaptan sonra yukarıdaki gibi sağlayıcıya sorulur.
+  - Yeniden iptal etmek hiçbir şeyi değiştirmez.
+- **Gönderim hızı (D-12):**
+  - Varsayılan, kanal başına saniyede 50, toplamda 100 mesajdır. `DELIVERY_RATE_PER_SECOND` ile değiştirilebilir; en
+    fazla 100'dür.
+  - Sınır tüm kampanyalar için ortaktır.
+  - İki katmanda uygulanır:
+    1. Dispatcher (`deliveries:dispatch`, her saniye, `FOR UPDATE SKIP LOCKED`, D-43) zamanı gelen mesajları kanalın
+       kuyruğuna (`sms`, `email`) taşır. Her kuyrukta en fazla bir saniyelik iş bekletir. Sağlayıcı hızdan yavaş
+       kaldığında geri kalanı Redis'te birikmek yerine sırasıyla veritabanında bekler.
+    2. İşçi, sağlayıcıyı çağırmadan hemen önce gönderimleri eşit aralıklarla dağıtan bir Redis limiter'dan (GCRA) yer
+       alır. Saniyede 50'de her 20 ms'de bir gönderim başlayabilir. Redis'in kendi saati kullanılır; bu sayede hiçbir
+       saniye sınırı aşmaz ve sağlayıcıya ani yığılma gitmez.
+- **Bir mesajın gönderimi:**
+  1. İşçi mesajı yükler.
+  2. Son deneme belirsizse önce sağlayıcıya sorar (D-83). Mesaj sağlayıcıdaysa o arada ne değişmiş olursa olsun `sent`
+     olur ve başka bir şey yapılmaz. Sormak bir gönderim denemesi sayılmaz.
+  3. Yeni bir gönderimin başlayıp başlayamayacağına karar verir. Kampanya iptal edildiyse (`cancelled`), izin geri
+     çekildiyse (`skipped`, kural 5) ya da metin artık sınırı aşıyorsa (`text_too_long` ile `failed`; asla
+     kısaltılmaz) başlamaz. Sağlayıcı mesajın kendisinde olup olmadığını söyleyemediyse mesaj yanlış olabilecek bir
+     durumla kapatılmaz; sağlayıcıya daha sonra yeniden sorulur. Bu bir deneme sayılır; deneme hakkı kalmayınca mesaj
+     belirsiz olarak başarısız olur (D-18).
+  4. Metni onayda sabitlenen ürün ve müşterinin güncel adıyla oluşturur (D-31, D-41).
+  5. Gönderim sırası alır. En fazla 1 sn bekler; daha uzun bir bekleme işi kuyruğa geri gönderir.
+  6. Kampanyanın sessiz saatlerini kontrol eder. Sessiz saatler başladıysa, örneğin iş geç çalıştığı için, mesaj
+     bitişlerini bekler. Bu bir deneme sayılmaz.
+  7. Mesajı tek bir `UPDATE` ile `queued` durumundan `sending` durumuna alır ve deneme sayısını bir artırır (D-18,
+     2. katman). İptal edilmiş bir kampanyanın mesajı alınamaz.
+  8. Sağlayıcıyı çağırır. Sağlayıcı mesajın kendisinde olup olmadığını söyleyemediyse mesaj aynı anahtarla yeniden
+     gönderilir; mesaj sağlayıcıdaysa sağlayıcı ilk cevabını döner.
+  9. Sonucu kaydeder.
+- **Sonuçlar ve yeniden denemeler (D-18, D-42):**
+
+  | Sonuç | Ne olur |
+  |---|---|
+  | Gönderildi | `sent` |
+  | Reddedildi | Hemen `failed` |
+  | 429 | `Retry-After` kadar bekler; deneme sayılmaz |
+  | Gönderilmedi ya da belirsiz | `retry_wait`, ardından yaklaşık 5 sn, 20 sn, 1 dk, 3 dk ve 10 dk (±%20), varsa `Retry-After` eklenerek |
+  | 5 deneme kullanıldı | `failed` |
+
+  - Yeniden denemeler kuyruk üzerinden değil, `deliveries` tablosu üzerinden yürür.
+  - Her yeniden deneme zamanı kampanyanın sessiz saatlerinin dışına kaydırılır; böylece bir yeniden deneme kişiye asla
+    gece ulaşmaz.
+  - Belirsiz bir mesajı sağlayıcıya sormak sessiz saatlerde de yapılabilir, çünkü kişiye hiçbir şey ulaşmaz.
+- **Kurtarma:**
+  - 120 sn'den uzun süre `sending` durumunda kalan mesaj belirsiz sayılır; bir sonraki denemesi önce sağlayıcıya
+    sorar.
+  - 300 sn'den uzun süre `queued` durumunda kalan mesaj yeniden kuyruğa alınır.
+  - Mesajı alma işlemi atomik olduğu için yinelenen bir iş hiçbir şey yapmaz.
+- **Horizon:** Her kanal kuyruğu (`sms`, `email`) için en fazla 10 işçili ayrı bir supervisor.
+- **İlerleme:** `GET /api/campaigns/{id}/deliveries/summary` mesaj sayılarını duruma göre, kanal bazında ve toplamda
+  verir. Kontrol sayfası bunu her saniye sorgular (D-14).
+
+**Neden:**
+- Son kontrol, sabitlenen alıcı listesi ve mesaj satırları tek transaction'da yazılır. Bu yüzden bir onay ya
+  tamamen gerçekleşir ya da hiç gerçekleşmez.
+- Eşit aralıkta saniyelik bir pencere yoktur; saniyenin ortasında başlayan bir pencere bile sınırın iki katını
+  göremez.
+- İki katman: dispatcher kuyrukları kısa tutar ve kampanyaları sırasıyla işler. Çağrıdan hemen önceki limiter,
+  sınırı tüm işçiler genelinde asıl tutan katmandır.
+- Geliştirme ortamında ölçülen bir denemede 707 mesajlık bir kampanya yaklaşık 20 saniyede gönderildi:
+  - Darboğaz, kanal başına saniyede yaklaşık 30 mesajla sahte sağlayıcıydı.
+  - Hiçbir saniye sınırı aşmadı.
+  - Sağlayıcı her mesajı tam bir kez aldı.
+  - Belirsiz denemeler sorgu ile çözüldü.
 
 ---
 

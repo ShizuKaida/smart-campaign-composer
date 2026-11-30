@@ -22,13 +22,33 @@ final class ContentCheck
      */
     public function run(Campaign $campaign, Channel $channel, array $fields): ContentCheckResult
     {
+        return $this->measure($channel, $fields, $this->recipients->each($campaign, $channel));
+    }
+
+    /**
+     * The same check for one recipient, right before their message is sent: a name that changed after approval could
+     * push the text over the limit (D-41).
+     *
+     * @param  array<string, mixed>  $fields
+     */
+    public function forRecipient(Channel $channel, array $fields, Recipient $recipient): ContentCheckResult
+    {
+        return $this->measure($channel, $fields, [$recipient]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $fields
+     * @param  iterable<Recipient>  $recipients
+     */
+    private function measure(Channel $channel, array $fields, iterable $recipients): ContentCheckResult
+    {
         $limits = $this->fields->recipientLimits($channel);
         $over = array_fill_keys(array_keys($limits), 0);
         $longest = array_fill_keys(array_keys($limits), 0);
         $count = 0;
         $sample = null;
 
-        foreach ($this->recipients->each($campaign, $channel) as $recipient) {
+        foreach ($recipients as $recipient) {
             $count++;
 
             if ($sample === null || $recipient->nameLength() > $sample->nameLength()) {

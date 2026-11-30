@@ -9,6 +9,7 @@ import type { Campaign, Channel } from '@/api/types'
 import CampaignSteps from '@/components/CampaignSteps.vue'
 import CampaignLinkCard from '@/components/content/CampaignLinkCard.vue'
 import ChannelContent from '@/components/content/ChannelContent.vue'
+import { isLocked } from '@/campaign/steps'
 import { errorMessage } from '@/locale/messages'
 import { tr } from '@/locale/tr'
 import { useCatalogStore } from '@/stores/catalog'
@@ -27,7 +28,10 @@ const linkVersion = ref(0)
 const unsaved = reactive<Record<Channel, boolean>>({ sms: false, email: false })
 
 const anyUnsaved = computed(() => unsaved.sms || unsaved.email)
-const canReview = computed(() => campaign.value?.status === 'content_ready' && !anyUnsaved.value)
+const locked = computed(() => campaign.value !== null && isLocked(campaign.value.status))
+const canReview = computed(
+  () => (campaign.value?.status === 'content_ready' || locked.value) && !anyUnsaved.value,
+)
 
 async function load() {
   loading.value = true
@@ -45,7 +49,8 @@ async function load() {
   }
 
   if (route.query.generate === '1') {
-    autoStart.value = true
+    // An approved campaign never generates (D-84).
+    autoStart.value = !locked.value
     // Drop the flag, so a page refresh does not generate again.
     await router.replace({ name: 'campaign-content', params: { id: props.id }, query: {} })
   }
@@ -121,6 +126,15 @@ onMounted(load)
     </ElAlert>
 
     <template v-else-if="campaign && catalogStore.catalog">
+      <ElAlert
+        v-if="locked"
+        :title="tr.sendStep.lockedNotice"
+        type="info"
+        show-icon
+        :closable="false"
+        class="content__notice"
+      />
+
       <ChannelContent
         v-for="channel in campaign.channels"
         :key="channel"
@@ -129,6 +143,7 @@ onMounted(load)
         :catalog="catalogStore.catalog"
         :link-version="linkVersion"
         :auto-start="autoStart"
+        :readonly="locked"
         @update:campaign="channelUpdated"
         @dirty="(value: boolean) => (unsaved[channel] = value)"
       />
@@ -136,6 +151,7 @@ onMounted(load)
       <CampaignLinkCard
         :campaign="campaign"
         :catalog="catalogStore.catalog"
+        :readonly="locked"
         @update:campaign="saveLink"
       />
 
@@ -154,6 +170,10 @@ onMounted(load)
 </template>
 
 <style scoped>
+.content__notice {
+  margin-bottom: 16px;
+}
+
 /* The way on stays at the bottom of the screen while the content is long. */
 .content__bar {
   position: sticky;

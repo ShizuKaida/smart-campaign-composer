@@ -210,6 +210,28 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+        // One queue per channel (D-12). Attempts are counted in the database (D-18), so the job decides how long it
+        // keeps retrying (SendDelivery::retryUntil).
+        'sms' => [
+            'connection' => 'redis',
+            'queue' => ['sms'],
+            'balance' => 'simple',
+            'maxProcesses' => 10,
+            'memory' => 128,
+            'tries' => 0,
+            'timeout' => 60,
+            'nice' => 0,
+        ],
+        'email' => [
+            'connection' => 'redis',
+            'queue' => ['email'],
+            'balance' => 'simple',
+            'maxProcesses' => 10,
+            'memory' => 128,
+            'tries' => 0,
+            'timeout' => 60,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [
@@ -219,12 +241,16 @@ return [
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],
+            'sms' => [],
+            'email' => [],
         ],
 
         'local' => [
             'supervisor-1' => [
                 'maxProcesses' => 3,
             ],
+            'sms' => [],
+            'email' => [],
         ],
     ],
 

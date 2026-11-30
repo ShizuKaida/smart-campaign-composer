@@ -6,6 +6,7 @@ use App\Domain\Content\ContentCheck;
 use App\Domain\Content\ContentValidator;
 use App\Domain\Content\Links\LinkTarget;
 use App\Domain\Content\MessageRenderer;
+use App\Domain\Delivery\SendOutcome;
 use App\Domain\Generation\ContentGeneration;
 use App\Domain\Generation\ContentGenerator;
 use App\Domain\Generation\GenerationEvent;
@@ -17,12 +18,15 @@ use App\Domain\Segment\ValidationResult;
 use App\Enums\CampaignStatus;
 use App\Enums\Channel;
 use App\Enums\ContentSource;
+use App\Enums\DeliveryStatus;
 use App\Enums\RuleSource;
 use App\Models\Campaign;
 use App\Models\CampaignContent;
 use App\Models\CampaignWave;
 use App\Models\User;
+use Closure;
 use Generator;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Campaign lifecycle operations (D-50). Controllers only translate HTTP to these calls (rule 3).
@@ -62,16 +66,18 @@ final class CampaignService
         $generation = $this->segmentGenerator->generate($campaign);
 
         if ($generation->isSuccessful()) {
-            $campaign->update([
-                'segment_rule' => $generation->rule,
-                'segment_rule_source' => RuleSource::Llm,
-                'segment_assumptions' => $generation->assumptions,
-                'segment_generated_by' => $generation->driver,
-                'link_type' => $generation->link->type,
-                'link_category' => $generation->link->category,
-                'link_url' => null,
-            ]);
-            $this->refreshStatus($campaign);
+            $this->whileEditable($campaign, function () use ($campaign, $generation) {
+                $campaign->update([
+                    'segment_rule' => $generation->rule,
+                    'segment_rule_source' => RuleSource::Llm,
+                    'segment_assumptions' => $generation->assumptions,
+                    'segment_generated_by' => $generation->driver,
+                    'link_type' => $generation->link->type,
+                    'link_category' => $generation->link->category,
+                    'link_url' => null,
+                ]);
+                $this->refreshStatus($campaign);
+            });
         }
 
         return $generation;
@@ -87,11 +93,13 @@ final class CampaignService
         $result = $this->ruleValidator->validate($rule);
 
         if ($result->isValid()) {
-            $campaign->update([
-                'segment_rule' => $result->rule(),
-                'segment_rule_source' => RuleSource::Manual,
-            ]);
-            $this->refreshStatus($campaign);
+            $this->whileEditable($campaign, function () use ($campaign, $result) {
+                $campaign->update([
+                    'segment_rule' => $result->rule(),
+                    'segment_rule_source' => RuleSource::Manual,
+                ]);
+                $this->refreshStatus($campaign);
+            });
         }
 
         return $result;
@@ -103,11 +111,11 @@ final class CampaignService
      */
     public function updateLink(Campaign $campaign, LinkTarget $target): void
     {
-        $campaign->update([
+        $this->whileEditable($campaign, fn () => $campaign->update([
             'link_type' => $target->type,
             'link_category' => $target->category,
             'link_url' => $target->url,
-        ]);
+        ]));
     }
 
     /**
@@ -153,6 +161,74 @@ final class CampaignService
         return [];
     }
 
+    /**
+     * Stops a scheduled or sending campaign (D-84): messages not yet handed to the provider are cancelled; one being
+     * sent right now finishes and is recorded, but is not sent again. Cancelling again changes nothing.
+     *
+     * @throws CampaignBlocked
+     */
+    public function cancel(Campaign $campaign): Campaign
+    {
+        return DB::transaction(function () use ($campaign) {
+            $locked = Campaign::query()->whereKey($campaign->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === CampaignStatus::Cancelled || $locked->status === CampaignStatus::Completed) {
+                return $locked;
+            }
+
+            if ($locked->status !== CampaignStatus::Scheduled && $locked->status !== CampaignStatus::Sending) {
+                throw new CampaignBlocked('campaign_not_cancellable', ['status' => $locked->status->value], 409);
+            }
+
+            $pending = fn () => $locked->deliveries()
+                ->whereIn('status', [DeliveryStatus::Scheduled, DeliveryStatus::Queued, DeliveryStatus::RetryWait]);
+            $uncertain = SendOutcome::Uncertain->value;
+
+            $pending()
+                ->where(fn ($query) => $query->whereNull('last_outcome')->orWhere('last_outcome', '!=', $uncertain))
+                ->update(['status' => DeliveryStatus::Cancelled]);
+
+            // The provider may already have these. They are not sent again; the worker asks the provider now and
+            // closes them as sent or cancelled (D-84).
+            $pending()
+                ->where('last_outcome', $uncertain)
+                ->where('status', '!=', DeliveryStatus::Queued)
+                ->update(['next_attempt_at' => now()]);
+
+            $locked->update(['status' => CampaignStatus::Cancelled, 'cancelled_at' => now()]);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * How many messages are in each status, per channel and in total, for the sending card (D-14).
+     *
+     * @return array{total: int, statuses: array<string, int>, channels: array<string, array<string, int>>}
+     */
+    public function deliverySummary(Campaign $campaign): array
+    {
+        $statuses = array_fill_keys(array_map(fn (DeliveryStatus $status) => $status->value, DeliveryStatus::cases()), 0);
+        $summary = ['total' => 0, 'statuses' => $statuses, 'channels' => []];
+
+        foreach ($campaign->selectedChannels() as $channel) {
+            $summary['channels'][$channel->value] = $statuses;
+        }
+
+        $rows = $campaign->deliveries()->toBase()
+            ->selectRaw('channel, status, count(*) as count')
+            ->groupBy('channel', 'status')
+            ->get();
+
+        foreach ($rows as $row) {
+            $summary['total'] += $row->count;
+            $summary['statuses'][$row->status] += $row->count;
+            $summary['channels'][$row->channel][$row->status] = (int) $row->count;
+        }
+
+        return $summary;
+    }
+
     public function content(Campaign $campaign, Channel $channel): ?CampaignContent
     {
         return $campaign->contents()->where('channel', $channel->value)->first();
@@ -163,20 +239,40 @@ final class CampaignService
      */
     private function storeContent(Campaign $campaign, Channel $channel, array $fields, ContentSource $source, ?string $driver): void
     {
-        $wave = $this->firstWave($campaign);
+        $this->whileEditable($campaign, function () use ($campaign, $channel, $fields, $source, $driver) {
+            CampaignContent::query()->updateOrCreate(
+                ['campaign_wave_id' => $this->firstWave($campaign)->id, 'channel' => $channel->value],
+                [
+                    'campaign_id' => $campaign->id,
+                    'fields' => $fields,
+                    'source' => $source,
+                    'generated_by' => $driver,
+                    'template_version' => $this->renderer->templateVersion($channel),
+                ],
+            );
 
-        CampaignContent::query()->updateOrCreate(
-            ['campaign_wave_id' => $wave->id, 'channel' => $channel->value],
-            [
-                'campaign_id' => $campaign->id,
-                'fields' => $fields,
-                'source' => $source,
-                'generated_by' => $driver,
-                'template_version' => $this->renderer->templateVersion($channel),
-            ],
-        );
+            $this->refreshStatus($campaign);
+        });
+    }
 
-        $this->refreshStatus($campaign);
+    /**
+     * Changes the rule, content or link only while the campaign is not approved (D-84). The campaign row is locked, so
+     * an approval cannot happen in between, and a change that arrives after approval, such as a generation that was
+     * still running, is refused instead of unlocking the campaign.
+     *
+     * @throws CampaignBlocked
+     */
+    private function whileEditable(Campaign $campaign, Closure $change): void
+    {
+        DB::transaction(function () use ($campaign, $change) {
+            $current = Campaign::query()->whereKey($campaign->id)->lockForUpdate()->firstOrFail();
+
+            if ($current->isLocked()) {
+                throw new CampaignBlocked('campaign_locked', ['status' => $current->status->value], 409);
+            }
+
+            $change();
+        });
     }
 
     /**

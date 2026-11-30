@@ -12,13 +12,18 @@ import { catalog, makeCampaign, simpleRule } from '@/components/segment/__tests_
 const mocks = vi.hoisted(() => ({
   get: vi.fn<(id: string) => Promise<{ data: Campaign }>>(),
   generateSegment: vi.fn<(id: string) => Promise<{ data: Campaign }>>(),
+  updateSegment: vi.fn<(id: string, rule: SegmentRule) => Promise<{ data: Campaign }>>(),
   preview:
     vi.fn<(rule: SegmentRule) => Promise<{ data: { rule: SegmentRule; audience: Audience } }>>(),
   catalog: vi.fn<() => Promise<{ data: Catalog }>>(),
 }))
 
 vi.mock('@/api/endpoints', () => ({
-  campaignApi: { get: mocks.get, generateSegment: mocks.generateSegment },
+  campaignApi: {
+    get: mocks.get,
+    generateSegment: mocks.generateSegment,
+    updateSegment: mocks.updateSegment,
+  },
   catalogApi: { get: mocks.catalog },
   segmentApi: { preview: mocks.preview },
 }))
@@ -65,6 +70,7 @@ describe('CampaignAudienceView', () => {
     setActivePinia(createPinia())
     mocks.get.mockReset().mockResolvedValue({ data: makeCampaign(null) })
     mocks.generateSegment.mockReset()
+    mocks.updateSegment.mockReset()
     mocks.preview.mockReset()
     mocks.catalog.mockReset().mockResolvedValue({ data: catalog })
   })
@@ -104,6 +110,19 @@ describe('CampaignAudienceView', () => {
 
     expect(router.currentRoute.value.name).toBe('campaign-content')
     expect(router.currentRoute.value.query.generate).toBeUndefined()
+  })
+
+  it('shows an approved campaign read-only and never generates', async () => {
+    mocks.get.mockResolvedValue({ data: { ...generated, status: 'scheduled' } })
+
+    const { wrapper } = await mountView()
+    const buttons = wrapper.findAll('button').map((item) => item.text())
+
+    expect(mocks.generateSegment).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Bu kampanya onaylandı')
+    expect(wrapper.text()).toContain('Yaş: en az 18')
+    expect(buttons).not.toContain('Kuralı düzenle')
+    expect(buttons).not.toContain('Yeniden üret')
   })
 
   it('generates the rule once and shows it as sentences', async () => {
@@ -166,6 +185,68 @@ describe('CampaignAudienceView', () => {
     expect(wrapper.text()).toContain('Kural geçerli olduğunda kitle burada hesaplanır.')
     expect(wrapper.text()).not.toContain('120')
     expect(button('Kaydet').attributes('disabled')).toBeDefined()
+
+    vi.useRealTimers()
+  })
+
+  it('does not let an answer for an earlier rule enable saving', async () => {
+    vi.useFakeTimers()
+    mocks.get.mockResolvedValue({ data: generated })
+    let answer!: (value: { data: { rule: SegmentRule; audience: Audience } }) => void
+    mocks.preview.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+
+    const { wrapper } = await mountView('/campaigns/c1/audience')
+    const button = (text: string) => wrapper.findAll('button').find((b) => b.text() === text)!
+    await button('Kuralı düzenle').trigger('click')
+    const editor = wrapper.findComponent(RuleEditor)
+
+    editor.vm.$emit('update:rule', { ...simpleRule, match: 'any' })
+    await vi.advanceTimersByTimeAsync(400)
+    expect(mocks.preview).toHaveBeenCalledOnce()
+
+    editor.vm.$emit('update:rule', { ...simpleRule, match: 'none' })
+    answer({ data: { rule: simpleRule, audience: { total: 5, sms: 5, email: 5 } } })
+    await flushPromises()
+
+    expect(button('Kaydet').attributes('disabled')).toBeDefined()
+
+    vi.useRealTimers()
+  })
+
+  it('keeps a rule changed while it was being saved open as an unsaved change', async () => {
+    vi.useFakeTimers()
+    mocks.get.mockResolvedValue({ data: generated })
+    mocks.preview.mockImplementation((rule) =>
+      Promise.resolve({ data: { rule, audience: { total: 5, sms: 5, email: 5 } } }),
+    )
+    let saved!: (value: { data: Campaign }) => void
+    mocks.updateSegment.mockReturnValue(
+      new Promise((resolve) => {
+        saved = resolve
+      }),
+    )
+
+    const { wrapper } = await mountView('/campaigns/c1/audience')
+    const button = (text: string) => wrapper.findAll('button').find((b) => b.text() === text)!
+    await button('Kuralı düzenle').trigger('click')
+    const first: SegmentRule = { ...simpleRule, match: 'any' }
+    const newer: SegmentRule = { ...simpleRule, match: 'none' }
+
+    wrapper.findComponent(RuleEditor).vm.$emit('update:rule', first)
+    await vi.advanceTimersByTimeAsync(400)
+    await flushPromises()
+    await button('Kaydet').trigger('click')
+    expect(mocks.updateSegment).toHaveBeenCalledWith('c1', first)
+
+    wrapper.findComponent(RuleEditor).vm.$emit('update:rule', newer)
+    saved({ data: makeCampaign({ ...generated.segment!, rule: first }) })
+    await flushPromises()
+
+    expect(wrapper.findComponent(RuleEditor).props('rule')).toEqual(newer)
 
     vi.useRealTimers()
   })

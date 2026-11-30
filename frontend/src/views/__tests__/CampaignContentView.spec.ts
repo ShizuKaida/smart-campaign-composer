@@ -161,6 +161,21 @@ describe('CampaignContentView', () => {
     )
   })
 
+  it('shows an approved campaign read-only and never generates or saves', async () => {
+    const locked: Campaign = { ...withContent('Merhaba {{first_name}}'), status: 'sending' }
+
+    const { wrapper } = await mountView('/campaigns/c1/content?generate=1', locked)
+    const buttons = wrapper.findAll('button').map((item) => item.text())
+
+    expect(mocks.generate).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Bu kampanya onaylandı')
+    expect(wrapper.find('textarea').attributes('readonly')).toBeDefined()
+    expect(buttons).not.toContain('Kaydet')
+    expect(buttons).not.toContain('Linki kaydet')
+    expect(buttons).not.toContain('Yeniden üret')
+    expect(buttons).toContain('Kontrole geç')
+  })
+
   it('reads the campaign again after a channel finishes, so parallel answers do not hide each other', async () => {
     const both: Campaign = { ...makeCampaign(segment), channels: ['sms', 'email'] }
     const email: CampaignContent<EmailFields> = {

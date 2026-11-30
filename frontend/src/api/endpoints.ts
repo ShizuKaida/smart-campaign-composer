@@ -9,10 +9,13 @@ import type {
   Catalog,
   Channel,
   ContentPreview,
+  DeliverySummary,
   EmailFields,
   EmailMessage,
   Paginated,
   SegmentRule,
+  SendPlan,
+  SendSettings,
   SmsFields,
   SmsMessage,
   User,
@@ -54,6 +57,23 @@ export const campaignApi = {
   /** Changes the page {{link}} opens (D-79); `url` only for a custom link, `category` only for a category link. */
   updateLink: (id: string, link: CampaignLink) =>
     http.put<{ data: Campaign }>(`/api/campaigns/${id}/link`, link),
+}
+
+/** Approval and sending (D-84). */
+export const sendApi = {
+  /** When the messages would go out with these settings; nothing is stored. */
+  plan: (id: string, settings: SendSettings) =>
+    http.post<{ data: SendPlan }>(`/api/campaigns/${id}/plan`, settings),
+  /**
+   * Final check, recipients and messages fixed, campaign locked. Over-limit texts come back as `approval_blocked`
+   * with the problems in `params.errors`. Approving again returns the campaign unchanged.
+   */
+  approve: (id: string, settings: SendSettings) =>
+    http.post<{ data: Campaign }>(`/api/campaigns/${id}/approve`, settings),
+  /** Stops messages not yet handed to the provider. */
+  cancel: (id: string) => http.post<{ data: Campaign }>(`/api/campaigns/${id}/cancel`),
+  summary: (id: string) =>
+    http.get<{ data: DeliverySummary }>(`/api/campaigns/${id}/deliveries/summary`),
 }
 
 export const contentApi = {

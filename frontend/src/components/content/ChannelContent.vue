@@ -34,6 +34,8 @@ const props = defineProps<{
   linkVersion: number
   /** Generate right away when the channel has no content yet ("İçeriğe geç"). */
   autoStart: boolean
+  /** Approved campaign: show the content and its check, but never generate, regenerate or save (D-84). */
+  readonly?: boolean
 }>()
 const emit = defineEmits<{ 'update:campaign': [campaign: Campaign]; dirty: [dirty: boolean] }>()
 
@@ -70,6 +72,8 @@ const generationError = computed(() => generation.state.error)
 
 function schedule(delay = PREVIEW_DELAY_MS) {
   clearTimeout(timer)
+  // An answer still on its way belongs to earlier fields; it must not mark these valid.
+  checkRun++
 
   if (working.value === null) {
     checking.value = false
@@ -120,13 +124,19 @@ async function check() {
   }
 }
 
-/** Takes a campaign the server returned (after generating or saving) as the new saved state. */
-function adopt(campaign: Campaign) {
+/**
+ * Takes a campaign the server returned (after generating or saving) as the new saved state. Text typed while the
+ * request ran is kept: it stays an unsaved change against what was just saved.
+ */
+function adopt(campaign: Campaign, keepEdits = false) {
   emit('update:campaign', campaign)
-  working.value = campaign.contents[props.channel]?.fields ?? working.value
-  checkProblems.value = []
   saveError.value = null
   generation.reset()
+
+  if (!keepEdits) {
+    working.value = campaign.contents[props.channel]?.fields ?? working.value
+    checkProblems.value = []
+  }
 }
 
 async function run() {
@@ -170,7 +180,10 @@ async function regenerate() {
 }
 
 async function save() {
-  if (working.value === null) {
+  // The working copy is only replaced, never changed in place, so a new object means it was edited meanwhile.
+  const fields = working.value
+
+  if (fields === null) {
     return
   }
 
@@ -178,11 +191,13 @@ async function save() {
   saveError.value = null
 
   try {
-    adopt((await contentApi.update(props.campaign.id, props.channel, working.value)).data)
+    const campaign = (await contentApi.update(props.campaign.id, props.channel, fields)).data
+    adopt(campaign, working.value !== fields)
   } catch (e) {
     const apiError = toApiError(e)
 
-    if (apiError.code === 'invalid_content') {
+    // Problems of the saved fields only describe what is on screen when nothing was typed meanwhile.
+    if (apiError.code === 'invalid_content' && working.value === fields) {
       checkProblems.value = (apiError.params.errors as RuleProblem[] | undefined) ?? []
       checkValid.value = false
     }
@@ -208,7 +223,7 @@ watch(
 watch(dirty, (value) => emit('dirty', value), { immediate: true })
 
 onMounted(() => {
-  if (props.autoStart && saved.value === undefined) {
+  if (props.autoStart && saved.value === undefined && !props.readonly) {
     void run()
   } else {
     schedule(0)
@@ -288,6 +303,7 @@ onBeforeUnmount(() => clearTimeout(timer))
           :preview="smsPreview"
           :all-problems="checkProblems"
           :checking="checking"
+          :readonly="readonly"
           @update:fields="(fields) => (working = fields)"
         />
         <EmailFieldsEditor
@@ -298,6 +314,7 @@ onBeforeUnmount(() => clearTimeout(timer))
           :preview="emailPreview"
           :all-problems="checkProblems"
           :checking="checking"
+          :readonly="readonly"
           @update:fields="(fields) => (working = fields)"
         />
 
@@ -310,7 +327,7 @@ onBeforeUnmount(() => clearTimeout(timer))
           class="channel__alert"
         />
 
-        <div class="channel__actions">
+        <div v-if="!readonly" class="channel__actions">
           <span v-if="dirty" class="channel__muted">{{ tr.contentStep.unsavedChanges }}</span>
           <div class="channel__buttons">
             <ElButton @click="regenerate">{{ tr.contentStep.regenerate }}</ElButton>
@@ -324,7 +341,9 @@ onBeforeUnmount(() => clearTimeout(timer))
 
       <div v-else class="channel__empty">
         <p class="channel__muted">{{ tr.contentStep.noContent }}</p>
-        <ElButton type="primary" @click="run">{{ tr.contentStep.generate }}</ElButton>
+        <ElButton v-if="!readonly" type="primary" @click="run">{{
+          tr.contentStep.generate
+        }}</ElButton>
       </div>
     </template>
   </ElCard>

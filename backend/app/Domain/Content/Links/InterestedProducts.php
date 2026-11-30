@@ -2,6 +2,7 @@
 
 namespace App\Domain\Content\Links;
 
+use App\Domain\Segment\Conditions\ProductFilters;
 use App\Domain\Segment\Conditions\Window;
 use App\Enums\CustomerEventType;
 use Illuminate\Database\Query\Builder;
@@ -13,6 +14,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class InterestedProducts
 {
+    public function __construct(private readonly ProductFilters $productFilters) {}
+
     /**
      * @param  list<int>  $customerIds
      * @return array<int, int> customer ID => product ID
@@ -59,15 +62,14 @@ final class InterestedProducts
             ->get();
     }
 
+    /**
+     * The segment's own filter code decides what matches, so a link never opens a product the rule filtered out.
+     */
     private function matchingProducts(Builder $query, ProductInterest $interest): void
     {
         $query->where(function (Builder $products) use ($interest) {
-            if ($interest->productIds !== []) {
-                $products->orWhereIn('event.product_id', $interest->productIds);
-            }
-
-            if ($interest->categories !== []) {
-                $products->orWhereIn('event.product_id', DB::table('products')->select('id')->whereIn('category', $interest->categories));
+            foreach ($interest->filters as $filters) {
+                $products->orWhere(fn (Builder $set) => $this->productFilters->apply($set, 'event.product_id', $filters));
             }
         });
     }

@@ -2,7 +2,15 @@
 
 export type Channel = 'sms' | 'email'
 
-export type CampaignStatus = 'draft' | 'audience_ready' | 'content_ready'
+/** After approval (`scheduled` and later) the rule, content and link are locked (D-84). */
+export type CampaignStatus =
+  'draft' | 'audience_ready' | 'content_ready' | 'scheduled' | 'sending' | 'completed' | 'cancelled'
+
+/** Where one message is on its way to the provider (D-18, D-84). */
+export type DeliveryStatus =
+  'scheduled' | 'queued' | 'sending' | 'sent' | 'retry_wait' | 'failed' | 'skipped' | 'cancelled'
+
+export type SendMode = 'immediate' | 'scheduled'
 
 export type GroupMatch = 'all' | 'any' | 'none'
 
@@ -114,8 +122,53 @@ export interface Campaign {
   segment: CampaignSegment | null
   link: CampaignLink
   contents: { sms?: CampaignContent<SmsFields>; email?: CampaignContent<EmailFields> }
+  /** How the campaign was approved and sent; null before approval. */
+  sending: CampaignSending | null
   created_at: string
   updated_at: string
+}
+
+export interface CampaignSending {
+  mode: SendMode
+  /** When the marketer asked it to start; quiet hours may move the actual send time (see DeliverySummary.send_at). */
+  starts_at: string
+  /** HH:MM, Turkey time. Equal values mean no quiet hours. */
+  quiet_start: string
+  quiet_end: string
+  approved_at: string
+  cancelled_at: string | null
+  completed_at: string | null
+}
+
+/** The marketer's send choice, used by both the plan preview and the approval (D-21, D-22). */
+export interface SendSettings {
+  mode: SendMode
+  /** ISO 8601, only for `scheduled`. */
+  starts_at?: string
+  /** HH:MM; both or neither. Without them the default quiet hours apply. */
+  quiet_start?: string
+  quiet_end?: string
+}
+
+export interface SendPlan {
+  requested_at: string
+  send_at: string
+  shifted_by_quiet_hours: boolean
+}
+
+export type DeliveryCounts = Record<DeliveryStatus, number>
+
+/** Message counts for the sending card, polled every second (D-14). */
+export interface DeliverySummary {
+  status: CampaignStatus
+  deliveries: {
+    total: number
+    statuses: DeliveryCounts
+    channels: Partial<Record<Channel, DeliveryCounts>>
+  }
+  send_at: string | null
+  last_sent_at: string | null
+  rate_per_second: number
 }
 
 export interface CampaignSummary {
@@ -156,6 +209,8 @@ export interface Catalog {
   /** The {{placeholders}} each channel's content may use (D-80). */
   variables: Record<Channel, string[]>
   link_types: LinkType[]
+  /** Defaults for the approval form (D-22, D-84); times are HH:MM in `timezone`. */
+  sending: { timezone: string; quiet_start: string; quiet_end: string; rate_per_second: number }
 }
 
 /** One problem in a rule or a content: where it is and what is wrong (D-70, D-80). */

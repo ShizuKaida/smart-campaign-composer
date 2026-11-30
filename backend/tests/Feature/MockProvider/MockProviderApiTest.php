@@ -57,6 +57,16 @@ class MockProviderApiTest extends TestCase
         $this->assertSame('Merhaba', ProviderMessage::query()->sole()->text);
     }
 
+    public function test_an_accepted_key_is_replayed_before_any_failure_is_simulated(): void
+    {
+        $first = $this->sms('key-1');
+        $this->app->make(Scenarios::class)->queue(self::PHONE, [Outcome::InvalidRecipient]);
+
+        $this->sms('key-1')->assertStatus(202)->assertHeader('Idempotent-Replayed', 'true')->assertJsonPath('id', $first->json('id'));
+        $this->sms('key-2')->assertStatus(422);
+        $this->assertSame(1, ProviderMessage::query()->count(), 'the scenario was left for the new key');
+    }
+
     public function test_requests_need_a_key_and_valid_fields(): void
     {
         $this->postJson('/v1/sms', ['to' => self::PHONE, 'text' => 'Merhaba'])

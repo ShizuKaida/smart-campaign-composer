@@ -2,6 +2,7 @@
 
 namespace Tests\Concerns;
 
+use Closure;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -16,11 +17,18 @@ trait RoutesHttpToMockProvider
 
     protected bool $lookupsFail = false;
 
+    /** Runs while the provider handles a request, for example to cancel a campaign during its provider call. */
+    protected ?Closure $whileProviderHandles = null;
+
     protected function routeHttpToMockProvider(): void
     {
         Http::fake(function (Request $request) {
             if ($this->providerDown) {
                 return Http::failedConnection('cURL error 7: Failed to connect to nginx port 8081: Connection refused');
+            }
+
+            if ($this->whileProviderHandles !== null) {
+                ($this->whileProviderHandles)($request);
             }
 
             $path = (string) parse_url($request->url(), PHP_URL_PATH);

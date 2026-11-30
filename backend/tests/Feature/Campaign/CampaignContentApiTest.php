@@ -207,7 +207,8 @@ class CampaignContentApiTest extends TestCase
                 'sms' => ['first_name', 'last_name', 'city', 'link'],
                 'email' => ['first_name', 'last_name', 'city'],
             ])
-            ->assertJsonPath('data.link_types', ['product', 'cart', 'category', 'home', 'custom']);
+            ->assertJsonPath('data.link_types', ['product', 'cart', 'category', 'home', 'custom'])
+            ->assertJsonPath('data.sending', ['timezone' => 'Europe/Istanbul', 'quiet_start' => '22:00', 'quiet_end' => '09:00', 'rate_per_second' => 100]);
     }
 
     /**

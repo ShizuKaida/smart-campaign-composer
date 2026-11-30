@@ -22,6 +22,13 @@ class CatalogController extends Controller
                 Channel::Email->value => $variables->forChannel(Channel::Email),
             ],
             'link_types' => array_map(fn (LinkType $type) => $type->value, LinkType::cases()),
+            // Defaults for the approval form (D-22, D-84).
+            'sending' => [
+                'timezone' => config('delivery.timezone'),
+                'quiet_start' => config('delivery.quiet_start'),
+                'quiet_end' => config('delivery.quiet_end'),
+                'rate_per_second' => (int) config('delivery.rate_per_second'),
+            ],
         ]]);
     }
 }

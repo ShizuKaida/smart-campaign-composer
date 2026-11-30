@@ -68,6 +68,12 @@ describe('CampaignListView', () => {
     expect(router.currentRoute.value.params.id).toBe('c1')
   })
 
+  it('shows the status of an approved campaign', async () => {
+    const { wrapper } = await mountList('scheduled')
+
+    expect(wrapper.find('.list__card').text()).toContain('Zamanlandı')
+  })
+
   it('opens a campaign with ready content at the review step', async () => {
     const { router, wrapper } = await mountList('content_ready')
 

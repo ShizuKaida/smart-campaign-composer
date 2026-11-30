@@ -6,6 +6,7 @@ use App\Enums\CampaignStatus;
 use App\Enums\Channel;
 use App\Enums\LinkType;
 use App\Enums\RuleSource;
+use App\Enums\SendMode;
 use Database\Factories\CampaignFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -16,8 +17,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'name', 'brief', 'channels', 'status', 'segment_rule', 'segment_rule_source', 'segment_assumptions',
-    'segment_generated_by', 'link_type', 'link_category', 'link_url', 'created_by', 'approved_by', 'approved_at',
-    'cancelled_at',
+    'segment_generated_by', 'link_type', 'link_category', 'link_url', 'send_mode', 'starts_at', 'quiet_start',
+    'quiet_end', 'created_by', 'approved_by', 'approved_at', 'cancelled_at', 'completed_at',
 ])]
 class Campaign extends Model
 {
@@ -36,9 +37,20 @@ class Campaign extends Model
             'segment_rule_source' => RuleSource::class,
             'segment_assumptions' => 'array',
             'link_type' => LinkType::class,
+            'send_mode' => SendMode::class,
+            'starts_at' => 'datetime',
             'approved_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'completed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * After approval the rule, content and link no longer change (D-84).
+     */
+    public function isLocked(): bool
+    {
+        return $this->status->isLocked();
     }
 
     /**
@@ -78,6 +90,22 @@ class Campaign extends Model
     public function contents(): HasMany
     {
         return $this->hasMany(CampaignContent::class);
+    }
+
+    /**
+     * @return HasMany<CampaignRecipient, $this>
+     */
+    public function recipients(): HasMany
+    {
+        return $this->hasMany(CampaignRecipient::class);
+    }
+
+    /**
+     * @return HasMany<Delivery, $this>
+     */
+    public function deliveries(): HasMany
+    {
+        return $this->hasMany(Delivery::class);
     }
 
     /**

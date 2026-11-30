@@ -7,7 +7,7 @@ import type { Campaign, Catalog, LinkType } from '@/api/types'
 import { errorMessage } from '@/locale/messages'
 import { tr } from '@/locale/tr'
 
-const props = defineProps<{ campaign: Campaign; catalog: Catalog }>()
+const props = defineProps<{ campaign: Campaign; catalog: Catalog; readonly?: boolean }>()
 const emit = defineEmits<{ 'update:campaign': [campaign: Campaign] }>()
 
 const type = ref<LinkType>(props.campaign.link.type)
@@ -49,6 +49,7 @@ async function save() {
         <ElSelect
           v-model="type"
           :aria-label="tr.contentStep.link.label"
+          :disabled="readonly"
           class="field__control"
           @change="saved = false"
         >
@@ -66,6 +67,7 @@ async function save() {
         <ElSelect
           v-model="category"
           :aria-label="tr.contentStep.link.category"
+          :disabled="readonly"
           class="field__control"
         >
           <ElOption
@@ -83,6 +85,7 @@ async function save() {
           v-model="url"
           :placeholder="tr.contentStep.link.urlPlaceholder"
           :aria-label="tr.contentStep.link.url"
+          :readonly="readonly"
         />
       </label>
     </div>
@@ -103,7 +106,7 @@ async function save() {
       class="link__alert"
     />
 
-    <div class="link__actions">
+    <div v-if="!readonly" class="link__actions">
       <span v-if="saved" class="link__saved">{{ tr.contentStep.saved }}</span>
       <ElButton :loading="saving" @click="save">{{ tr.contentStep.link.save }}</ElButton>
     </div>
