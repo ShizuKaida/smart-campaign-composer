@@ -1,14 +1,20 @@
 // Typed calls for every backend endpoint the frontend uses. Components call these, never fetch or http directly.
 
-import { http } from './http'
+import { http, type ServerEvent } from './http'
 import type {
   Audience,
   Campaign,
+  CampaignLink,
   CampaignSummary,
   Catalog,
   Channel,
+  ContentPreview,
+  EmailFields,
+  EmailMessage,
   Paginated,
   SegmentRule,
+  SmsFields,
+  SmsMessage,
   User,
 } from './types'
 
@@ -45,4 +51,33 @@ export const campaignApi = {
     http.post<{ data: Campaign }>(`/api/campaigns/${id}/segment/generate`),
   updateSegment: (id: string, rule: SegmentRule) =>
     http.put<{ data: Campaign }>(`/api/campaigns/${id}/segment`, { rule }),
+  /** Changes the page {{link}} opens (D-79); `url` only for a custom link, `category` only for a category link. */
+  updateLink: (id: string, link: CampaignLink) =>
+    http.put<{ data: Campaign }>(`/api/campaigns/${id}/link`, link),
+}
+
+export const contentApi = {
+  /**
+   * Writes a channel's content with the LLM, streamed as Server-Sent Events (D-81): `attempt`, `delta`, then `done`
+   * or `error`. Use useContentGeneration() instead of calling this from a component.
+   */
+  generate: (id: string, channel: Channel, onEvent: (event: ServerEvent) => void) =>
+    http.stream(`/api/campaigns/${id}/contents/${channel}/generate`, onEvent),
+  /** Stores edited fields after the same checks generated content gets; problems come back as `invalid_content`. */
+  update: (id: string, channel: Channel, fields: SmsFields | EmailFields) =>
+    http.put<{ data: Campaign }>(`/api/campaigns/${id}/contents/${channel}`, { fields }),
+  /** Unsaved fields rendered for a sample recipient and checked against every recipient (D-07, D-31). */
+  preview: <Message extends SmsMessage | EmailMessage>(
+    id: string,
+    channel: Channel,
+    fields: SmsFields | EmailFields,
+    customerId?: number,
+  ) =>
+    http.post<{ data: ContentPreview<Message> }>(
+      `/api/campaigns/${id}/contents/${channel}/preview`,
+      {
+        fields,
+        ...(customerId === undefined ? {} : { customer_id: customerId }),
+      },
+    ),
 }

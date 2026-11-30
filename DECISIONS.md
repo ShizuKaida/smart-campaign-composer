@@ -1238,6 +1238,8 @@ never writes a URL (D-32).
 - **Endpoints:**
   - `PUT /api/campaigns/{id}/contents/{channel}`: save edited content.
   - `POST /api/campaigns/{id}/contents/{channel}/preview`: unsaved fields; an optional `customer_id` picks the sample.
+    It returns the message for the sample, the problems, and for each limited field its limit and the longest
+    personalized length, also when it fits, so the editor can show "longest 148 / 160".
   - `GET /api/campaigns/{id}/contents/email/preview`: the stored email as HTML.
   - The catalog lists the placeholders per channel and the link types.
 
@@ -1280,6 +1282,53 @@ never writes a URL (D-32).
 - The request is a `POST` read with `fetch` (D-77), so it carries the CSRF header like every other change.
 - Sending the raw pieces keeps the backend simple. Turning partial JSON into per-field events in PHP would need a
   streaming JSON parser for no extra benefit.
+
+---
+
+## D-82: Content and review screens
+
+**Status:** Accepted · 2026-11-29
+
+**Decision:**
+- **Approval waits for M8.** Step 4 is a summary and a final check:
+  - The summary shows the campaign, the audience counts of the selected channels, the link target and the rule.
+  - Each channel's saved content is checked against every recipient and shown for the sample recipient.
+  - "Onayla" is shown disabled with a note. Approving, fixing the recipient list (D-41) and scheduling come together in M8.
+- **When content is generated:**
+  - "İçeriğe geç" on the audience step opens the content step with `generate=1` when a selected channel has no
+    content. The page removes the flag and generates every missing channel in parallel.
+  - Opening the content step any other way never starts an LLM call. A channel without content offers "İçerik üret".
+  - "Yeniden üret" asks first when the content was edited by hand or has unsaved changes.
+- **While generating:** the text appears as Claude writes it, read from the incomplete JSON (D-81). SMS shows in a
+  phone bubble, email as its fields. A second attempt shows that Claude is repairing the text. The validated result
+  replaces it.
+- **When generation fails (D-40):** Claude's last answer is loaded into the editor as unsaved changes. The problems
+  are marked next to their fields, so the marketer can fix and save.
+- **Editing:**
+  - 400 ms after each change the backend checks the fields against every recipient. The editor shows the sample
+    recipient (longest name, D-31), the message for them, the template length and the longest personalized length
+    against the limit. Problems are shown next to the field they belong to.
+  - Placeholders are inserted with buttons at the cursor, so the marketer never types `{{first_name}}`.
+  - The email is previewed in a sandboxed iframe with the backend's HTML (D-32); on a phone, the form and the preview
+    are two tabs.
+  - Saving is per channel and is possible only when something changed and the latest check passed. Leaving the page
+    with unsaved changes asks first.
+- **Link target:** chosen on the content step, because the link's length counts in the SMS limit. Saving it checks
+  every channel again.
+- **Navigation:**
+  - The step bar opens the steps the campaign's status allows: content needs an audience, the review needs content
+    for every selected channel.
+  - The campaign list opens a campaign at its review step when its content is ready, otherwise at its audience. Opening
+    a campaign therefore never starts a generation.
+  - "Kontrole geç" is enabled when every selected channel has saved content and nothing is unsaved.
+- When both channels finish generating at about the same time, the content step reads the campaign again, so the
+  slower answer cannot hide the other channel's content.
+
+**Why:**
+- The marketer sees the text being written, can fix what fails instead of starting over, and always knows whether
+  every recipient's message fits.
+- Approving in M6 without fixing the recipient list would have created "approved" campaigns that do nothing, and
+  given approval a different meaning in M8.
 
 ---
 

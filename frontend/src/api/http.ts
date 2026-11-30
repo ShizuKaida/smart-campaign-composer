@@ -50,15 +50,101 @@ export async function request<T>(method: HttpMethod, path: string, body?: unknow
   return handle<T>(response)
 }
 
+/** One Server-Sent Event; the backend always sends JSON data (D-81). */
+export interface ServerEvent {
+  event: string
+  data: unknown
+}
+
+/**
+ * POSTs and reads the answer as Server-Sent Events, calling `onEvent` for each one as it arrives (D-13, D-81). It
+ * resolves when the stream ends. Errors before the stream starts are thrown as ApiError like any other request.
+ */
+export async function stream(
+  path: string,
+  onEvent: (event: ServerEvent) => void,
+  body?: unknown,
+): Promise<void> {
+  let response = await send('POST', path, body, 'text/event-stream')
+
+  if (response.status === 419) {
+    await refreshCsrfCookie()
+    response = await send('POST', path, body, 'text/event-stream')
+  }
+
+  if (!response.ok || response.body === null) {
+    await handle(response)
+    return
+  }
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+
+  for (;;) {
+    let chunk: ReadableStreamReadResult<string>
+
+    try {
+      chunk = await reader.read()
+    } catch {
+      throw new ApiError(0, 'network_error')
+    }
+
+    if (chunk.done) {
+      return
+    }
+
+    buffer += chunk.value
+    const blocks = buffer.split(/\r?\n\r?\n/)
+    buffer = blocks.pop() ?? ''
+
+    for (const block of blocks) {
+      const event = parseEvent(block)
+
+      if (event !== null) {
+        onEvent(event)
+      }
+    }
+  }
+}
+
 export const http = {
   get: <T>(path: string) => request<T>('GET', path),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
   delete: <T>(path: string) => request<T>('DELETE', path),
+  stream,
 }
 
-async function send(method: HttpMethod, path: string, body?: unknown): Promise<Response> {
-  const headers: Record<string, string> = { Accept: 'application/json' }
+function parseEvent(block: string): ServerEvent | null {
+  let event = 'message'
+  const data: string[] = []
+
+  for (const line of block.split(/\r?\n/)) {
+    if (line.startsWith('event:')) {
+      event = line.slice(6).trim()
+    } else if (line.startsWith('data:')) {
+      data.push(line.slice(5).replace(/^ /, ''))
+    }
+  }
+
+  if (data.length === 0) {
+    return null
+  }
+
+  try {
+    return { event, data: JSON.parse(data.join('\n')) }
+  } catch {
+    return { event, data: data.join('\n') }
+  }
+}
+
+async function send(
+  method: HttpMethod,
+  path: string,
+  body?: unknown,
+  accept = 'application/json',
+): Promise<Response> {
+  const headers: Record<string, string> = { Accept: accept }
 
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json'

@@ -10,11 +10,13 @@ final readonly class ContentCheckResult
 {
     /**
      * @param  list<array{path: string, code: string, params: array<string, mixed>}>  $problems
+     * @param  array<string, array{limit: int, longest: int}>  $limits  each limited field's limit and longest personalized length
      */
     public function __construct(
         public int $recipients,
         public array $problems,
         public ?Recipient $sample,
+        public array $limits = [],
     ) {}
 
     public function passed(): bool
@@ -23,10 +25,10 @@ final readonly class ContentCheckResult
     }
 
     /**
-     * @return array{recipients: int, problems: list<array{path: string, code: string, params: array<string, mixed>}>}
+     * @return array{recipients: int, problems: list<array{path: string, code: string, params: array<string, mixed>}>, limits: object}
      */
     public function toArray(): array
     {
-        return ['recipients' => $this->recipients, 'problems' => $this->problems];
+        return ['recipients' => $this->recipients, 'problems' => $this->problems, 'limits' => (object) $this->limits];
     }
 }

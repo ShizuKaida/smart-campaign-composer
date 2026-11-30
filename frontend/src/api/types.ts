@@ -158,9 +158,42 @@ export interface Catalog {
   link_types: LinkType[]
 }
 
-/** One problem in a rule: where it is and what is wrong (D-70). */
+/** One problem in a rule or a content: where it is and what is wrong (D-70, D-80). */
 export interface RuleProblem {
   path: string
   code: string
   params: Record<string, unknown>
+}
+
+/** The values a sample recipient's message is personalized with (D-31). */
+export interface PreviewRecipient {
+  customer_id: number
+  first_name: string
+  last_name: string
+  city: string
+  link: string
+}
+
+export interface SmsMessage {
+  text: string
+}
+
+export interface EmailMessage {
+  subject: string
+  preheader: string
+  /** The whole email built from the backend's template (D-32), for an iframe's srcdoc. */
+  html: string
+}
+
+/**
+ * Content checked against every recipient of its channel (D-07): how many it reaches, which limits it exceeds after
+ * personalization, and the message for the sample recipient (the longest name unless one was picked).
+ */
+export interface ContentPreview<Message = SmsMessage | EmailMessage> {
+  recipients: number
+  problems: RuleProblem[]
+  /** Each limited field (`text`, `subject`) with its limit and the longest personalized length among recipients. */
+  limits: Record<string, { limit: number; longest: number }>
+  sample: PreviewRecipient | null
+  message: Message | null
 }

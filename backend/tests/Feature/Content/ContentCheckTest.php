@@ -45,6 +45,7 @@ class ContentCheckTest extends TestCase
 
         $this->assertTrue($fits->passed());
         $this->assertSame(2, $fits->recipients);
+        $this->assertSame(['text' => ['limit' => 160, 'longest' => 160]], $fits->limits, 'the longest is known even when it fits');
         $this->assertSame([['path' => 'text', 'code' => 'text_too_long', 'params' => [
             'limit' => 160,
             'recipients' => 1,

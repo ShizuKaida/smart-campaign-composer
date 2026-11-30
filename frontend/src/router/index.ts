@@ -41,6 +41,21 @@ const router = createRouter({
       props: true,
       meta: { requiresAuth: true },
     },
+    {
+      // `?generate=1` asks the page to generate the missing channels right away (used by "İçeriğe geç").
+      path: '/campaigns/:id/content',
+      name: 'campaign-content',
+      component: () => import('@/views/CampaignContentView.vue'),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/campaigns/:id/review',
+      name: 'campaign-review',
+      component: () => import('@/views/CampaignReviewView.vue'),
+      props: true,
+      meta: { requiresAuth: true },
+    },
     { path: '/:pathMatch(.*)*', redirect: { name: 'campaigns' } },
   ],
 })

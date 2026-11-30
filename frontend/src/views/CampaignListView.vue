@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { campaignApi } from '@/api/endpoints'
 import { toApiError } from '@/api/http'
 import type { CampaignSummary, Paginated } from '@/api/types'
+import { STEP_ROUTES, openingStep } from '@/campaign/steps'
 import { errorMessage } from '@/locale/messages'
 import { tr } from '@/locale/tr'
 
@@ -39,7 +40,7 @@ async function load(page = 1) {
 }
 
 function open(campaign: CampaignSummary) {
-  router.push({ name: 'campaign-audience', params: { id: campaign.id } })
+  router.push({ name: STEP_ROUTES[openingStep(campaign.status)], params: { id: campaign.id } })
 }
 
 onMounted(() => load())

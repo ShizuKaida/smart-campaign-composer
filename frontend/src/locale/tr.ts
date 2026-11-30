@@ -44,12 +44,13 @@ export const tr = {
   },
 
   wizard: {
+    goTo: 'Adıma git',
     progress: 'Adım {current}/{total}',
     steps: {
       brief: 'Brief ve kanallar',
       audience: 'Kitle',
       content: 'İçerik',
-      approval: 'Onay',
+      review: 'Kontrol ve onay',
     },
   },
 
@@ -87,6 +88,92 @@ export const tr = {
     reachable: '{channel} izni olan',
     startEmpty: 'Kuralı elle oluştur',
     generationFailed: 'Kural oluşturulamadı',
+    toContent: 'İçeriğe geç',
+  },
+
+  contentStep: {
+    title: 'İçerik',
+    generate: 'İçerik üret',
+    generating: 'Claude metni yazıyor…',
+    repairing: 'Claude metni kurallara uyacak şekilde düzeltiyor…',
+    regenerate: 'Yeniden üret',
+    regenerateConfirm:
+      'Elle yaptığınız değişiklikler kaybolacak. {channel} metnini yeniden üretmek istiyor musunuz?',
+    noContent: 'Bu kanal için henüz içerik yok.',
+    generationFailed: 'İçerik üretilemedi',
+    failedAnswerLoaded:
+      "Claude'un son cevabı düzenleyiciye yüklendi; işaretli yerleri düzeltip kaydedin.",
+    fakeLlmHint: 'Bu metin API key olmadan çalışan sahte LLM ile üretildi.',
+    sample: 'Örnek alıcı',
+    sampleHint: 'Önizleme, en uzun isimli alıcıyla gösterilir.',
+    recipients: '{count} alıcı',
+    templateLength: 'Şablon: {count} karakter',
+    longestMessage: 'Kişiselleştirme sonrası en uzun: {longest} / {limit}',
+    checking: 'Tüm alıcılar kontrol ediliyor…',
+    checkPassed: 'Tüm alıcılar için sınırlar uygun.',
+    insertPlaceholder: 'Değişken ekle',
+    edit: 'Düzenle',
+    preview: 'Önizleme',
+    saved: 'Kaydedildi.',
+    unsavedChanges: 'Kaydedilmemiş değişiklikler var.',
+    needAudience: 'İçerik için önce kampanyanın kitlesini oluşturun.',
+    leaveConfirm: 'Kaydedilmemiş değişiklikler kaybolacak. Sayfadan ayrılmak istiyor musunuz?',
+    removeParagraphShort: 'Kaldır',
+    toReview: 'Kontrole geç',
+    toReviewHint: 'Kontrole geçmek için seçili her kanalın içeriğini kaydedin.',
+    fields: {
+      text: 'SMS metni',
+      subject: 'Konu',
+      preheader: 'Gelen kutusu önizleme metni',
+      headline: 'Başlık',
+      paragraphs: 'Paragraflar',
+      paragraph: '{index}. paragraf',
+      button_text: 'Düğme metni',
+    } as Record<string, string>,
+    addParagraph: 'Paragraf ekle',
+    removeParagraph: 'Paragrafı kaldır',
+    link: {
+      title: 'Link',
+      label: 'Link nereyi açsın?',
+      category: 'Kategori',
+      url: 'Adres',
+      urlPlaceholder: 'https://shop.example.com/kampanya',
+      save: 'Linki kaydet',
+      smsHint: "SMS'teki {{link}} her alıcı için bu sayfaya göre doldurulur.",
+      emailHint: "Email'deki düğme bu sayfayı açar.",
+    },
+  },
+
+  /** Labels of the {{placeholders}} content may use (D-80). */
+  placeholders: {
+    first_name: 'Ad',
+    last_name: 'Soyad',
+    city: 'Şehir',
+    link: 'Link',
+  } as Record<string, string>,
+
+  /** What a campaign's link opens (D-79). */
+  linkTypes: {
+    product: 'İlgilendiği ürünün sayfası',
+    cart: 'Sepet',
+    category: 'Kategori sayfası',
+    home: 'Ana sayfa',
+    custom: 'Özel adres',
+  },
+
+  reviewStep: {
+    title: 'Kontrol ve onay',
+    summary: 'Özet',
+    audience: 'Kitle',
+    link: 'Link',
+    content: 'İçerik',
+    checking: 'Tüm alıcılar kontrol ediliyor…',
+    checkPassed: 'Tüm alıcılar için sınırlar uygun.',
+    checkFailed: 'Bazı alıcılarda sınır aşılıyor; içerik adımında düzeltin.',
+    notReady: 'Kontrol için önce seçili her kanalın içeriğini kaydedin.',
+    backToContent: 'İçeriğe dön',
+    approve: 'Onayla',
+    approveComingSoon: 'Onay ve gönderim zamanlaması yakında eklenecek.',
   },
 
   editor: {

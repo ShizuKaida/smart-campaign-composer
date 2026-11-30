@@ -58,7 +58,13 @@ final class ContentCheck
             }
         }
 
-        return new ContentCheckResult($count, $problems, $sample);
+        $measured = [];
+
+        foreach ($limits as $field => $limit) {
+            $measured[$field] = ['limit' => $limit, 'longest' => $longest[$field]];
+        }
+
+        return new ContentCheckResult($count, $problems, $sample, $measured);
     }
 
     /**
