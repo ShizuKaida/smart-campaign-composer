@@ -145,10 +145,11 @@ MySQL would also work, but its JSON and partial index support is weaker.
 
 ## D-12: Queue: Redis + Laravel Horizon
 
-**Status:** Accepted · 2026-11-28
+**Status:** Accepted · 2026-11-28 · Revised 2026-11-30 (default limit 75, D-83)
 
 **Decision:** Messages are processed through Redis queues, one queue per channel. Workers are managed with Horizon.
-The limit of at most 100 messages per second per channel is enforced with a Redis-based rate limiter.
+The limit of at most 100 messages per second per channel is enforced with a Redis-based rate limiter. The limit is
+configurable; its default is 75 messages per second per channel (D-83).
 
 **Why:** Laravel's Redis-based rate limiter provides the 100-per-second limit out of the box. Horizon provides a queue
 monitoring screen. A database queue is weaker at high volume and for rate limiting.
@@ -212,7 +213,8 @@ file sharing on Windows.
 
 ## D-18: Retries and preventing the same message from being sent twice
 
-**Status:** Accepted · 2026-11-28 (approved together with the technical choices)
+**Status:** Accepted · 2026-11-28 (approved together with the technical choices) · Revised 2026-11-30 (a 5xx or a
+timeout is uncertain, not transient, D-83)
 
 **Decision:** Four layers protect against duplicate sends:
 1. One row per message: a unique constraint on campaign, send, customer and channel.
@@ -224,7 +226,8 @@ Retries depend on the error type:
 
 | Case | What happens |
 |---|---|
-| Transient error (timeout, 5xx) | Retry with the same key, with increasing, slightly randomized waits (≈5 s, 20 s, 1 min, 3 min, 10 min). At most 5 attempts |
+| Not sent (no connection, 503) | Retry with the same key, with increasing, slightly randomized waits (≈5 s, 20 s, 1 min, 3 min, 10 min). At most 5 attempts |
+| Uncertain (500, 502, 504, timeout while waiting for the answer) | The provider may have taken the message. The next attempt first asks the provider whether it has it (D-83): if so, it counts as sent and is not sent again; if not, or if the provider cannot say, it is sent again with the same key. Same waits and attempt limit as above; if attempts run out, it becomes `failed` with "uncertain" as the reason |
 | Rate limit (429) | Wait for `Retry-After`; this does not count as an attempt |
 | Permanent error (invalid number or email) | No retry; the message becomes `failed` |
 | Worker crashed, message stuck in `sending` | A scheduled cleanup job requeues the message after a set time |
@@ -1329,6 +1332,94 @@ never writes a URL (D-32).
   every recipient's message fits.
 - Approving in M6 without fixing the recipient list would have created "approved" campaigns that do nothing, and
   given approval a different meaning in M8.
+
+---
+
+## D-83: The mock provider and the provider adapter
+
+**Status:** Accepted · 2026-11-30
+
+**Decision:**
+- **Service (D-44):**
+  - The `mock-provider` compose service uses the same image and code. It runs its own php-fpm pool with up to 40
+    workers, and nginx serves it on port 8081.
+  - The role decides the routes. The container with `MOCK_PROVIDER=true` loads only the provider's routes, and the
+    application loads only its own. The test suite loads both, so the two sides can be tested against each other.
+  - The code lives in `app/MockProvider` and uses nothing else of the application.
+- **Storage:**
+  - The provider keeps its tables in its own `scc_provider` database on the same PostgreSQL server, with its own
+    connection. The application never reads it.
+  - The init service creates the database when a data volume predates it.
+- **API:**
+  - `POST /v1/sms` with `{to, text, metadata}` and `POST /v1/email` with `{to, subject, preheader, html, metadata}`.
+  - An `Idempotency-Key` header is required. A repeated key returns the first answer and stores nothing new (D-18).
+  - `GET /v1/messages/{key}` tells whether a message with that key was accepted.
+  - Answers: `202` with the provider's ID; `422` for an invalid request or recipient; `429` with `Retry-After`; `503`;
+    `500`/`504`.
+- **How the application reads an answer:**
+
+  | Answer | Outcome |
+  |---|---|
+  | 2xx | sent |
+  | 4xx except 408 and 429 | rejected for good |
+  | 429 | rate limited, wait `Retry-After` |
+  | no connection (cURL 6/7), 503, 408 | not sent, safe to retry |
+  | 500, 502, 504, timeout while waiting | uncertain |
+
+  A 500 is not "transient": the provider may have taken the message before failing. After an uncertain attempt, the
+  next attempt asks `GET /v1/messages/{key}` first:
+  - If the provider has the message, it counts as sent and is not sent again.
+  - If it does not, or the lookup fails, the message is sent again with the same key. A provider that does have it
+    replays its first answer.
+- **Simulated failures:**
+  - Default rates per request:
+
+    | Failure | Rate |
+    |---|---|
+    | 429 | 1% |
+    | 503 | 0.5% |
+    | 500 before storing | 1% |
+    | 500 after storing | 1% |
+    | Timeout before storing | 0.25% |
+    | Timeout after storing | 0.25% |
+
+  - "After storing" takes the message but loses the answer.
+  - 1% of addresses are invalid. The address's hash decides which, so the same recipient always gets the same answer.
+  - Latency is 30–200 ms. A timeout answers after 6 s; the application waits 5 s.
+  - `MOCK_PROVIDER_FAILURES=off` turns all failures off for demos. Tests run with failures off and set what they need.
+- **Scenarios:**
+  - Outcomes can be queued per recipient, for example `["rate_limited", "accepted"]`, through
+    `POST /mock/scenarios` or directly in tests. They are used in order before the random simulation, and other
+    recipients are not affected.
+  - Tests cover, attempt by attempt, that the provider ends up with the message at most once:
+    - 429 then sent
+    - 503 then sent
+    - 500 before or after storing
+    - timeout before or after storing
+    - a failing lookup
+    - an invalid number
+    - five 500s in a row
+    - no connection
+- **Inbox:** http://localhost:8081 lists every accepted message, newest first, filtered by channel and campaign, with
+  the email shown in a sandboxed iframe. No login, since it is a local fake of an external service.
+- **Application side (Delivery module):**
+  - `MessageProvider`, implemented by `HttpMessageProvider`, sends with a 5 s timeout, using the message's ID as the
+    idempotency key.
+  - `DeliveryAttempt` runs one attempt, including the lookup after an uncertain one.
+  - Counting attempts, waiting between them and the rate limit belong to M8 (D-42).
+- **Throughput, accepted as a limit of the development environment:**
+  - On Docker Desktop for Windows with the source bind-mounted, the provider takes about 45–50 messages per second,
+    measured from inside the Docker network with 40 parallel requests. Its empty health endpoint takes about 118
+    requests per second, so the limit is Laravel starting for every request.
+  - The sending side (Horizon workers) is long-running and not affected.
+  - The per-channel sending limit (D-12) is configurable, with a default of 75 messages per second. That is within
+    the case's maximum of 100, and tests check that the limit holds.
+
+**Why:**
+- A separate process and database keep the boundary of a real external service.
+- Treating 500 and timeouts as uncertain, settled by a lookup and the idempotency key, is what keeps "the same
+  message never reaches the same person twice" true when the provider fails mid-request.
+- Scripted scenarios make every retry path testable and demonstrable, not only probable.
 
 ---
 

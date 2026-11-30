@@ -7,13 +7,20 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+// The mock-provider container serves only the provider's routes and the application only its own (D-44, D-83); the test
+// suite loads both, so the application and the provider can be tested against each other.
+$mockProvider = filter_var(env('MOCK_PROVIDER', false), FILTER_VALIDATE_BOOL);
+$testing = env('APP_ENV') === 'testing';
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
-        web: __DIR__.'/../routes/web.php',
-        api: __DIR__.'/../routes/api.php',
+        web: $mockProvider && ! $testing ? null : __DIR__.'/../routes/web.php',
+        api: $mockProvider && ! $testing ? null : __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/health',
+        then: $mockProvider || $testing ? fn () => Route::group([], __DIR__.'/../routes/mock-provider.php') : null,
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Sanctum SPA mode: requests from the frontend origin are authenticated with the session cookie (D-61).

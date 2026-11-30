@@ -144,10 +144,11 @@ MySQL de çalışırdı ama JSON ve kısmi index tarafı daha zayıf.
 
 ## D-12: Kuyruk: Redis + Laravel Horizon
 
-**Durum:** Kabul edildi · 2026-11-28
+**Durum:** Kabul edildi · 2026-11-28 · Güncellendi 2026-11-30 (varsayılan sınır 75, D-83)
 
 **Karar:** Gönderimler Redis kuyruğu üzerinden, her kanal için ayrı kuyrukta işlenir. Worker'lar Horizon ile
-yönetilir. Kanal başına saniyede en fazla 100 mesaj sınırı Redis tabanlı rate limiter ile uygulanır.
+yönetilir. Kanal başına saniyede en fazla 100 mesaj sınırı Redis tabanlı rate limiter ile uygulanır. Sınır
+ayarlanabilir; varsayılanı kanal başına saniyede 75 mesajdır (D-83).
 
 **Neden:** Laravel'in Redis tabanlı rate limiter'ı saniyede 100 sınırını hazır sağlıyor. Horizon kuyruk izleme
 ekranı veriyor. Veritabanı kuyruğu yüksek hacimde ve rate limit'te zayıf kalır.
@@ -210,7 +211,8 @@ dosya paylaşımı yavaşlığını büyük ölçüde çözer.
 
 ## D-18: Retry ve aynı mesajın iki kez gitmesini engelleme
 
-**Durum:** Kabul edildi · 2026-11-28 (teknik seçimlerle birlikte onaylandı)
+**Durum:** Kabul edildi · 2026-11-28 (teknik seçimlerle birlikte onaylandı) · Güncellendi 2026-11-30 (5xx ya da
+timeout geçici değil belirsiz bir sonuçtur, D-83)
 
 **Karar:** Çift gönderime karşı dört katman:
 1. Her mesaj için tek satır: kampanya, gönderim, müşteri ve kanal üzerinde unique kısıt.
@@ -222,7 +224,8 @@ Retry hata tipine göre yapılır:
 
 | Durum | Ne yapılır |
 |---|---|
-| Geçici hata (timeout, 5xx) | Aynı key ile, artan ve biraz rastgele bekleme süreleriyle tekrar (≈5 sn, 20 sn, 1 dk, 3 dk, 10 dk). En fazla 5 deneme |
+| Gönderilmedi (bağlantı yok, 503) | Aynı key ile, artan ve biraz rastgele bekleme süreleriyle tekrar (≈5 sn, 20 sn, 1 dk, 3 dk, 10 dk). En fazla 5 deneme |
+| Belirsiz (500, 502, 504, cevap beklenirken timeout) | Provider mesajı almış olabilir. Sonraki deneme önce provider'a mesajın onda olup olmadığını sorar (D-83): varsa gönderilmiş sayılır ve tekrar gönderilmez; yoksa ya da provider cevap veremezse aynı key ile tekrar gönderilir. Bekleme süreleri ve deneme sınırı yukarıdakiyle aynıdır; deneme hakkı biterse "belirsiz" nedeniyle `failed` olur |
 | Rate limit (429) | `Retry-After` kadar beklenir, deneme hakkından düşülmez |
 | Kalıcı hata (geçersiz numara veya email) | Tekrar denenmez, `failed` olur |
 | Worker çöktü, mesaj `sending`'de kaldı | Zamanlanmış bir temizlik job'ı belirli süre sonra mesajı tekrar kuyruğa koyar |
@@ -1327,6 +1330,97 @@ yazmaz (D-32).
   sığıp sığmadığını her zaman bilir.
 - M6'da alıcı listesini sabitlemeden onay vermek, hiçbir şey yapmayan "onaylı" kampanyalar oluştururdu ve M8'de onayın
   anlamı değişirdi.
+
+---
+
+## D-83: Sahte sağlayıcı ve sağlayıcı adaptörü
+
+**Durum:** Kabul edildi · 2026-11-30
+
+**Karar:**
+- **Servis (D-44):**
+  - `mock-provider` compose servisi aynı imajı ve kodu kullanır. En fazla 40 işçili kendi php-fpm havuzunda çalışır;
+    nginx onu 8081 portundan sunar.
+  - Rotaları rol belirler. `MOCK_PROVIDER=true` olan konteyner yalnızca sağlayıcının rotalarını, uygulama yalnızca
+    kendi rotalarını yükler. Testler ikisini birden yükler; böylece iki taraf birbirine karşı test edilebilir.
+  - Kod `app/MockProvider` altındadır ve uygulamanın başka hiçbir parçasını kullanmaz.
+- **Saklama:**
+  - Sağlayıcı tablolarını aynı PostgreSQL sunucusunda, kendi bağlantısıyla ayrı bir `scc_provider` veritabanında
+    tutar. Uygulama bu veritabanını hiç okumaz.
+  - Veri volume'u daha önce oluşturulmuşsa veritabanını init servisi oluşturur.
+- **API:**
+  - `POST /v1/sms` ile `{to, text, metadata}` ve `POST /v1/email` ile `{to, subject, preheader, html, metadata}`.
+  - `Idempotency-Key` başlığı zorunludur. Tekrarlanan bir anahtar ilk cevabı döner ve yeni bir şey kaydetmez (D-18).
+  - `GET /v1/messages/{key}` o anahtarlı bir mesajın kabul edilip edilmediğini söyler.
+  - Cevaplar: sağlayıcının kimliğiyle `202`; geçersiz istek ya da alıcı için `422`; `Retry-After` ile `429`; `503`;
+    `500`/`504`.
+- **Uygulamanın bir cevabı nasıl okuduğu:**
+
+  | Cevap | Sonuç |
+  |---|---|
+  | 2xx | gönderildi |
+  | 408 ve 429 dışındaki 4xx | kalıcı olarak reddedildi |
+  | 429 | hız sınırı, `Retry-After` kadar beklenir |
+  | bağlantı yok (cURL 6/7), 503, 408 | gönderilmedi, tekrar denemek güvenli |
+  | 500, 502, 504, cevap beklenirken timeout | belirsiz |
+
+  500 "geçici" değildir: sağlayıcı hata vermeden önce mesajı almış olabilir. Belirsiz bir denemeden sonraki deneme
+  önce `GET /v1/messages/{key}` sorar:
+  - Mesaj sağlayıcıdaysa gönderilmiş sayılır ve tekrar gönderilmez.
+  - Yoksa ya da sorgu başarısız olursa mesaj aynı anahtarla tekrar gönderilir. Mesajı almış bir sağlayıcı ilk cevabını
+    tekrar döner.
+- **Taklit edilen hatalar:**
+  - İstek başına varsayılan oranlar:
+
+    | Hata | Oran |
+    |---|---|
+    | 429 | %1 |
+    | 503 | %0,5 |
+    | Kaydetmeden önce 500 | %1 |
+    | Kaydettikten sonra 500 | %1 |
+    | Kaydetmeden önce timeout | %0,25 |
+    | Kaydettikten sonra timeout | %0,25 |
+
+  - "Kaydettikten sonra" mesajı alır ama cevabı kaybeder.
+  - Adreslerin %1'i geçersizdir. Hangisinin geçersiz olduğunu adresin hash'i belirler; aynı alıcı her zaman aynı
+    cevabı alır.
+  - Gecikme 30–200 ms'dir. Timeout 6 sn sonra cevap verir; uygulama 5 sn bekler.
+  - `MOCK_PROVIDER_FAILURES=off` sunumlar için bütün hataları kapatır. Testler hatalar kapalı çalışır ve ihtiyaç
+    duyduklarını kendileri ayarlar.
+- **Senaryolar:**
+  - Bir alıcı için sonuçlar sıraya konabilir, örneğin `["rate_limited", "accepted"]`. Bu, `POST /mock/scenarios` ile
+    ya da doğrudan testlerde yapılır. Sıradaki sonuçlar rastgele taklitten önce kullanılır ve diğer alıcıları
+    etkilemez.
+  - Testler, deneme deneme, sağlayıcıda mesajın en fazla bir kez bulunduğunu doğrular:
+    - 429 ardından gönderim
+    - 503 ardından gönderim
+    - kaydetmeden önce ya da sonra 500
+    - kaydetmeden önce ya da sonra timeout
+    - başarısız sorgu
+    - geçersiz numara
+    - üst üste beş 500
+    - bağlantı yok
+- **Gelen kutusu:** http://localhost:8081, kabul edilen her mesajı en yeniden eskiye listeler. Kanala ve kampanyaya
+  göre süzülebilir; email sandbox'lı bir iframe içinde gösterilir. Yerelde çalışan sahte bir dış servis olduğu için
+  giriş istemez.
+- **Uygulama tarafı (Delivery modülü):**
+  - `MessageProvider`'ı uygulayan `HttpMessageProvider`, 5 sn bekleme süresiyle ve mesajın kimliğini idempotency key
+    olarak kullanarak gönderir.
+  - `DeliveryAttempt` tek bir denemeyi, belirsiz bir denemeden sonraki sorgu dahil yürütür.
+  - Denemeleri saymak, aralarında beklemek ve hız sınırı M8'in işidir (D-42).
+- **Kapasite, geliştirme ortamının sınırı olarak kabul edildi:**
+  - Docker Desktop for Windows'ta, kaynak kod bind mount ile bağlıyken, Docker ağının içinden 40 paralel istekle
+    ölçüldüğünde sağlayıcı saniyede yaklaşık 45–50 mesaj alıyor. Boş sağlık ucu saniyede yaklaşık 118 istek alıyor;
+    sınır, Laravel'in her istekte yeniden başlaması.
+  - Gönderim tarafı (Horizon işçileri) sürekli çalıştığı için etkilenmez.
+  - Kanal başına gönderim sınırı (D-12) ayarlanabilir; varsayılanı saniyede 75 mesajdır. Bu, case'in en fazla 100
+    şartının içindedir ve sınırın tutulduğunu testler doğrular.
+
+**Neden:**
+- Ayrı süreç ve veritabanı gerçek bir dış servisin sınırını korur.
+- 500 ve timeout'u belirsiz saymak ve bunu sorgu ile idempotency key'le çözmek, sağlayıcı istek ortasında hata verse
+  bile "aynı mesaj aynı kişiye iki kez gitmez" kuralını korur.
+- Sıraya konan senaryolar her tekrar deneme yolunu yalnızca olası değil, test edilebilir ve gösterilebilir kılar.
 
 ---
 
