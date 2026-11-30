@@ -102,6 +102,17 @@ async function regenerate() {
   await generate()
 }
 
+/** Opens the content step; it starts generating when a selected channel has no content yet. */
+function toContent() {
+  const missing = campaign.value?.channels.some((channel) => !campaign.value?.contents[channel])
+
+  router.push({
+    name: 'campaign-content',
+    params: { id: props.id },
+    query: missing ? { generate: '1' } : {},
+  })
+}
+
 function startEditing(rule: SegmentRule) {
   generationError.value = null
   saveError.value = null
@@ -221,7 +232,7 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
 
 <template>
   <section>
-    <CampaignSteps active="audience" />
+    <CampaignSteps active="audience" :campaign-id="campaign?.id" :status="campaign?.status" />
     <h1 class="page-title">{{ tr.audienceStep.title }}</h1>
 
     <ElAlert v-if="loadError" :title="loadError" type="error" show-icon :closable="false">
@@ -369,9 +380,8 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
           </div>
           <div v-else class="audience__buttons">
             <ElButton @click="regenerate">{{ tr.audienceStep.regenerate }}</ElButton>
-            <ElButton type="primary" @click="startEditing(segment!.rule)">
-              {{ tr.audienceStep.edit }}
-            </ElButton>
+            <ElButton @click="startEditing(segment!.rule)">{{ tr.audienceStep.edit }}</ElButton>
+            <ElButton type="primary" @click="toContent">{{ tr.audienceStep.toContent }}</ElButton>
           </div>
         </div>
       </template>

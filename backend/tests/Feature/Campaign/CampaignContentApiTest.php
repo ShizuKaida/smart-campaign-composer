@@ -143,6 +143,7 @@ class CampaignContentApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.recipients', 2)
             ->assertJsonPath('data.problems', [])
+            ->assertJsonPath('data.limits', ['text' => ['limit' => 160, 'longest' => 61]])
             ->assertJsonPath('data.sample.customer_id', $this->longName->id)
             ->assertJsonPath('data.message.text', 'Abdurrahmangazi Karamustafapaşaoğlu: https://shop.example.com');
 

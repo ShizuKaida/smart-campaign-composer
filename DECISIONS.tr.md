@@ -1236,7 +1236,9 @@ yazmaz (D-32).
 - **Endpoint'ler:**
   - `PUT /api/campaigns/{id}/contents/{channel}`: düzenlenmiş içeriği kaydeder.
   - `POST /api/campaigns/{id}/contents/{channel}/preview`: kaydedilmemiş alanlar; isteğe bağlı `customer_id` örnek
-    alıcıyı seçer.
+    alıcıyı seçer. Örnek alıcının mesajını, sorunları ve sınırlı her alan için sınırı ve kişiselleştirme sonrası en
+    uzun uzunluğu döndürür. En uzun uzunluk sınıra uyulduğunda da döner; düzenleyici böylece "en uzun 148 / 160"
+    gösterebilir.
   - `GET /api/campaigns/{id}/contents/email/preview`: kayıtlı email'in HTML'i.
   - Katalog, kanal başına yer tutucuları ve link türlerini listeler.
 
@@ -1278,6 +1280,53 @@ yazmaz (D-32).
 - İstek `fetch` ile okunan bir `POST`'tur (D-77), bu yüzden her değişiklik gibi CSRF başlığını taşır.
 - Ham parçaları göndermek backend'i sade tutar. PHP'de eksik JSON'u alan alan olaylara çevirmek, ek bir fayda olmadan
   akan JSON ayrıştırıcısı gerektirirdi.
+
+---
+
+## D-82: İçerik ve kontrol ekranları
+
+**Durum:** Kabul edildi · 2026-11-29
+
+**Karar:**
+- **Onay M8'i bekler.** 4. adım bir özet ve son kontrol ekranıdır:
+  - Özette kampanya, seçilen kanalların kitle sayıları, link hedefi ve kural görünür.
+  - Her kanalın kayıtlı içeriği bütün alıcılara göre kontrol edilir ve örnek alıcı için gösterilir.
+  - "Onayla" bir notla birlikte pasif gösterilir. Onay, alıcı listesinin sabitlenmesi (D-41) ve zamanlama M8'de
+    birlikte gelir.
+- **İçeriğin ne zaman üretildiği:**
+  - Kitle adımındaki "İçeriğe geç", seçilen bir kanalın içeriği yoksa içerik adımını `generate=1` ile açar. Sayfa bu
+    işareti siler ve eksik bütün kanalları paralel üretir.
+  - İçerik adımını başka bir yoldan açmak hiçbir zaman LLM çağrısı başlatmaz. İçeriği olmayan kanal "İçerik üret" sunar.
+  - "Yeniden üret", içerik elle düzenlendiyse ya da kaydedilmemiş değişiklik varsa önce sorar.
+- **Üretim sırasında:** metin Claude yazdıkça görünür; eksik JSON okunarak gösterilir (D-81). SMS bir telefon
+  balonunda, email alanlarıyla görünür. İkinci deneme, Claude'un metni düzelttiğini gösterir. Doğrulanmış sonuç
+  onun yerine geçer.
+- **Üretim başarısız olunca (D-40):** Claude'un son cevabı kaydedilmemiş değişiklik olarak düzenleyiciye yüklenir.
+  Sorunlar ait oldukları alanın yanında işaretlenir; pazarlamacı düzeltip kaydeder.
+- **Düzenleme:**
+  - Her değişiklikten 400 ms sonra backend alanları bütün alıcılara göre kontrol eder. Düzenleyici örnek alıcıyı (en
+    uzun isim, D-31), onun mesajını, şablon uzunluğunu ve kişiselleştirme sonrası en uzun uzunluğu sınırıyla birlikte
+    gösterir. Sorunlar ait oldukları alanın yanında görünür.
+  - Yer tutucular düğmelerle imlecin olduğu yere eklenir; pazarlamacı `{{first_name}}` yazmak zorunda kalmaz.
+  - Email, backend'in HTML'iyle sandbox'lı bir iframe'de önizlenir (D-32); telefonda form ve önizleme iki sekmedir.
+  - Kaydetme kanal başınadır ve yalnızca değişiklik varsa ve son kontrol geçtiyse yapılabilir. Kaydedilmemiş
+    değişiklikle sayfadan çıkmak önce sorar.
+- **Link hedefi:** içerik adımında seçilir, çünkü linkin uzunluğu SMS sınırına dahildir. Kaydedilince her kanal yeniden
+  kontrol edilir.
+- **Gezinme:**
+  - Adım çubuğu, kampanyanın durumunun izin verdiği adımları açar: içerik kitle ister, kontrol seçilen her kanalın
+    içeriğini ister.
+  - Kampanya listesi, içeriği hazır olan kampanyayı kontrol adımında, diğerlerini kitle adımında açar. Bu yüzden bir
+    kampanyayı açmak hiçbir zaman üretim başlatmaz.
+  - "Kontrole geç", seçilen her kanalın kayıtlı içeriği olunca ve kaydedilmemiş değişiklik yokken aktiftir.
+- İki kanal aşağı yukarı aynı anda bittiğinde içerik adımı kampanyayı yeniden okur; böylece geç gelen cevap diğer
+  kanalın içeriğini gizleyemez.
+
+**Neden:**
+- Pazarlamacı metnin yazılışını görür, başarısız olanı baştan başlamadan düzeltebilir ve her alıcının mesajının
+  sığıp sığmadığını her zaman bilir.
+- M6'da alıcı listesini sabitlemeden onay vermek, hiçbir şey yapmayan "onaylı" kampanyalar oluştururdu ve M8'de onayın
+  anlamı değişirdi.
 
 ---
 

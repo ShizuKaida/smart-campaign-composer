@@ -13,8 +13,9 @@ durumu ve kampanya verimliliği bir dashboard'dan izlenir. Gerçek kişilere mes
 - LLM katmanıyla brief'ten segment üretimi (M3)
 - ilk ekranlar (M4: giriş, kampanya listesi, brief ve kitle adımları)
 - akışlı SMS ve email içerik üretimi, kişiselleştirme kontrolleri ve email şablonu (M5, backend)
+- içerik ve kontrol ekranları (M6: sihirbazın 3. ve 4. adımları)
 
-İçerik ve onay ekranları ile gönderim henüz yapılmadı (bkz. [Henüz yapılmayanlar](#henüz-yapılmayanlar)).
+Onay, zamanlama ve gönderim henüz yapılmadı (bkz. [Henüz yapılmayanlar](#henüz-yapılmayanlar)).
 
 ## Gereksinimler
 
@@ -159,7 +160,8 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
     sınır aşılıyor, en uzun 167 karakter, 7 karakter kısaltın. Geçmeyen cevap LLM'e bir kez geri gönderilir.
   - `PUT /api/campaigns/{id}/contents/{channel}` düzenlenmiş metinleri aynı kontrollerden sonra kaydeder.
   - `POST .../contents/{channel}/preview` kaydedilmemiş metinleri bir örnek alıcı için doldurur (varsayılan en uzun
-    isim) ve her alıcıyı kontrol eder.
+    isim) ve her alıcıyı kontrol eder. SMS metninin ve email konusunun kişiselleştirme sonrası en uzun uzunluğunu da
+    döndürür.
   - `GET .../contents/email/preview` kayıtlı email'i HTML olarak döndürür. Uygulamanın kendi sayfaları içindir: oturum
     yalnızca frontend'den gelen isteklerde geçerlidir.
   - Seçilen her kanalın içeriği olunca kampanya `content_ready` olur.
@@ -171,15 +173,30 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
   - Kural düzenleyici: 3 seviyeye kadar grup ve kataloğun koşulları. Her değişiklikten 400 ms sonra backend kuralı
     kontrol edip kitleyi sayar; sorunlar ait oldukları koşulun yanında gösterilir ve kural geçerli olana kadar
     kaydedilemez. Düzenlerken canlı kitle ve kaydetme düğmeleri ekranın altında görünür kalır. Elle düzenlenmiş bir
-    kuralı yeniden üretmeden önce onay istenir.
-- Testler: 116 backend testi ve 45 frontend testi.
+    kuralı yeniden üretmeden önce onay istenir. "İçeriğe geç" 3. adımı açar.
+  - 3. adım, içerik (D-82):
+    - 2. adımdan gelince eksik kanallar paralel üretilir ve metin Claude yazdıkça görünür: SMS bir telefon balonunda,
+      email alanlarıyla.
+    - İki deneme de başarısız olursa Claude'un son cevabı, sorunları işaretlenmiş olarak düzenleyiciye yüklenir.
+    - SMS metni ve email alanları düzenlenebilir; yer tutucular düğmelerle imlecin olduğu yere eklenir. Her
+      değişiklikten 400 ms sonra backend bütün alıcıları kontrol eder. Düzenleyici örnek alıcının mesajını, şablon
+      uzunluğunu ve kişiselleştirme sonrası en uzun uzunluğu sınırıyla (160 ya da 80) gösterir. Sorunlar ait oldukları
+      alanın yanında görünür.
+    - Email, backend'in HTML'iyle önizlenir; telefonda form ve önizleme iki sekmedir.
+    - Kaydetme kanal başınadır ve yalnızca kontrol geçerse yapılabilir. Düzenlenmiş metni yeniden üretmeden önce onay
+      istenir.
+    - Link hedefi (ürün sayfası, sepet, kategori sayfası, ana sayfa ya da özel adres) burada seçilir; kaydedilince her
+      kanal yeniden kontrol edilir.
+  - 4. adım, kontrol: kampanya, kitle, link ve kuralın özeti; her kanalın kayıtlı içeriğinin bütün alıcılara göre son
+    kontrolü ve örnek mesaj. "Onayla" düğmesi M8'e kadar pasif görünür.
+  - Adım çubuğu, kampanyanın durumunun izin verdiği adımları açar. Liste, içeriği hazır kampanyayı kontrol adımında,
+    diğerlerini kitle adımında açar.
+- Testler: 116 backend testi ve 75 frontend testi.
 
 ## Henüz yapılmayanlar
 
-- Kampanya sihirbazının içerik ve onay adımları; akan metinlerin ekranda gösterilmesi ve düzenlenmesi dahil (M6). İçerik
-  üretimi şimdilik yalnızca API üzerinden kullanılabilir.
 - Mock SMS ve email sağlayıcısı (M7)
-- Onay, zamanlama, kuyrukla gönderim, rate limit ve retry (M8)
+- Onay (4. adımdaki "Onayla" düğmesi), zamanlama, kuyrukla gönderim, rate limit ve retry (M8)
 - Dashboard, `/health/ready`, `/metrics` ve Prometheus sunucusu (M9)
 - MVP'den sonrası için planlananlar: çoklu gönderim, planlayıcı, ürün bloğu, satın alanların atlanması, tıklama takibi,
   davranış simülatörü (P1–P6)

@@ -43,6 +43,11 @@ async function mountView(path = '/campaigns/c1/audience?generate=1') {
         component: CampaignAudienceView,
         props: true,
       },
+      {
+        path: '/campaigns/:id/content',
+        name: 'campaign-content',
+        component: { render: () => null },
+      },
     ],
   })
   await router.push(path)
@@ -62,6 +67,43 @@ describe('CampaignAudienceView', () => {
     mocks.generateSegment.mockReset()
     mocks.preview.mockReset()
     mocks.catalog.mockReset().mockResolvedValue({ data: catalog })
+  })
+
+  it('opens the content step with generate=1 when a channel has no content', async () => {
+    mocks.get.mockResolvedValue({ data: generated })
+
+    const { router, wrapper } = await mountView('/campaigns/c1/audience')
+    const button = wrapper.findAll('button').find((item) => item.text() === 'İçeriğe geç')
+    await button!.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('campaign-content')
+    expect(router.currentRoute.value.query.generate).toBe('1')
+  })
+
+  it('opens the content step without generate when every channel has content', async () => {
+    mocks.get.mockResolvedValue({
+      data: {
+        ...generated,
+        contents: {
+          sms: {
+            fields: { text: 'Merhaba' },
+            source: 'llm',
+            generated_by: 'fake',
+            template_version: '1',
+            updated_at: '2026-11-29T10:00:00Z',
+          },
+        },
+      },
+    })
+
+    const { router, wrapper } = await mountView('/campaigns/c1/audience')
+    const button = wrapper.findAll('button').find((item) => item.text() === 'İçeriğe geç')
+    await button!.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('campaign-content')
+    expect(router.currentRoute.value.query.generate).toBeUndefined()
   })
 
   it('generates the rule once and shows it as sentences', async () => {

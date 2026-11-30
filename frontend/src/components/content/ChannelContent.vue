@@ -1,0 +1,407 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ElMessageBox } from 'element-plus'
+
+import { contentApi } from '@/api/endpoints'
+import { toApiError } from '@/api/http'
+import type {
+  Campaign,
+  Catalog,
+  Channel,
+  ContentPreview,
+  EmailFields,
+  EmailMessage,
+  RuleProblem,
+  SmsFields,
+  SmsMessage,
+} from '@/api/types'
+import { useContentGeneration } from '@/content/generation'
+import { problemsByField, sameFields, toEmailFields, toSmsFields } from '@/content/fields'
+import { errorMessage, formatText } from '@/locale/messages'
+import { tr } from '@/locale/tr'
+
+import EmailFieldsEditor from './EmailFieldsEditor.vue'
+import PhoneBubble from './PhoneBubble.vue'
+import SmsFieldsEditor from './SmsFieldsEditor.vue'
+
+const PREVIEW_DELAY_MS = 400
+
+const props = defineProps<{
+  campaign: Campaign
+  channel: Channel
+  catalog: Catalog
+  /** Changes when the link target was saved, so the check runs again (link lengths change SMS lengths). */
+  linkVersion: number
+  /** Generate right away when the channel has no content yet ("İçeriğe geç"). */
+  autoStart: boolean
+}>()
+const emit = defineEmits<{ 'update:campaign': [campaign: Campaign]; dirty: [dirty: boolean] }>()
+
+const generation = useContentGeneration()
+const saved = computed(() => props.campaign.contents[props.channel])
+// The working copy is only ever replaced, never changed in place.
+const working = ref<SmsFields | EmailFields | null>(saved.value?.fields ?? null)
+const dirty = computed(
+  () =>
+    working.value !== null &&
+    (saved.value === undefined || !sameFields(working.value, saved.value.fields)),
+)
+
+const preview = ref<ContentPreview<SmsMessage | EmailMessage> | null>(null)
+const checking = ref(false)
+const checkValid = ref(false)
+const checkProblems = ref<RuleProblem[]>([])
+const checkError = ref<string | null>(null)
+const saving = ref(false)
+const saveError = ref<string | null>(null)
+
+let timer: ReturnType<typeof setTimeout> | undefined
+let checkRun = 0
+
+const problems = computed(() => problemsByField(checkProblems.value))
+const canSave = computed(() => dirty.value && checkValid.value && !checking.value && !saving.value)
+const channelName = computed(() => tr.channels[props.channel])
+const streamedSms = computed(() => toSmsFields(generation.state.partial))
+const streamedEmail = computed(() => toEmailFields(generation.state.partial))
+// The preview's message shape depends on the channel, which the template cannot express.
+const smsPreview = computed(() => preview.value as ContentPreview<SmsMessage> | null)
+const emailPreview = computed(() => preview.value as ContentPreview<EmailMessage> | null)
+const generationError = computed(() => generation.state.error)
+
+function schedule(delay = PREVIEW_DELAY_MS) {
+  clearTimeout(timer)
+
+  if (working.value === null) {
+    checking.value = false
+    return
+  }
+
+  checking.value = true
+  checkValid.value = false
+  timer = setTimeout(check, delay)
+}
+
+async function check() {
+  const fields = working.value
+  const run = ++checkRun
+
+  if (fields === null) {
+    return
+  }
+
+  try {
+    const response = await contentApi.preview(props.campaign.id, props.channel, fields)
+
+    if (run === checkRun) {
+      preview.value = response.data
+      checkProblems.value = response.data.problems
+      checkValid.value = response.data.problems.length === 0
+      checkError.value = null
+    }
+  } catch (e) {
+    if (run !== checkRun) {
+      return
+    }
+
+    const apiError = toApiError(e)
+    checkValid.value = false
+
+    if (apiError.code === 'invalid_content') {
+      preview.value = null
+      checkProblems.value = (apiError.params.errors as RuleProblem[] | undefined) ?? []
+      checkError.value = null
+    } else {
+      checkError.value = errorMessage(apiError.code, apiError.params)
+    }
+  } finally {
+    if (run === checkRun) {
+      checking.value = false
+    }
+  }
+}
+
+/** Takes a campaign the server returned (after generating or saving) as the new saved state. */
+function adopt(campaign: Campaign) {
+  emit('update:campaign', campaign)
+  working.value = campaign.contents[props.channel]?.fields ?? working.value
+  checkProblems.value = []
+  saveError.value = null
+  generation.reset()
+}
+
+async function run() {
+  const campaign = await generation.start(props.campaign.id, props.channel)
+
+  if (campaign !== null) {
+    adopt(campaign)
+    return
+  }
+
+  const error = generation.state.error
+
+  if (error?.code === 'content_generation_failed') {
+    // Claude's last answer becomes an unsaved working copy, with the problems the backend found (D-40).
+    const partial = generation.state.partial
+    working.value = props.channel === 'sms' ? toSmsFields(partial) : toEmailFields(partial)
+    checkProblems.value = Array.isArray(error.params.errors)
+      ? (error.params.errors as RuleProblem[])
+      : []
+  }
+}
+
+async function regenerate() {
+  if (dirty.value || saved.value?.source === 'manual') {
+    try {
+      await ElMessageBox.confirm(
+        formatText(tr.contentStep.regenerateConfirm, { channel: channelName.value }),
+        tr.contentStep.regenerate,
+        {
+          confirmButtonText: tr.common.confirm,
+          cancelButtonText: tr.common.cancel,
+          type: 'warning',
+        },
+      )
+    } catch {
+      return
+    }
+  }
+
+  await run()
+}
+
+async function save() {
+  if (working.value === null) {
+    return
+  }
+
+  saving.value = true
+  saveError.value = null
+
+  try {
+    adopt((await contentApi.update(props.campaign.id, props.channel, working.value)).data)
+  } catch (e) {
+    const apiError = toApiError(e)
+
+    if (apiError.code === 'invalid_content') {
+      checkProblems.value = (apiError.params.errors as RuleProblem[] | undefined) ?? []
+      checkValid.value = false
+    }
+
+    saveError.value = errorMessage(apiError.code, apiError.params)
+  } finally {
+    saving.value = false
+  }
+}
+
+function discard() {
+  working.value = saved.value?.fields ?? null
+  checkProblems.value = []
+  saveError.value = null
+  generation.reset()
+}
+
+watch(working, () => schedule())
+watch(
+  () => props.linkVersion,
+  () => schedule(0),
+)
+watch(dirty, (value) => emit('dirty', value), { immediate: true })
+
+onMounted(() => {
+  if (props.autoStart && saved.value === undefined) {
+    void run()
+  } else {
+    schedule(0)
+  }
+})
+onBeforeUnmount(() => clearTimeout(timer))
+</script>
+
+<template>
+  <ElCard class="channel">
+    <template #header>
+      <div class="channel__header">
+        <span>{{ channelName }}</span>
+        <span class="channel__tags">
+          <ElTooltip v-if="saved?.generated_by === 'fake'" :content="tr.contentStep.fakeLlmHint">
+            <ElTag type="warning" size="small">{{ tr.audienceStep.fakeLlm }}</ElTag>
+          </ElTooltip>
+          <ElTag v-if="saved?.source === 'manual'" type="info" size="small">
+            {{ tr.audienceStep.manual }}
+          </ElTag>
+        </span>
+      </div>
+    </template>
+
+    <div v-if="generation.state.running" class="channel__stream">
+      <ElSkeleton v-if="generation.state.text === ''" :rows="3" animated />
+      <PhoneBubble v-else-if="channel === 'sms'" :text="streamedSms.text" />
+      <dl v-else class="channel__fields">
+        <template v-for="key in ['subject', 'preheader', 'headline'] as const" :key="key">
+          <template v-if="streamedEmail[key]">
+            <dt>{{ tr.contentStep.fields[key] }}</dt>
+            <dd>{{ streamedEmail[key] }}</dd>
+          </template>
+        </template>
+        <template v-for="(paragraph, index) in streamedEmail.paragraphs" :key="index">
+          <dt>{{ formatText(tr.contentStep.fields.paragraph!, { index: index + 1 }) }}</dt>
+          <dd>{{ paragraph }}</dd>
+        </template>
+        <template v-if="streamedEmail.button_text">
+          <dt>{{ tr.contentStep.fields.button_text }}</dt>
+          <dd>{{ streamedEmail.button_text }}</dd>
+        </template>
+      </dl>
+      <p class="channel__muted">
+        {{ generation.state.attempt === 2 ? tr.contentStep.repairing : tr.contentStep.generating }}
+      </p>
+    </div>
+
+    <template v-else>
+      <ElAlert
+        v-if="generationError"
+        :title="
+          generationError.code === 'content_generation_failed'
+            ? tr.contentStep.generationFailed
+            : errorMessage(generationError.code, generationError.params)
+        "
+        type="error"
+        show-icon
+        :closable="false"
+        class="channel__alert"
+      >
+        <template v-if="generationError.code === 'content_generation_failed'">
+          <p>{{ errorMessage(generationError.code, generationError.params) }}</p>
+          <p>{{ tr.contentStep.failedAnswerLoaded }}</p>
+        </template>
+        <div v-else class="channel__buttons">
+          <ElButton @click="run">{{ tr.common.retry }}</ElButton>
+        </div>
+      </ElAlert>
+
+      <template v-if="working">
+        <SmsFieldsEditor
+          v-if="channel === 'sms'"
+          :fields="working as SmsFields"
+          :variables="catalog.variables.sms"
+          :problems="problems"
+          :preview="smsPreview"
+          :all-problems="checkProblems"
+          :checking="checking"
+          @update:fields="(fields) => (working = fields)"
+        />
+        <EmailFieldsEditor
+          v-else
+          :fields="working as EmailFields"
+          :variables="catalog.variables.email"
+          :problems="problems"
+          :preview="emailPreview"
+          :all-problems="checkProblems"
+          :checking="checking"
+          @update:fields="(fields) => (working = fields)"
+        />
+
+        <ElAlert
+          v-if="checkError || saveError"
+          :title="(checkError ?? saveError) as string"
+          type="error"
+          show-icon
+          :closable="false"
+          class="channel__alert"
+        />
+
+        <div class="channel__actions">
+          <span v-if="dirty" class="channel__muted">{{ tr.contentStep.unsavedChanges }}</span>
+          <div class="channel__buttons">
+            <ElButton @click="regenerate">{{ tr.contentStep.regenerate }}</ElButton>
+            <ElButton v-if="dirty" @click="discard">{{ tr.common.cancel }}</ElButton>
+            <ElButton type="primary" :disabled="!canSave" :loading="saving" @click="save">
+              {{ tr.common.save }}
+            </ElButton>
+          </div>
+        </div>
+      </template>
+
+      <div v-else class="channel__empty">
+        <p class="channel__muted">{{ tr.contentStep.noContent }}</p>
+        <ElButton type="primary" @click="run">{{ tr.contentStep.generate }}</ElButton>
+      </div>
+    </template>
+  </ElCard>
+</template>
+
+<style scoped>
+.channel {
+  margin-bottom: 16px;
+}
+
+.channel__header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.channel__tags {
+  display: flex;
+  gap: 6px;
+}
+
+.channel__muted {
+  margin: 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.channel__alert {
+  margin-bottom: 12px;
+}
+
+.channel__fields {
+  margin: 0 0 8px;
+}
+
+.channel__fields dt {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.channel__fields dd {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.channel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.channel__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.channel__empty {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+@media (max-width: 767px) {
+  .channel__actions,
+  .channel__buttons {
+    width: 100%;
+  }
+
+  .channel__buttons .el-button {
+    flex: 1;
+  }
+}
+</style>

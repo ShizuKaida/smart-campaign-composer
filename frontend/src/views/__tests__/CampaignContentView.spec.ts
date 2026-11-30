@@ -1,0 +1,295 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import ElementPlus, { ElSelect } from 'element-plus'
+import { RouterView, createMemoryHistory, createRouter } from 'vue-router'
+
+import type { ServerEvent } from '@/api/http'
+import type {
+  Campaign,
+  CampaignLink,
+  CampaignContent,
+  Catalog,
+  Channel,
+  ContentPreview,
+  EmailFields,
+  EmailMessage,
+  SmsFields,
+  SmsMessage,
+} from '@/api/types'
+import CampaignLinkCard from '@/components/content/CampaignLinkCard.vue'
+import { catalog, makeCampaign, simpleRule } from '@/components/segment/__tests__/fixtures'
+
+type Preview = ContentPreview<SmsMessage | EmailMessage>
+
+const mocks = vi.hoisted(() => ({
+  get: vi.fn<(id: string) => Promise<{ data: Campaign }>>(),
+  updateLink: vi.fn<(id: string, link: CampaignLink) => Promise<{ data: Campaign }>>(),
+  catalog: vi.fn<() => Promise<{ data: Catalog }>>(),
+  generate:
+    vi.fn<(id: string, channel: Channel, onEvent: (event: ServerEvent) => void) => Promise<void>>(),
+  update:
+    vi.fn<
+      (id: string, channel: Channel, fields: SmsFields | EmailFields) => Promise<{ data: Campaign }>
+    >(),
+  preview:
+    vi.fn<
+      (id: string, channel: Channel, fields: SmsFields | EmailFields) => Promise<{ data: Preview }>
+    >(),
+}))
+
+vi.mock('@/api/endpoints', () => ({
+  campaignApi: { get: mocks.get, updateLink: mocks.updateLink },
+  catalogApi: { get: mocks.catalog },
+  contentApi: { generate: mocks.generate, update: mocks.update, preview: mocks.preview },
+}))
+
+import CampaignContentView from '../CampaignContentView.vue'
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+const segment = {
+  rule: simpleRule,
+  source: 'llm' as const,
+  assumptions: [],
+  generated_by: 'fake' as const,
+  audience: { total: 120, sms: 80, email: 70 },
+}
+
+function smsContent(text: string): CampaignContent<SmsFields> {
+  return {
+    fields: { text },
+    source: 'llm',
+    generated_by: 'fake',
+    template_version: '1',
+    updated_at: '2026-11-29T10:00:00Z',
+  }
+}
+
+function previewOf(text: string, longest = 40): { data: Preview } {
+  return {
+    data: {
+      recipients: 3,
+      problems: [],
+      limits: { text: { limit: 160, longest } },
+      sample: {
+        customer_id: 1,
+        first_name: 'Ayşe',
+        last_name: 'Yılmaz',
+        city: 'İstanbul',
+        link: 'https://shop.test',
+      },
+      message: { text },
+    },
+  }
+}
+
+function withContent(text: string): Campaign {
+  return {
+    ...makeCampaign(segment),
+    status: 'content_ready',
+    contents: { sms: smsContent(text) },
+  }
+}
+
+async function mountView(path: string, campaign: Campaign) {
+  mocks.get.mockResolvedValue({ data: campaign })
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      {
+        path: '/campaigns/:id/content',
+        name: 'campaign-content',
+        component: CampaignContentView,
+        props: true,
+      },
+      {
+        path: '/campaigns/:id/audience',
+        name: 'campaign-audience',
+        component: { render: () => null },
+      },
+      { path: '/campaigns/:id/review', name: 'campaign-review', component: { render: () => null } },
+    ],
+  })
+  await router.push(path)
+  const wrapper = mount(RouterView, {
+    attachTo: document.body,
+    global: { plugins: [ElementPlus, router] },
+  })
+  await flushPromises()
+
+  return { router, wrapper }
+}
+
+describe('CampaignContentView', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    mocks.get.mockReset()
+    mocks.updateLink.mockReset()
+    mocks.generate.mockReset()
+    mocks.update.mockReset()
+    mocks.preview.mockReset().mockResolvedValue(previewOf('Merhaba Ayşe'))
+    mocks.catalog.mockReset().mockResolvedValue({ data: catalog })
+  })
+
+  it('generates every channel without content and shows the streamed text', async () => {
+    const both: Campaign = { ...makeCampaign(segment), channels: ['sms', 'email'] }
+    let finish: () => void = () => {}
+    mocks.generate.mockImplementation(async (_id, channel, onEvent) => {
+      onEvent({ event: 'attempt', data: { attempt: 1 } })
+      onEvent({ event: 'delta', data: { text: '{"text":"Merhaba {{first' } })
+
+      if (channel === 'sms') {
+        await new Promise<void>((resolve) => (finish = resolve))
+        onEvent({ event: 'done', data: { campaign: withContent('Merhaba {{first_name}}') } })
+      }
+    })
+
+    const { router, wrapper } = await mountView('/campaigns/c1/content?generate=1', both)
+
+    expect(mocks.generate).toHaveBeenCalledTimes(2)
+    expect(mocks.generate.mock.calls.map((call) => call[1]).sort()).toEqual(['email', 'sms'])
+    expect(router.currentRoute.value.query.generate).toBeUndefined()
+    expect(wrapper.find('.bubble').text()).toContain('Merhaba {{first')
+    expect(wrapper.text()).toContain('Claude metni yazıyor…')
+
+    finish()
+    await flushPromises()
+
+    expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe(
+      'Merhaba {{first_name}}',
+    )
+  })
+
+  it('reads the campaign again after a channel finishes, so parallel answers do not hide each other', async () => {
+    const both: Campaign = { ...makeCampaign(segment), channels: ['sms', 'email'] }
+    const email: CampaignContent<EmailFields> = {
+      ...smsContent(''),
+      fields: {
+        subject: 'Konu',
+        preheader: 'Ön metin',
+        headline: 'Başlık',
+        paragraphs: ['Paragraf'],
+        button_text: 'Git',
+      },
+    }
+    const stored: Campaign = {
+      ...both,
+      status: 'content_ready',
+      contents: { sms: smsContent('SMS'), email },
+    }
+    // The email is stored second but answers first; the SMS answer, older and without the email, arrives last.
+    let finishSms: () => void = () => {}
+    mocks.generate.mockImplementation(async (_id, channel, onEvent) => {
+      onEvent({ event: 'attempt', data: { attempt: 1 } })
+
+      if (channel === 'email') {
+        onEvent({ event: 'done', data: { campaign: stored } })
+      } else {
+        await new Promise<void>((resolve) => (finishSms = resolve))
+        onEvent({
+          event: 'done',
+          data: { campaign: { ...both, contents: { sms: smsContent('SMS') } } },
+        })
+      }
+    })
+
+    const { wrapper } = await mountView('/campaigns/c1/content?generate=1', both)
+    mocks.get.mockResolvedValue({ data: stored })
+    finishSms()
+    await flushPromises()
+
+    const toReview = wrapper.findAll('button').find((button) => button.text() === 'Kontrole geç')
+    expect(toReview?.attributes('disabled')).toBeUndefined()
+  })
+
+  it('does not generate without the generate flag', async () => {
+    const { wrapper } = await mountView('/campaigns/c1/content', makeCampaign(segment))
+
+    expect(mocks.generate).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('İçerik üret')
+  })
+
+  it('loads the last answer into the editor when generation fails', async () => {
+    mocks.generate.mockImplementation(async (_id, _channel, onEvent) => {
+      onEvent({ event: 'attempt', data: { attempt: 1 } })
+      onEvent({ event: 'delta', data: { text: '{"text":"Çok uzun bir metin"}' } })
+      onEvent({
+        event: 'error',
+        data: {
+          code: 'content_generation_failed',
+          params: {
+            errors: [
+              {
+                path: 'text',
+                code: 'text_too_long',
+                params: { recipients: 2, limit: 160, longest: 200, shorten_by: 40 },
+              },
+            ],
+          },
+        },
+      })
+    })
+    mocks.preview.mockRejectedValue(new Error('not reached'))
+
+    const { wrapper } = await mountView('/campaigns/c1/content?generate=1', makeCampaign(segment))
+
+    expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe(
+      'Çok uzun bir metin',
+    )
+    expect(wrapper.text()).toContain('İçerik üretilemedi')
+    expect(wrapper.text()).toContain('düzeltip kaydedin')
+    expect(wrapper.text()).toContain('2 alıcıda 160 karakteri aşıyor')
+  })
+
+  it('inserts a placeholder where the cursor is', async () => {
+    const { wrapper } = await mountView('/campaigns/c1/content', withContent('Merhaba !'))
+    const textarea = wrapper.find('textarea')
+
+    textarea.element.focus()
+    ;(textarea.element as HTMLTextAreaElement).setSelectionRange(8, 8)
+    const chip = wrapper.findAll('.chips__chip').find((item) => item.text() === 'Ad')
+    await chip!.trigger('click')
+    await flushPromises()
+
+    expect((textarea.element as HTMLTextAreaElement).value).toBe('Merhaba {{first_name}}!')
+  })
+
+  it('saves only after the check passed and the text changed', async () => {
+    const saved = withContent('Merhaba Ayşe!')
+    mocks.update.mockResolvedValue({ data: saved })
+    const { wrapper } = await mountView('/campaigns/c1/content', withContent('Merhaba'))
+    const saveButton = () => wrapper.findAll('button').find((item) => item.text() === 'Kaydet')!
+
+    expect(saveButton().attributes('disabled')).toBeDefined()
+
+    await wrapper.find('textarea').setValue('Merhaba Ayşe!')
+    expect(saveButton().attributes('disabled')).toBeDefined()
+
+    await wait(450)
+    await flushPromises()
+    expect(saveButton().attributes('disabled')).toBeUndefined()
+
+    await saveButton().trigger('click')
+    await flushPromises()
+
+    expect(mocks.update).toHaveBeenCalledWith('c1', 'sms', { text: 'Merhaba Ayşe!' })
+    expect(saveButton().attributes('disabled')).toBeDefined()
+  })
+
+  it('saves the link target', async () => {
+    mocks.updateLink.mockResolvedValue({ data: withContent('Merhaba') })
+    const { wrapper } = await mountView('/campaigns/c1/content', withContent('Merhaba'))
+
+    wrapper
+      .findComponent(CampaignLinkCard)
+      .findComponent(ElSelect)
+      .vm.$emit('update:modelValue', 'home')
+    await flushPromises()
+    const button = wrapper.findAll('button').find((item) => item.text() === 'Linki kaydet')
+    await button!.trigger('click')
+    await flushPromises()
+
+    expect(mocks.updateLink).toHaveBeenCalledWith('c1', { type: 'home', category: null, url: null })
+  })
+})

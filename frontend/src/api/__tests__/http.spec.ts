@@ -160,4 +160,46 @@ describe('http', () => {
 
     await expect(http.post('/api/logout')).resolves.toBeUndefined()
   })
+
+  it('reads Server-Sent Events as they arrive, whatever the chunk boundaries (D-81)', async () => {
+    setCookie('t')
+    const chunks = [
+      'event: attempt\ndata: {"attempt":1}\n\nevent: del',
+      'ta\ndata: {"text":"{\\"te"}\n\n',
+      'event: delta\r\ndata: {"text":"xt\\":"}\r\n\r\nevent: done\ndata: {"campaign":{"id":"c1"}}\n\n',
+    ]
+    const body = new ReadableStream({
+      start(controller) {
+        chunks.forEach((chunk) => controller.enqueue(new TextEncoder().encode(chunk)))
+        controller.close()
+      },
+    })
+    fetchMock.mockResolvedValue(
+      new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }),
+    )
+    const events: unknown[] = []
+
+    await http.stream('/api/campaigns/c1/contents/sms/generate', (event) => events.push(event))
+
+    expect(events).toEqual([
+      { event: 'attempt', data: { attempt: 1 } },
+      { event: 'delta', data: { text: '{"te' } },
+      { event: 'delta', data: { text: 'xt":' } },
+      { event: 'done', data: { campaign: { id: 'c1' } } },
+    ])
+    const init = fetchMock.mock.calls[0]![1]
+    expect(init.method).toBe('POST')
+    expect(init.headers.Accept).toBe('text/event-stream')
+    expect(init.headers['X-XSRF-TOKEN']).toBe('t')
+  })
+
+  it('throws ordinary API errors when a stream cannot start', async () => {
+    setCookie('t')
+    fetchMock.mockResolvedValue(json(409, { error: { code: 'audience_not_ready', params: {} } }))
+
+    await expect(http.stream('/api/x', () => {})).rejects.toMatchObject({
+      status: 409,
+      code: 'audience_not_ready',
+    })
+  })
 })

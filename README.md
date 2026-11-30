@@ -13,8 +13,9 @@ campaign performance are tracked on a dashboard. No message reaches real people:
 - segment generation from a brief with the LLM layer (M3)
 - the first screens (M4: login, campaign list, brief and audience steps)
 - SMS and email content generation with streaming, personalization checks and the email template (M5, backend)
+- the content and review screens (M6: wizard steps 3 and 4)
 
-The content and approval screens and sending are not built yet (see [Not implemented yet](#not-implemented-yet)).
+Approval, scheduling and sending are not built yet (see [Not implemented yet](#not-implemented-yet)).
 
 ## Requirements
 
@@ -158,7 +159,7 @@ Sanctum's SPA mode with a session cookie (D-61).
     8 recipients over the limit, longest 167 characters, shorten by 7. A failing answer goes back to the LLM once.
   - `PUT /api/campaigns/{id}/contents/{channel}` stores edited texts after the same checks.
   - `POST .../contents/{channel}/preview` renders unsaved texts for a sample recipient (the longest name by default)
-    and checks every recipient.
+    and checks every recipient. It also returns the longest personalized length of the SMS text and the email subject.
   - `GET .../contents/email/preview` returns the stored email as HTML. It is meant for the app's own pages: the session
     only counts for requests coming from the frontend.
   - A campaign becomes `content_ready` when every selected channel has content.
@@ -170,15 +171,29 @@ Sanctum's SPA mode with a session cookie (D-61).
   - Rule editor: groups up to 3 levels and the catalog's conditions. 400 ms after each change the backend checks the
     rule and counts the audience; its problems are shown next to the condition they belong to, and saving waits until
     the rule is valid. While editing, the live count and the save buttons stay visible at the bottom of the screen.
-    Regenerating a hand-edited rule asks for confirmation first.
-- Tests: 116 backend tests and 45 frontend tests.
+    Regenerating a hand-edited rule asks for confirmation first. "İçeriğe geç" opens step 3.
+  - Step 3, content (D-82):
+    - Coming from step 2, the missing channels are generated in parallel and the text appears as Claude writes it:
+      SMS in a phone bubble, email as its fields.
+    - If both attempts fail, Claude's last answer is loaded into the editor with its problems marked.
+    - The SMS text and the email fields can be edited, with buttons that insert placeholders at the cursor. 400 ms
+      after each change the backend checks every recipient. The editor shows the sample recipient's message, the
+      template length and the longest personalized length against the limit (160 or 80). Problems appear next to
+      their field.
+    - The email is previewed with the backend's HTML; on a phone, form and preview are two tabs.
+    - Saving is per channel and only possible when the check passes. Regenerating edited text asks first.
+    - The link target (product page, cart, category page, home page or a custom address) is chosen here; saving it
+      checks every channel again.
+  - Step 4, review: a summary of the campaign, audience, link and rule, and a final check of each channel's saved
+    content against every recipient with the sample message. The "Onayla" button is shown disabled until M8.
+  - The step bar opens the steps the campaign's status allows. The list opens a campaign at its review step when its
+    content is ready, otherwise at its audience.
+- Tests: 116 backend tests and 75 frontend tests.
 
 ## Not implemented yet
 
-- The content and approval steps of the campaign wizard, including showing the streamed texts and editing them (M6).
-  Content generation is available through the API only.
 - Mock SMS and email provider (M7)
-- Approval, scheduling, queued sending, rate limiting and retries (M8)
+- Approval (the "Onayla" button on step 4), scheduling, queued sending, rate limiting and retries (M8)
 - Dashboard, `/health/ready`, `/metrics` and the Prometheus server (M9)
 - Everything planned after the MVP: multiple sends, the planner, product blocks, skipping purchasers, click tracking,
   the behavior simulator (P1–P6)
