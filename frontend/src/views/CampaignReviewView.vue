@@ -1,32 +1,49 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { campaignApi } from '@/api/endpoints'
 import { toApiError } from '@/api/http'
-import type { Campaign } from '@/api/types'
+import type { Campaign, CampaignStatus, Channel } from '@/api/types'
+import { isLocked } from '@/campaign/steps'
 import CampaignSteps from '@/components/CampaignSteps.vue'
 import ChannelCheck from '@/components/content/ChannelCheck.vue'
+import ChannelContent from '@/components/content/ChannelContent.vue'
+import ApprovalPanel from '@/components/send/ApprovalPanel.vue'
+import DeliveryProgress from '@/components/send/DeliveryProgress.vue'
 import RuleView from '@/components/segment/RuleView.vue'
 import { errorMessage, formatText } from '@/locale/messages'
 import { tr } from '@/locale/tr'
+import { useCatalogStore } from '@/stores/catalog'
 
 const props = defineProps<{ id: string }>()
 
 const router = useRouter()
+const catalogStore = useCatalogStore()
 
 const campaign = ref<Campaign | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
+const checks = reactive<Record<Channel, 'checking' | 'passed' | 'failed'>>({
+  sms: 'checking',
+  email: 'checking',
+})
 
 const numberFormat = new Intl.NumberFormat('tr-TR')
+
+const locked = computed(() => campaign.value !== null && isLocked(campaign.value.status))
+/** Approval waits for every selected channel's check to pass; the backend checks again (D-84). */
+const checksPassed = computed(
+  () => campaign.value?.channels.every((channel) => checks[channel] === 'passed') ?? false,
+)
 
 async function load() {
   loading.value = true
   error.value = null
 
   try {
-    campaign.value = (await campaignApi.get(props.id)).data
+    const [loaded] = await Promise.all([campaignApi.get(props.id), catalogStore.load()])
+    campaign.value = loaded.data
   } catch (e) {
     const apiError = toApiError(e)
     error.value = errorMessage(apiError.code, apiError.params)
@@ -43,6 +60,13 @@ function linkText(link: Campaign['link']): string {
   }
 
   return link.type === 'custom' && link.url ? `${type}: ${link.url}` : type
+}
+
+/** The progress card saw the campaign move on (sending, completed, cancelled). */
+function statusChanged(status: CampaignStatus) {
+  if (campaign.value !== null) {
+    campaign.value = { ...campaign.value, status }
+  }
 }
 
 const backToContent = () => router.push({ name: 'campaign-content', params: { id: props.id } })
@@ -62,7 +86,7 @@ onMounted(load)
     <ElSkeleton v-else-if="loading" :rows="4" animated />
 
     <ElAlert
-      v-else-if="campaign && campaign.status !== 'content_ready'"
+      v-else-if="campaign && campaign.status !== 'content_ready' && !locked"
       :title="tr.reviewStep.notReady"
       type="warning"
       show-icon
@@ -72,6 +96,22 @@ onMounted(load)
     </ElAlert>
 
     <template v-else-if="campaign">
+      <template v-if="locked">
+        <ElAlert
+          :title="tr.sendStep.lockedNotice"
+          type="info"
+          show-icon
+          :closable="false"
+          class="review__notice"
+        />
+        <DeliveryProgress
+          :campaign-id="campaign.id"
+          :status="campaign.status"
+          :timezone="catalogStore.catalog?.sending.timezone ?? 'Europe/Istanbul'"
+          @update:status="statusChanged"
+        />
+      </template>
+
       <ElCard class="review__card">
         <template #header>{{ tr.reviewStep.summary }}</template>
         <dl class="review__list">
@@ -102,25 +142,44 @@ onMounted(load)
       </ElCard>
 
       <h2 class="review__title">{{ tr.reviewStep.content }}</h2>
-      <ChannelCheck
-        v-for="channel in campaign.channels"
-        :key="channel"
-        :campaign="campaign"
-        :channel="channel"
-      />
+      <template v-if="locked">
+        <template v-if="catalogStore.catalog">
+          <ChannelContent
+            v-for="channel in campaign.channels"
+            :key="channel"
+            :campaign="campaign"
+            :channel="channel"
+            :catalog="catalogStore.catalog"
+            :link-version="0"
+            :auto-start="false"
+            readonly
+          />
+        </template>
+      </template>
+      <template v-else>
+        <ChannelCheck
+          v-for="channel in campaign.channels"
+          :key="channel"
+          :campaign="campaign"
+          :channel="channel"
+          @state="(state) => (checks[channel] = state)"
+        />
 
-      <div class="review__actions">
-        <p class="review__hint">{{ tr.reviewStep.approveComingSoon }}</p>
-        <div class="review__buttons">
-          <ElButton @click="backToContent">{{ tr.reviewStep.backToContent }}</ElButton>
-          <ElButton type="primary" disabled>{{ tr.reviewStep.approve }}</ElButton>
-        </div>
-      </div>
+        <ApprovalPanel
+          v-if="catalogStore.catalog"
+          :campaign="campaign"
+          :sending="catalogStore.catalog.sending"
+          :checks-passed="checksPassed"
+          @approved="(approved) => (campaign = approved)"
+          @back="backToContent"
+        />
+      </template>
     </template>
   </section>
 </template>
 
 <style scoped>
+.review__notice,
 .review__card {
   margin-bottom: 16px;
 }
@@ -157,26 +216,6 @@ onMounted(load)
   font-size: 16px;
 }
 
-.review__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 16px;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.review__hint {
-  margin: 0;
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-
-.review__buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 @media (max-width: 767px) {
   .review__list {
     grid-template-columns: minmax(0, 1fr);
@@ -185,11 +224,6 @@ onMounted(load)
 
   .review__list dd {
     margin-bottom: 8px;
-  }
-
-  .review__buttons,
-  .review__buttons .el-button {
-    width: 100%;
   }
 }
 </style>

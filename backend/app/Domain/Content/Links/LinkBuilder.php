@@ -21,19 +21,31 @@ final class LinkBuilder
     {
         $target = LinkTarget::of($campaign);
 
-        if ($target->type !== LinkType::Product) {
-            return array_fill_keys($customerIds, $this->url($target));
+        return array_map(fn (?int $productId) => $this->url($target, $productId), $this->productsFor($campaign, $customerIds));
+    }
+
+    /**
+     * The product each customer's link opens; null when the link is not a product link or there is no product. This is
+     * what approval fixes for each recipient (D-41).
+     *
+     * @param  list<int>  $customerIds
+     * @return array<int, ?int> customer ID => product ID
+     */
+    public function productsFor(Campaign $campaign, array $customerIds): array
+    {
+        if (LinkTarget::of($campaign)->type !== LinkType::Product) {
+            return array_fill_keys($customerIds, null);
         }
 
         $interest = ProductInterest::fromRule($campaign->segment_rule, (int) config('shop.interest_window_days'));
         $products = $this->products->forCustomers($customerIds, $interest);
-        $links = [];
+        $chosen = [];
 
         foreach ($customerIds as $customerId) {
-            $links[$customerId] = $this->url($target, $products[$customerId] ?? null);
+            $chosen[$customerId] = $products[$customerId] ?? null;
         }
 
-        return $links;
+        return $chosen;
     }
 
     /**

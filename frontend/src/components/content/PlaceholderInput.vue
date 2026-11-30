@@ -10,6 +10,7 @@ const props = defineProps<{
   label: string
   textarea?: boolean
   problems?: RuleProblem[]
+  readonly?: boolean
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string]; focus: [] }>()
 
@@ -42,6 +43,7 @@ defineExpose({ insert })
       :type="textarea ? 'textarea' : 'text'"
       :rows="4"
       :aria-label="label"
+      :readonly="readonly"
       @update:model-value="(value: string) => emit('update:modelValue', value)"
       @focus="emit('focus')"
     />

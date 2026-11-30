@@ -3,7 +3,8 @@
 namespace App\Domain\Content;
 
 /**
- * The values one customer's message is personalized with. The link is already built for this customer (D-79).
+ * The values one customer's message is personalized with. The link is already built for this customer (D-79);
+ * `productId` is the product it opens, if any, which approval fixes (D-41).
  */
 final readonly class Recipient
 {
@@ -13,6 +14,7 @@ final readonly class Recipient
         public string $lastName,
         public string $city,
         public string $link,
+        public ?int $productId = null,
     ) {}
 
     public function value(string $variable): ?string

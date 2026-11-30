@@ -172,8 +172,6 @@ export const tr = {
     checkFailed: 'Bazı alıcılarda sınır aşılıyor; içerik adımında düzeltin.',
     notReady: 'Kontrol için önce seçili her kanalın içeriğini kaydedin.',
     backToContent: 'İçeriğe dön',
-    approve: 'Onayla',
-    approveComingSoon: 'Onay ve gönderim zamanlaması yakında eklenecek.',
   },
 
   editor: {
@@ -219,6 +217,65 @@ export const tr = {
     draft: 'Taslak',
     audience_ready: 'Kitle hazır',
     content_ready: 'İçerik hazır',
+    scheduled: 'Zamanlandı',
+    sending: 'Gönderiliyor',
+    completed: 'Tamamlandı',
+    cancelled: 'İptal edildi',
+  },
+
+  // Approval and sending (D-21, D-22, D-84)
+  sendStep: {
+    approvalTitle: 'Onay ve gönderim',
+    settingsTitle: 'Gönderim zamanı',
+    modes: {
+      immediate: 'Hemen gönder',
+      scheduled: 'İleri bir tarihte gönder',
+    },
+    startsAt: 'Tarih ve saat',
+    startsAtPlaceholder: 'Tarih ve saat seçin',
+    quietHours: 'Sessiz saatler',
+    quietHoursHint: 'Bu saatler arasında mesaj gönderilmez (Türkiye saati).',
+    quietStart: 'Başlangıç',
+    quietEnd: 'Bitiş',
+    noQuietHours: 'Başlangıç ve bitiş aynıysa sessiz saat uygulanmaz.',
+    planTitle: 'Gönderim planı',
+    planSendAt: 'Mesajlar {time} itibarıyla gönderilmeye başlar.',
+    planShifted: 'Seçilen zaman sessiz saatlere denk geliyor; gönderim {time} saatine kaydırıldı.',
+    planLoading: 'Plan hesaplanıyor…',
+    planNeedsDate: 'Gönderim planı için tarih ve saat seçin.',
+    approve: 'Onayla ve zamanla',
+    approving: 'Onaylanıyor…',
+    approveConfirmTitle: 'Kampanyayı onayla',
+    approveConfirm:
+      'Onaydan sonra kitle, içerik ve link değiştirilemez. Alıcı listesi bu anda sabitlenir. Devam edilsin mi?',
+    approved: 'Kampanya onaylandı.',
+    lockedNotice: 'Bu kampanya onaylandı; kitle, içerik ve link artık değiştirilemez.',
+    progressTitle: 'Gönderim durumu',
+    total: 'Toplam mesaj',
+    startsAtLabel: 'Gönderim başlangıcı',
+    lastSentAt: 'Son gönderim',
+    rate: 'Kanal başına en fazla {rate} mesaj/sn',
+    progress: '{done} / {total} mesaj sonuçlandı',
+    deliveryStatus: {
+      scheduled: 'Zamanı bekliyor',
+      queued: 'Kuyrukta',
+      sending: 'Gönderiliyor',
+      sent: 'Gönderildi',
+      retry_wait: 'Yeniden denenecek',
+      failed: 'Başarısız',
+      skipped: 'Atlandı (izin yok)',
+      cancelled: 'İptal edildi',
+    },
+    cancel: 'Gönderimi iptal et',
+    cancelling: 'İptal ediliyor…',
+    cancelConfirmTitle: 'Gönderimi iptal et',
+    cancelConfirm:
+      'Henüz sağlayıcıya iletilmemiş mesajlar iptal edilecek. Gönderilmiş mesajlar geri alınamaz. Devam edilsin mi?',
+    cancelled: 'Gönderim iptal edildi.',
+    finished: {
+      completed: 'Gönderim tamamlandı.',
+      cancelled: 'Gönderim iptal edildi.',
+    },
   },
 
   catalog: {
@@ -373,6 +430,12 @@ export const tr = {
     content_not_found: 'Bu kanal için henüz içerik yok.',
     no_recipients: 'Bu kanalda ulaşılabilecek alıcı yok.',
     link_not_allowed: '{host} adresine link verilemez; yalnızca mağaza adresleri kullanılabilir.',
+    // Approval and sending (D-84)
+    approval_blocked:
+      'Onaylanamadı: bazı alıcılarda metin sınırı aşılıyor. İçerik adımında düzeltin.',
+    campaign_not_ready: 'Kampanya onaya hazır değil; önce seçili her kanalın içeriğini kaydedin.',
+    campaign_locked: 'Kampanya onaylandı; artık değiştirilemez.',
+    campaign_not_cancellable: 'Bu kampanyanın gönderimi iptal edilemez.',
   } as Record<string, string>,
 
   llmUnavailableReasons: {

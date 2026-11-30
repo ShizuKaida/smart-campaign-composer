@@ -84,6 +84,13 @@ Sonuçlar:
 
 `DELETE /mock/scenarios` sırayı temizler.
 
+### Gönderim hızı
+
+Her kanal saniyede en fazla `DELIVERY_RATE_PER_SECOND` mesaj gönderir (varsayılan 50, toplamda 100; kanal başına en
+fazla 100). Sınır tüm kampanyalar için ortaktır (D-12, D-84). Gönderimler eşit aralıklarla dağıtılır; bu yüzden hiçbir
+saniye bu sayıyı aşmaz. Değeri `backend/.env` dosyasında değiştirip `horizon` ve `scheduler` servislerini yeniden
+başlatın.
+
 ## Komutlar
 
 | make | make olmadan | Ne yapar |
@@ -132,8 +139,8 @@ tarayıcı ──▶ http://localhost:8081 (sağlayıcının gelen kutusu)
 | `app` | PHP 8.5 üzerinde Laravel 13 API (php-fpm) |
 | `mock-provider` | Sahte SMS ve email sağlayıcısı: yalnızca sağlayıcının rotalarını yükleyen aynı kod; kendi php-fpm havuzu ve veritabanı var (D-83) |
 | `nginx` | API'yi 8080, sahte sağlayıcıyı 8081 portundan sunar |
-| `horizon` | Laravel Horizon kuyruk worker'ları |
-| `scheduler` | Laravel scheduler |
+| `horizon` | Laravel Horizon kuyruk worker'ları; `sms` ve `email` kuyrukları mesajları gönderir |
+| `scheduler` | Laravel scheduler; zamanı gelen mesajları her saniye kuyruğa alır |
 | `frontend` | 5173 portunda Vue 3 + TypeScript geliştirme sunucusu |
 
 | Klasör | İçerik |
@@ -215,13 +222,20 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
       istenir.
     - Link hedefi (ürün sayfası, sepet, kategori sayfası, ana sayfa ya da özel adres) burada seçilir; kaydedilince her
       kanal yeniden kontrol edilir.
-  - 4. adım, kontrol: kampanya, kitle, link ve kuralın özeti; her kanalın kayıtlı içeriğinin bütün alıcılara göre son
-    kontrolü ve örnek mesaj. "Onayla" düğmesi M8'e kadar pasif görünür.
-  - Adım çubuğu, kampanyanın durumunun izin verdiği adımları açar. Liste, içeriği hazır kampanyayı kontrol adımında,
-    diğerlerini kitle adımında açar.
+  - 4. adım, kontrol ve onay (D-82, D-84):
+    - Kampanya, kitle, link ve kuralın özeti; her kanalın kayıtlı içeriğinin bütün alıcılara göre son kontrolü ve
+      örnek mesaj.
+    - Gönderim ayarları: hemen ya da bir tarih ve saatte, ve sessiz saatler (varsayılan 22:00–09:00, Türkiye saati).
+      Plan, gönderimin ne zaman başlayacağını ve sessiz saatlerin onu kaydırıp kaydırmadığını gösterir.
+    - "Onayla ve zamanla" önce onay ister ve her kanalın kontrolü geçince aktiftir. Onay engellenirse sorunlar
+      alanlarıyla listelenir.
+    - Onaydan sonra sayfa her saniye güncellenen gönderim kartını gösterir: ilerleme, kanal ve duruma göre sayılar,
+      başlangıç ve son gönderim zamanı ve "Gönderimi iptal et". Kitle ve içerik adımları salt okunur açılır.
+  - Adım çubuğu, kampanyanın durumunun izin verdiği adımları açar. Liste, içeriği hazır ya da onaylanmış kampanyayı
+    kontrol adımında, diğerlerini kitle adımında açar.
 - Sahte SMS ve email sağlayıcısı (D-83), http://localhost:8081 adresinde ayrı bir servis:
   - `POST /v1/sms` ve `POST /v1/email` bir `Idempotency-Key` ister. Tekrarlanan bir anahtar ilk cevabı döner ve
-    hiçbir şeyi yeniden göndermez.
+    hiçbir şeyi yeniden göndermez; o alıcı için bir hata taklit ediliyor olsa bile.
   - `GET /v1/messages/{key}` bir mesajın kabul edilip edilmediğini söyler.
   - Yukarıda anlatılan taklit edilen hatalar ve sıraya konan senaryolar.
   - Gelen kutusu sayfası, kabul edilen mesajları kanala ve kampanyaya göre listeler ve email'leri alıcıya ulaşacağı
@@ -231,16 +245,39 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
     belirsizdir, çünkü sağlayıcı mesajı zaten almış olabilir.
   - Belirsiz bir denemeden sonraki deneme, yeniden göndermeden önce sağlayıcıya sorar; böylece bir mesaj asla iki kez
     gönderilmez.
-  - Uygulamada henüz kampanya gönderen bir şey yok; bu M8 ile gelecek.
-- Testler: 141 backend testi ve 75 frontend testi.
+- Onay, zamanlama ve gönderim (D-84):
+  - `POST /api/campaigns/{id}/plan`, verilen ayarlarla (`mode` `immediate` ya da `scheduled`, `starts_at`,
+    `quiet_start`, `quiet_end`) gönderimin ne zaman başlayacağını ve sessiz saatlerin onu kaydırıp kaydırmadığını
+    döner. Hiçbir şey kaydedilmez.
+  - `POST /api/campaigns/{id}/approve` aynı ayarlarla tek bir transaction'da çalışır:
+    - İçeriği bir kez daha bütün alıcılara göre kontrol eder; sınırı aşan bir metin onayı `approval_blocked` ile
+      engeller.
+    - Alıcıları ve ürünlerini sabitler, her alıcı ve kanal için bir mesaj oluşturur ve kampanyayı kilitler.
+    - Yeniden onaylamak hiçbir şeyi değiştirmez.
+  - Onaydan sonra kural, içerik ve link uçları `campaign_locked` döner.
+  - `POST /api/campaigns/{id}/cancel`, henüz sağlayıcıya iletilmemiş mesajları iptal eder. İptal edilen kampanyadan
+    hiçbir şey yeniden gönderilmez; son denemesi belirsiz olan mesaj önce sağlayıcıya sorulur ve gönderildi ya da
+    iptal edildi olarak kapatılır.
+  - `GET /api/campaigns/{id}/deliveries/summary` mesaj sayılarını duruma göre, kanal bazında ve toplamda döner.
+  - Scheduler her saniye zamanı gelen mesajları `sms` ve `email` kuyruklarına taşır. Horizon işçileri onları gönderir:
+    - Belirsiz bir denemeden sonra önce sağlayıcıya sorulur; sağlayıcıda zaten olan mesaj gönderilmiş sayılır.
+    - İzin ve sınır, göndermeden hemen önce yeniden kontrol edilir; izni olmayan mesaj atlanır, artık sınırı aşan
+      mesaj başarısız olur, asla kısaltılmaz.
+    - Hız, her kanalda eşit aralıklarla dağıtılır.
+    - 429, `Retry-After` kadar bekler. Diğer hatalar yaklaşık 5 sn, 20 sn, 1 dk, 3 dk ve 10 dk sonra, en fazla 5
+      denemeyle yeniden denenir.
+    - Yeniden denemeler ve geç çalışan işler kampanyanın sessiz saatlerine uyar ve bitişlerini bekler.
+  - Geliştirme ortamında ölçülen bir denemede 707 mesaj yaklaşık 20 saniyede gönderildi. Hiçbir saniye sınırı aşmadı ve
+    sağlayıcı her mesajı tam bir kez aldı.
+- Testler: 188 backend testi ve 106 frontend testi.
 
 ## Henüz yapılmayanlar
 
-- Onay (4. adımdaki "Onayla" düğmesi), zamanlama, kuyrukla gönderim, rate limit ve retry (M8)
-- Bilinen sınır: Docker Desktop for Windows'ta sahte sağlayıcı saniyede yaklaşık 45–50 mesaj alıyor (ölçüldü); bu, M8
-  için planlanan kanal başına saniyede 75 mesajlık gönderim sınırından düşük. Geliştirme ortamının sınırı olarak kabul
-  edildi (D-83)
-- Dashboard, `/health/ready`, `/metrics` ve Prometheus sunucusu (M9)
+- Bilinen sınır: Docker Desktop for Windows'ta sahte sağlayıcı toplamda saniyede yaklaşık 60 mesaj alıyor (ölçüldü);
+  bu, kanal başına saniyede 50 mesajlık varsayılan gönderim sınırından düşük. Gönderim bu durumda sağlayıcıyla
+  sınırlanır, kanal başına saniyede yaklaşık 30 mesaj. Geliştirme ortamının sınırı olarak kabul edildi (D-83)
+- Dashboard, `/health/ready`, `/metrics` ve Prometheus sunucusu (M9). Denemeleri biten mesajları dashboard'dan yeniden
+  deneme (D-18) de henüz yok
 - MVP'den sonrası için planlananlar: çoklu gönderim, planlayıcı, ürün bloğu, satın alanların atlanması, tıklama takibi,
   davranış simülatörü (P1–P6)
 - `make` Windows'ta varsayılan olarak yok; orada "make olmadan" sütunundaki komutları kullanın

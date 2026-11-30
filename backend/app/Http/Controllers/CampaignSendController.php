@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Domain\Campaign\CampaignApproval;
+use App\Domain\Campaign\CampaignService;
+use App\Http\Requests\SendPlanRequest;
+use App\Http\Resources\CampaignResource;
+use App\Models\Campaign;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
+
+/**
+ * Approval and sending (D-84). A blocked operation comes back as its error code through the exception handler (D-56).
+ */
+class CampaignSendController extends Controller
+{
+    /**
+     * When the messages would go out with these settings, before approving (D-25): whether quiet hours move the start.
+     */
+    public function plan(SendPlanRequest $request, CampaignApproval $approval): JsonResponse
+    {
+        return response()->json(['data' => $approval->plan($request->mode(), $request->startsAt(), $request->quietHours())->toArray()]);
+    }
+
+    /**
+     * Approves the campaign: final check, recipients and messages fixed, campaign locked (D-41, D-84). Approving again
+     * returns the campaign unchanged.
+     */
+    public function approve(SendPlanRequest $request, Campaign $campaign, CampaignApproval $approval): CampaignResource
+    {
+        $approved = $approval->approve($campaign, $request->user(), $request->mode(), $request->startsAt(), $request->quietHours());
+
+        return new CampaignResource($approved->refresh());
+    }
+
+    public function cancel(Campaign $campaign, CampaignService $campaigns): CampaignResource
+    {
+        return new CampaignResource($campaigns->cancel($campaign)->refresh());
+    }
+
+    /**
+     * Message counts by status, polled every second by the sending card (D-14).
+     */
+    public function summary(Campaign $campaign, CampaignService $campaigns): JsonResponse
+    {
+        $time = fn (?string $value) => $value === null ? null : CarbonImmutable::parse($value)->toIso8601String();
+
+        return response()->json(['data' => [
+            'status' => $campaign->status->value,
+            'deliveries' => $campaigns->deliverySummary($campaign),
+            'send_at' => $time($campaign->deliveries()->min('send_at')),
+            'last_sent_at' => $time($campaign->deliveries()->max('sent_at')),
+            'rate_per_second' => (int) config('delivery.rate_per_second'),
+        ]]);
+    }
+}

@@ -15,7 +15,7 @@ final class DeliveryAttempt
     public function run(OutgoingMessage $message, bool $previousWasUncertain = false): SendResult
     {
         if ($previousWasUncertain) {
-            $lookup = $this->provider->find($message->key);
+            $lookup = $this->lookup($message->key);
 
             if ($lookup->found === true) {
                 return SendResult::sent((string) $lookup->providerMessageId, 'found_after_uncertain');
@@ -23,5 +23,14 @@ final class DeliveryAttempt
         }
 
         return $this->provider->send($message);
+    }
+
+    /**
+     * Only asks whether the provider has the message; nothing is sent. Used to settle an uncertain attempt before
+     * deciding whether a new send may start at all (D-84).
+     */
+    public function lookup(string $key): LookupResult
+    {
+        return $this->provider->find($key);
     }
 }

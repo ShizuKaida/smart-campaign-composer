@@ -20,6 +20,12 @@ export const catalog: Catalog = {
     email: ['first_name', 'last_name', 'city'],
   },
   link_types: ['product', 'cart', 'category', 'home', 'custom'],
+  sending: {
+    timezone: 'Europe/Istanbul',
+    quiet_start: '22:00',
+    quiet_end: '09:00',
+    rate_per_second: 50,
+  },
 }
 
 export const simpleRule: SegmentRule = {
@@ -41,6 +47,7 @@ export function makeCampaign(segment: Campaign['segment']): Campaign {
     segment,
     link: { type: 'product', category: null, url: null },
     contents: {},
+    sending: null,
     created_at: '2026-11-29T10:00:00Z',
     updated_at: '2026-11-29T10:00:00Z',
   }

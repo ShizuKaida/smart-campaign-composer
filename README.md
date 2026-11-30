@@ -81,6 +81,12 @@ The outcomes are:
 
 `DELETE /mock/scenarios` clears them.
 
+### Sending rate
+
+Each channel sends at most `DELIVERY_RATE_PER_SECOND` messages per second (default 50, so 100 in total; at most 100
+per channel), shared by every campaign (D-12, D-84). Sends are spaced evenly, so no second ever carries more. Set it in
+`backend/.env` and restart `horizon` and `scheduler`.
+
 ## Commands
 
 | make | Without make | What it does |
@@ -129,8 +135,8 @@ browser ──▶ http://localhost:8081 (provider inbox)
 | `app` | Laravel 13 API on PHP 8.5 (php-fpm) |
 | `mock-provider` | Fake SMS and email provider: the same code with only the provider's routes, its own php-fpm pool and database (D-83) |
 | `nginx` | Serves the API on port 8080 and the mock provider on port 8081 |
-| `horizon` | Laravel Horizon queue workers |
-| `scheduler` | Laravel scheduler |
+| `horizon` | Laravel Horizon queue workers; the `sms` and `email` queues send messages |
+| `scheduler` | Laravel scheduler; queues due messages every second |
 | `frontend` | Vue 3 + TypeScript dev server on port 5173 |
 
 | Directory | Contents |
@@ -210,13 +216,20 @@ Sanctum's SPA mode with a session cookie (D-61).
     - Saving is per channel and only possible when the check passes. Regenerating edited text asks first.
     - The link target (product page, cart, category page, home page or a custom address) is chosen here; saving it
       checks every channel again.
-  - Step 4, review: a summary of the campaign, audience, link and rule, and a final check of each channel's saved
-    content against every recipient with the sample message. The "Onayla" button is shown disabled until M8.
+  - Step 4, review and approval (D-82, D-84):
+    - A summary of the campaign, audience, link and rule, and a final check of each channel's saved content against
+      every recipient with the sample message.
+    - The send settings: now or at a date and time, and the quiet hours (default 22:00–09:00, Turkey time). The plan
+      shows when sending starts and whether quiet hours moved it.
+    - "Onayla ve zamanla" asks for confirmation and is enabled when every channel's check passed. If approval is
+      blocked, the problems are listed with their fields.
+    - After approval the page shows the sending card, updated every second: progress, counts per channel and status,
+      start and last send time, and "Gönderimi iptal et". The audience and content steps open read-only.
   - The step bar opens the steps the campaign's status allows. The list opens a campaign at its review step when its
-    content is ready, otherwise at its audience.
+    content is ready or it is approved, otherwise at its audience.
 - Mock SMS and email provider (D-83), a separate service at http://localhost:8081:
   - `POST /v1/sms` and `POST /v1/email` require an `Idempotency-Key`. A repeated key returns the first answer and
-    sends nothing again.
+    sends nothing again, also when a failure is simulated for that recipient.
   - `GET /v1/messages/{key}` says whether a message was accepted.
   - Simulated failures and scripted scenarios, as described above.
   - The inbox page lists accepted messages by channel and campaign and shows emails as they would arrive.
@@ -224,16 +237,39 @@ Sanctum's SPA mode with a session cookie (D-61).
   - Reads each answer as sent, rejected, rate limited, not sent or uncertain. A 500 or a timeout is uncertain,
     because the provider may already have the message.
   - After an uncertain attempt, the next one asks the provider before sending again, so a message is never sent twice.
-  - Nothing in the application sends campaigns yet; that comes with M8.
-- Tests: 141 backend tests and 75 frontend tests.
+- Approval, scheduling and sending (D-84):
+  - `POST /api/campaigns/{id}/plan` returns when sending would start with the given settings (`mode` `immediate` or
+    `scheduled`, `starts_at`, `quiet_start`, `quiet_end`), and whether quiet hours moved it. Nothing is stored.
+  - `POST /api/campaigns/{id}/approve` with the same settings runs in one transaction:
+    - It checks the content against every recipient once more; a text over its limit blocks approval with
+      `approval_blocked`.
+    - It fixes the recipients and their products, creates one message per recipient and channel, and locks the
+      campaign.
+    - Approving again changes nothing.
+  - After approval, the rule, content and link endpoints answer `campaign_locked`.
+  - `POST /api/campaigns/{id}/cancel` cancels the messages not yet handed to the provider. Nothing of a cancelled
+    campaign is sent again; a message whose last attempt was uncertain is first looked up at the provider and closed
+    as sent or cancelled.
+  - `GET /api/campaigns/{id}/deliveries/summary` returns message counts by status, per channel and in total.
+  - Every second the scheduler moves due messages to the `sms` and `email` queues. Horizon's workers send them:
+    - After an uncertain attempt the provider is asked first; a message it already has counts as sent.
+    - Consent and the limit are checked again right before sending; a message without consent is skipped, and one
+      now over its limit fails, never shortened.
+    - The rate is spaced evenly per channel.
+    - 429 waits for `Retry-After`. Other failures are retried after about 5 s, 20 s, 1 min, 3 min and 10 min, with
+      at most 5 attempts.
+    - Retries and late jobs respect the campaign's quiet hours and wait for their end.
+  - A measured run on the development stack sent 707 messages in about 20 seconds. No second exceeded the limit, and
+    the provider received every message exactly once.
+- Tests: 188 backend tests and 106 frontend tests.
 
 ## Not implemented yet
 
-- Approval (the "Onayla" button on step 4), scheduling, queued sending, rate limiting and retries (M8)
-- Known limit: on Docker Desktop for Windows the mock provider takes about 45–50 messages per second (measured), less
-  than the sending limit of 75 per second per channel planned for M8. This is accepted as a limit of the development
-  environment (D-83)
-- Dashboard, `/health/ready`, `/metrics` and the Prometheus server (M9)
+- Known limit: on Docker Desktop for Windows the mock provider takes about 60 messages per second in total (measured),
+  less than the default sending limit of 50 per second per channel. Sending is then limited by the provider, about
+  30 per second per channel. This is accepted as a limit of the development environment (D-83)
+- Dashboard, `/health/ready`, `/metrics` and the Prometheus server (M9). Retrying messages that ran out of attempts
+  from the dashboard (D-18) is not available yet either
 - Everything planned after the MVP: multiple sends, the planner, product blocks, skipping purchasers, click tracking,
   the behavior simulator (P1–P6)
 - `make` is not available on Windows by default; use the commands in the "Without make" column there

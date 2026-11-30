@@ -92,6 +92,15 @@ class MockProviderController
 
         $this->simulateLatency();
         $data = $validator->validated();
+
+        // A key it already accepted gets its first receipt back before anything is simulated, so a repeated request
+        // never reports a failure for a message the provider has (D-18, D-83). A queued scenario stays for a new key.
+        $accepted = ProviderMessage::query()->where('idempotency_key', $key)->first();
+
+        if ($accepted !== null) {
+            return new JsonResponse($accepted->toReceipt(), 202, ['Idempotent-Replayed' => 'true']);
+        }
+
         $outcome = $this->outcomes->pick($data['to']);
 
         if (! $outcome->storesMessage()) {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import { contentApi } from '@/api/endpoints'
 import { toApiError } from '@/api/http'
@@ -19,6 +19,7 @@ import EmailPreview from './EmailPreview.vue'
 import PhoneBubble from './PhoneBubble.vue'
 
 const props = defineProps<{ campaign: Campaign; channel: Channel }>()
+const emit = defineEmits<{ state: [state: 'checking' | 'passed' | 'failed'] }>()
 
 const preview = ref<ContentPreview<SmsMessage | EmailMessage> | null>(null)
 const problems = ref<RuleProblem[]>([])
@@ -51,6 +52,18 @@ async function check() {
   }
 }
 
+/** What the approval needs to know: still running, every recipient fine, or a problem / error. */
+const state = computed<'checking' | 'passed' | 'failed'>(() => {
+  if (checking.value) {
+    return 'checking'
+  }
+
+  return error.value === null && problems.value.length === 0 && preview.value !== null
+    ? 'passed'
+    : 'failed'
+})
+
+watch(state, (value) => emit('state', value), { immediate: true })
 onMounted(check)
 </script>
 

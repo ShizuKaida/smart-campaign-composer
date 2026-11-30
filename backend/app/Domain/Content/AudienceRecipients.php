@@ -3,6 +3,7 @@
 namespace App\Domain\Content;
 
 use App\Domain\Content\Links\LinkBuilder;
+use App\Domain\Content\Links\LinkTarget;
 use App\Domain\Segment\RuleCompiler;
 use App\Enums\Channel;
 use App\Models\Campaign;
@@ -61,14 +62,16 @@ final class AudienceRecipients
      */
     private function recipients(Campaign $campaign, Collection $customers): array
     {
-        $links = $this->links->forCustomers($campaign, $customers->pluck('id')->all());
+        $target = LinkTarget::of($campaign);
+        $products = $this->links->productsFor($campaign, $customers->pluck('id')->all());
 
         return $customers->map(fn (Customer $customer) => new Recipient(
             $customer->id,
             $customer->first_name,
             $customer->last_name,
             $customer->city,
-            $links[$customer->id],
+            $this->links->url($target, $products[$customer->id]),
+            $products[$customer->id],
         ))->all();
     }
 }

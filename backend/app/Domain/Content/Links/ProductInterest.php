@@ -6,19 +6,18 @@ use App\Domain\Catalog\Catalog;
 
 /**
  * Which products count as what a recipient is interested in, read from the campaign's segment rule (D-79): the widest
- * time window of its behavior conditions and the categories or products they filter on. Conditions under a `none`
- * group describe behavior the audience does not have, so they are skipped.
+ * time window of its behavior conditions and the product filters of those that have one. A product is of interest
+ * when it matches one condition's filters; within a condition, categories and products must both match, as they do in
+ * the segment. Conditions under a `none` group describe behavior the audience does not have, so they are skipped.
  */
 final readonly class ProductInterest
 {
     /**
-     * @param  list<string>  $categories
-     * @param  list<int>  $productIds
+     * @param  list<array{categories?: list<string>, product_ids?: list<int>}>  $filters  one entry per filtering condition
      */
     public function __construct(
         public int $windowDays,
-        public array $categories = [],
-        public array $productIds = [],
+        public array $filters = [],
     ) {}
 
     /**
@@ -27,55 +26,58 @@ final readonly class ProductInterest
     public static function fromRule(?array $rule, int $defaultWindowDays): self
     {
         $windows = [];
-        $categories = [];
-        $productIds = [];
+        $filters = [];
 
         if ($rule !== null) {
-            self::collect($rule, $windows, $categories, $productIds);
+            self::collect($rule, $windows, $filters);
         }
 
         return new self(
             $windows === [] ? $defaultWindowDays : min(max($windows), Catalog::MAX_WINDOW_DAYS),
-            array_values(array_unique($categories)),
-            array_values(array_unique($productIds)),
+            $filters,
         );
     }
 
     public function filtersProducts(): bool
     {
-        return $this->categories !== [] || $this->productIds !== [];
+        return $this->filters !== [];
     }
 
     /**
      * @param  array<string, mixed>  $node
      * @param  list<int>  $windows
-     * @param  list<string>  $categories
-     * @param  list<int>  $productIds
+     * @param  list<array{categories?: list<string>, product_ids?: list<int>}>  $filters
      */
-    private static function collect(array $node, array &$windows, array &$categories, array &$productIds): void
+    private static function collect(array $node, array &$windows, array &$filters): void
     {
-        $filters = null;
+        $condition = null;
 
         switch ($node['type']) {
             case 'group':
                 if ($node['match'] !== 'none') {
                     foreach ($node['children'] as $child) {
-                        self::collect($child, $windows, $categories, $productIds);
+                        self::collect($child, $windows, $filters);
                     }
                 }
 
                 return;
             case 'event':
                 $windows[] = $node['within_days'];
-                $filters = $node['filters'] ?? null;
+                $condition = $node['filters'] ?? null;
                 break;
             case 'sequence':
                 $windows[] = $node['first']['within_days'];
-                $filters = $node['first']['filters'] ?? null;
+                $condition = $node['first']['filters'] ?? null;
                 break;
         }
 
-        array_push($categories, ...($filters['categories'] ?? []));
-        array_push($productIds, ...($filters['product_ids'] ?? []));
+        $set = array_filter([
+            'categories' => $condition['categories'] ?? [],
+            'product_ids' => $condition['product_ids'] ?? [],
+        ]);
+
+        if ($set !== [] && ! in_array($set, $filters, true)) {
+            $filters[] = $set;
+        }
     }
 }

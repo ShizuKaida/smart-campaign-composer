@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 
 import { campaignApi } from '@/api/endpoints'
 import { toApiError } from '@/api/http'
-import type { CampaignSummary, Paginated } from '@/api/types'
+import type { CampaignStatus, CampaignSummary, Paginated } from '@/api/types'
 import { STEP_ROUTES, openingStep } from '@/campaign/steps'
 import { errorMessage } from '@/locale/messages'
 import { tr } from '@/locale/tr'
@@ -18,6 +18,20 @@ const error = ref<string | null>(null)
 
 const dateFormat = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })
 const EXCERPT_LENGTH = 90
+
+/** Tag colour by how far the campaign is: waiting, ready, in flight, done, or stopped. */
+const STATUS_TAG_TYPES: Record<
+  CampaignStatus,
+  'info' | 'success' | 'warning' | 'primary' | 'danger'
+> = {
+  draft: 'info',
+  audience_ready: 'success',
+  content_ready: 'success',
+  scheduled: 'warning',
+  sending: 'primary',
+  completed: 'success',
+  cancelled: 'danger',
+}
 
 function excerpt(brief: string): string {
   return brief.length > EXCERPT_LENGTH ? `${brief.slice(0, EXCERPT_LENGTH)}…` : brief
@@ -84,8 +98,8 @@ onMounted(() => load())
         </ElTableColumn>
         <ElTableColumn :label="tr.campaignList.columns.status" width="120">
           <template #default="{ row }">
-            <ElTag :type="row.status === 'draft' ? 'info' : 'success'" size="small">
-              {{ tr.status[row.status as 'draft' | 'audience_ready'] }}
+            <ElTag :type="STATUS_TAG_TYPES[row.status as CampaignStatus]" size="small">
+              {{ tr.status[row.status as CampaignStatus] }}
             </ElTag>
           </template>
         </ElTableColumn>
@@ -113,7 +127,7 @@ onMounted(() => load())
             <ElTag v-for="channel in campaign.channels" :key="channel" size="small">
               {{ tr.channels[channel] }}
             </ElTag>
-            <ElTag :type="campaign.status === 'draft' ? 'info' : 'success'" size="small">
+            <ElTag :type="STATUS_TAG_TYPES[campaign.status]" size="small">
               {{ tr.status[campaign.status] }}
             </ElTag>
             <span class="list__date">{{ dateFormat.format(new Date(campaign.created_at)) }}</span>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Campaign\CampaignBlocked;
 use App\Domain\Campaign\CampaignService;
 use App\Domain\Content\ContentPreview;
 use App\Domain\Content\MessageRenderer;
@@ -43,6 +44,11 @@ class CampaignContentController extends Controller
                 $generation = $events->getReturn();
             } catch (LlmUnavailable $e) {
                 yield new StreamedEvent('error', ['code' => 'llm_unavailable', 'params' => ['reason' => $e->reason]]);
+
+                return;
+            } catch (CampaignBlocked $e) {
+                // The campaign was approved while Claude was writing (D-84).
+                yield new StreamedEvent('error', ['code' => $e->errorCode, 'params' => $e->params]);
 
                 return;
             }

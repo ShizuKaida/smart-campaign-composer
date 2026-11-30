@@ -70,6 +70,29 @@ class LinkBuilderTest extends TestCase
             'behavior under a "none" group is not what the audience is interested in');
     }
 
+    public function test_filters_mean_the_same_as_in_the_segment(): void
+    {
+        $tablet = Product::factory()->create(['category' => ProductCategory::Electronics]);
+        $customer = Customer::factory()->create();
+        $this->behavior($customer, CustomerEventType::CartAdd, $this->phone, daysAgo: 3);
+        $this->behavior($customer, CustomerEventType::CartAdd, $tablet, daysAgo: 2);
+        $this->behavior($customer, CustomerEventType::CartAdd, $this->lipstick, daysAgo: 1);
+
+        $phoneInElectronics = $this->group('all', $this->event('cart_add', 30, 'count', 'gte', 1, [
+            'categories' => ['electronics'],
+            'product_ids' => [$this->phone->id],
+        ]));
+        $phoneOrBeauty = $this->group('any',
+            $this->event('cart_add', 30, 'count', 'gte', 1, ['product_ids' => [$this->phone->id]]),
+            $this->event('cart_add', 30, 'count', 'gte', 1, ['categories' => ['beauty']]),
+        );
+
+        $this->assertSame($this->productUrl($this->phone), $this->links(LinkType::Product, null, [$customer], $phoneInElectronics)[$customer->id],
+            'within a condition both filters apply, so the newer tablet does not count');
+        $this->assertSame($this->productUrl($this->lipstick), $this->links(LinkType::Product, null, [$customer], $phoneOrBeauty)[$customer->id],
+            'each condition counts on its own');
+    }
+
     public function test_other_link_types_are_the_same_for_everyone(): void
     {
         $customer = Customer::factory()->create();

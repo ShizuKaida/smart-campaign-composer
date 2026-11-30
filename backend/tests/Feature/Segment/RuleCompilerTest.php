@@ -10,6 +10,7 @@ use App\Models\Customer;
 use App\Models\CustomerEvent;
 use App\Models\Order;
 use App\Models\Product;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\BuildsSegmentRules;
 use Tests\TestCase;
@@ -51,6 +52,16 @@ class RuleCompilerTest extends TestCase
         $this->assertMatches([], $this->group('all', $this->attribute('age', 'lt', 30)));
         $this->assertMatches([$young], $this->group('all', $this->attribute('days_since_signup', 'lt', 30)));
         $this->assertMatches([$older], $this->group('all', $this->attribute('days_since_signup', 'gte', 365)));
+    }
+
+    public function test_age_on_29_february_does_not_move_birthdays_into_march(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-02-29 12:00'));
+        $eighteen = $this->customer('eighteen', ['birth_date' => '2010-02-28']);
+        $seventeen = $this->customer('seventeen', ['birth_date' => '2010-03-01']);
+
+        $this->assertMatches([$eighteen], $this->group('all', $this->attribute('age', 'gte', 18)), 'born on 1 March, still 17');
+        $this->assertMatches([$seventeen], $this->group('all', $this->attribute('age', 'lte', 17)));
     }
 
     public function test_event_counts_use_the_time_window_and_filters(): void

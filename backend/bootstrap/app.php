@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Campaign\CampaignBlocked;
 use App\Http\ApiError;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -38,6 +39,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (AuthenticationException $e, Request $request) {
             if ($request->is('api/*')) {
                 return ApiError::response('unauthenticated', status: 401);
+            }
+        });
+
+        $exceptions->render(function (CampaignBlocked $e, Request $request) {
+            if ($request->is('api/*')) {
+                return ApiError::response($e->errorCode, $e->params, $e->status);
             }
         });
 

@@ -23,6 +23,8 @@ const props = defineProps<{
   /** Every problem of the last check, for the summary. */
   allProblems: RuleProblem[]
   checking: boolean
+  /** An approved campaign's content is shown without editing (D-84). */
+  readonly?: boolean
 }>()
 const emit = defineEmits<{ 'update:fields': [fields: EmailFields] }>()
 
@@ -68,13 +70,14 @@ const problemsOf = (path: string) => props.problems.get(path)
 
     <div class="email__panes">
       <div class="email__form" :class="{ 'email__pane--hidden': tab !== 'edit' }">
-        <PlaceholderChips :variables="variables" @insert="insert" />
+        <PlaceholderChips v-if="!readonly" :variables="variables" @insert="insert" />
 
         <PlaceholderInput
           :ref="(el) => register('subject', el)"
           :model-value="fields.subject"
           :label="tr.contentStep.fields.subject!"
           :problems="problemsOf('subject')"
+          :readonly="readonly"
           @update:model-value="(value: string) => update({ subject: value })"
           @focus="lastFocused = 'subject'"
         />
@@ -85,6 +88,7 @@ const problemsOf = (path: string) => props.problems.get(path)
           :model-value="fields.preheader"
           :label="tr.contentStep.fields.preheader!"
           :problems="problemsOf('preheader')"
+          :readonly="readonly"
           @update:model-value="(value: string) => update({ preheader: value })"
           @focus="lastFocused = 'preheader'"
         />
@@ -93,6 +97,7 @@ const problemsOf = (path: string) => props.problems.get(path)
           :model-value="fields.headline"
           :label="tr.contentStep.fields.headline!"
           :problems="problemsOf('headline')"
+          :readonly="readonly"
           @update:model-value="(value: string) => update({ headline: value })"
           @focus="lastFocused = 'headline'"
         />
@@ -104,10 +109,15 @@ const problemsOf = (path: string) => props.problems.get(path)
             :model-value="paragraph"
             :label="formatText(tr.contentStep.fields.paragraph!, { index: index + 1 })"
             :problems="problemsOf(`paragraphs[${index}]`)"
+            :readonly="readonly"
             @update:model-value="(value: string) => setParagraph(index, value)"
             @focus="lastFocused = `p${index}`"
           />
-          <ElButton v-if="fields.paragraphs.length > 1" plain @click="removeParagraph(index)">
+          <ElButton
+            v-if="!readonly && fields.paragraphs.length > 1"
+            plain
+            @click="removeParagraph(index)"
+          >
             {{ tr.contentStep.removeParagraph }}
           </ElButton>
         </div>
@@ -117,7 +127,7 @@ const problemsOf = (path: string) => props.problems.get(path)
           </li>
         </ul>
         <ElButton
-          v-if="fields.paragraphs.length < MAX_PARAGRAPHS"
+          v-if="!readonly && fields.paragraphs.length < MAX_PARAGRAPHS"
           @click="update({ paragraphs: [...fields.paragraphs, ''] })"
         >
           {{ tr.contentStep.addParagraph }}
@@ -128,6 +138,7 @@ const problemsOf = (path: string) => props.problems.get(path)
           :model-value="fields.button_text"
           :label="tr.contentStep.fields.button_text!"
           :problems="problemsOf('button_text')"
+          :readonly="readonly"
           @update:model-value="(value: string) => update({ button_text: value })"
           @focus="lastFocused = 'button_text'"
         />
