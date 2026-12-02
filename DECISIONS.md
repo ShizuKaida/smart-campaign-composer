@@ -1336,7 +1336,9 @@ never writes a URL (D-32).
   - Saving is per channel and is possible only when something changed and the latest check passed. Leaving the page
     with unsaved changes asks first.
 - **Link target:** chosen on the content step, because the link's length counts in the SMS limit. Saving it checks
-  every channel again.
+  every channel again. An unsaved link change counts like unsaved text: "Kontrole geç" waits and leaving asks first.
+  A save still running counts as unsaved too, because its answer changes what is stored. "Kaydedildi" is shown only
+  for the values that were saved.
 - **Navigation:**
   - The step bar opens the steps the campaign's status allows: content needs an audience, the review needs content
     for every selected channel.
@@ -1464,6 +1466,9 @@ never writes a URL (D-32).
     message is created with its send time (D-15). Its ID is the provider's idempotency key.
   - The campaign becomes `scheduled` and is locked. The rule, content and link endpoints answer 409
     `campaign_locked`; previews still work.
+  - After approval, previews and checks read the recipients fixed then, each with the product fixed for them, through
+    the same code that builds the messages (D-31). They show exactly what is sent, whatever the rule or the
+    customers' behavior did since.
   - Every change to the rule, content or link locks the campaign row and checks the status again before writing. A
     change that started before approval and finishes after it, such as a generation still running, is refused with
     `campaign_locked`. It can neither change what was approved nor move the campaign back to an editable status.
@@ -1503,7 +1508,9 @@ never writes a URL (D-32).
   6. It checks the campaign's quiet hours. If they have begun, for example because the job ran late, the message waits
      for their end. This is not an attempt.
   7. It claims the message with a single `UPDATE` from `queued` to `sending` and adds one attempt (D-18, layer 2). The
-     claim fails for a cancelled campaign.
+     claim fails for a cancelled campaign, and the same statement checks the consent again, so a consent withdrawn
+     while the provider was asked or while the worker waited for a send slot is respected (rule 5). A refused claim
+     closes the message as `cancelled` or `skipped`, unless it is still unknown whether the provider has it.
   8. It calls the provider. If the provider could not say whether it has the message, the message goes out again with
      the same key, and a provider that has it answers with its first result.
   9. It records the outcome.

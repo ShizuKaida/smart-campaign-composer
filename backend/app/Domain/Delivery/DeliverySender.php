@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\DB;
  *    limit (rule 5);
  * 3. waits for the channel's next send slot;
  * 4. checks the campaign's quiet hours right before the call; a job that runs late waits for their end;
- * 5. claims it with a single UPDATE, so a second worker with the same message does nothing (D-18, layer 2);
+ * 5. claims it with a single UPDATE, so a second worker with the same message does nothing (D-18, layer 2); the same
+ *    statement checks the consent again, right before the call (rule 5);
  * 6. hands it to the provider and records the outcome. A call that was running while the campaign was cancelled is
  *    recorded, but never followed by a new send.
  */
@@ -103,6 +104,8 @@ final class DeliverySender
         }
 
         if (! $this->claim($delivery)) {
+            $this->refusedClaim($delivery, $unknown);
+
             return null;
         }
 
@@ -119,12 +122,20 @@ final class DeliverySender
     /**
      * Queued to sending, only while the campaign is not cancelled.
      */
+    /**
+     * Queued to sending, only while the campaign is not cancelled and the customer still consents to the channel. The
+     * consent is read in this same statement, the last step before the provider call, so nothing that happened since
+     * the message was built, such as a provider lookup or a wait for a send slot, can make it stale (rule 5).
+     */
     private function claim(Delivery $delivery): bool
     {
         $claimed = $this->queued($delivery)
             ->whereNotExists(fn ($query) => $query->from('campaigns')
                 ->whereColumn('campaigns.id', 'deliveries.campaign_id')
                 ->where('campaigns.status', CampaignStatus::Cancelled->value))
+            ->whereExists(fn ($query) => $query->from('customers')
+                ->whereColumn('customers.id', 'deliveries.customer_id')
+                ->where('customers.'.$delivery->channel->consentColumn(), true))
             ->update([
                 'status' => DeliveryStatus::Sending->value,
                 'attempts' => DB::raw('attempts + 1'),
@@ -137,6 +148,25 @@ final class DeliverySender
         }
 
         return $claimed === 1;
+    }
+
+    /**
+     * The claim found the message taken by another worker, its campaign cancelled or the consent withdrawn. The latter
+     * two close the message, unless it is still unknown whether the provider has it.
+     */
+    private function refusedClaim(Delivery $delivery, bool $unknown): void
+    {
+        $current = Delivery::query()->with(['customer', 'campaign'])->find($delivery->id);
+
+        if ($current === null || $current->status !== DeliveryStatus::Queued) {
+            return;
+        }
+
+        if ($current->campaign->status === CampaignStatus::Cancelled) {
+            $this->stopUnsent($delivery, DeliveryStatus::Cancelled, 'campaign_cancelled', $unknown);
+        } elseif (! $current->customer->{$delivery->channel->consentColumn()}) {
+            $this->stopUnsent($delivery, DeliveryStatus::Skipped, 'consent_withdrawn', $unknown);
+        }
     }
 
     private function markFound(Delivery $delivery, string $providerMessageId): void

@@ -2,11 +2,9 @@
 
 namespace App\Domain\Delivery;
 
+use App\Domain\Content\AudienceRecipients;
 use App\Domain\Content\ContentCheck;
-use App\Domain\Content\Links\LinkBuilder;
-use App\Domain\Content\Links\LinkTarget;
 use App\Domain\Content\MessageRenderer;
-use App\Domain\Content\Recipient;
 use App\Enums\Channel;
 use App\Models\Delivery;
 
@@ -18,7 +16,7 @@ use App\Models\Delivery;
 final class MessageBuilder
 {
     public function __construct(
-        private readonly LinkBuilder $links,
+        private readonly AudienceRecipients $recipients,
         private readonly MessageRenderer $renderer,
         private readonly ContentCheck $check,
     ) {}
@@ -32,15 +30,7 @@ final class MessageBuilder
             return PreparedMessage::skip('consent_withdrawn');
         }
 
-        $productId = $delivery->recipient->linkProductId();
-        $recipient = new Recipient(
-            $customer->id,
-            $customer->first_name,
-            $customer->last_name,
-            $customer->city,
-            $this->links->url(LinkTarget::of($delivery->campaign), $productId),
-            $productId,
-        );
+        $recipient = $this->recipients->forDelivery($delivery);
         $fields = $delivery->content->fields;
 
         if (! $this->check->forRecipient($channel, $fields, $recipient)->passed()) {

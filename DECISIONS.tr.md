@@ -1332,7 +1332,9 @@ yazmaz (D-32).
   - Kaydetme kanal başınadır ve yalnızca değişiklik varsa ve son kontrol geçtiyse yapılabilir. Kaydedilmemiş
     değişiklikle sayfadan çıkmak önce sorar.
 - **Link hedefi:** içerik adımında seçilir, çünkü linkin uzunluğu SMS sınırına dahildir. Kaydedilince her kanal yeniden
-  kontrol edilir.
+  kontrol edilir. Kaydedilmemiş bir link değişikliği kaydedilmemiş metin gibi sayılır: "Kontrole geç" bekler, sayfadan
+  çıkmak önce sorar. Hâlâ süren bir kayıt da kaydedilmemiş sayılır, çünkü cevabı saklanan değeri değiştirir.
+  "Kaydedildi" yalnızca kaydedilen değerler için gösterilir.
 - **Gezinme:**
   - Adım çubuğu, kampanyanın durumunun izin verdiği adımları açar: içerik kitle ister, kontrol seçilen her kanalın
     içeriğini ister.
@@ -1465,6 +1467,9 @@ yazmaz (D-32).
     birlikte bir `deliveries` satırı oluşturulur (D-15). Bu satırın ID'si sağlayıcının idempotency key'idir.
   - Kampanya `scheduled` olur ve kilitlenir. Kural, içerik ve link uçları 409 `campaign_locked` döner; önizlemeler
     çalışmaya devam eder.
+  - Onaydan sonra önizlemeler ve kontroller, mesajları kuran kodla aynı yoldan, onayda sabitlenen alıcıları ve her
+    birinin sabitlenen ürününü okur (D-31). Kural ya da müşterilerin davranışı o arada ne olursa olsun, tam olarak
+    gönderilecek olanı gösterirler.
   - Kural, içerik ya da linkteki her değişiklik, yazmadan önce kampanya satırını kilitler ve durumu yeniden kontrol
     eder. Onaydan önce başlayıp onaydan sonra biten bir değişiklik, örneğin hâlâ süren bir üretim, `campaign_locked`
     ile reddedilir. Bu değişiklik onaylanan içeriği değiştiremez, kampanyayı düzenlenebilir bir duruma da geri
@@ -1505,7 +1510,9 @@ yazmaz (D-32).
   6. Kampanyanın sessiz saatlerini kontrol eder. Sessiz saatler başladıysa, örneğin iş geç çalıştığı için, mesaj
      bitişlerini bekler. Bu bir deneme sayılmaz.
   7. Mesajı tek bir `UPDATE` ile `queued` durumundan `sending` durumuna alır ve deneme sayısını bir artırır (D-18,
-     2. katman). İptal edilmiş bir kampanyanın mesajı alınamaz.
+     2. katman). İptal edilmiş bir kampanyanın mesajı alınamaz; aynı ifade izni de yeniden kontrol eder. Böylece
+     sağlayıcıya sorulurken ya da işçi gönderim sırası beklerken geri çekilen izne uyulur (kural 5). Mesaj
+     alınamazsa, sağlayıcıda olup olmadığı hâlâ bilinmiyorsa dışında, `cancelled` ya da `skipped` olarak kapatılır.
   8. Sağlayıcıyı çağırır. Sağlayıcı mesajın kendisinde olup olmadığını söyleyemediyse mesaj aynı anahtarla yeniden
      gönderilir; mesaj sağlayıcıdaysa sağlayıcı ilk cevabını döner.
   9. Sonucu kaydeder.
