@@ -121,7 +121,8 @@ export const tr = {
     leaveConfirm: 'Kaydedilmemiş değişiklikler kaybolacak. Sayfadan ayrılmak istiyor musunuz?',
     removeParagraphShort: 'Kaldır',
     toReview: 'Kontrole geç',
-    toReviewHint: 'Kontrole geçmek için seçili her kanalın içeriğini kaydedin.',
+    toReviewHint:
+      'Kontrole geçmek için seçili her kanalın içeriğini ve link değişikliğini kaydedin.',
     fields: {
       text: 'SMS metni',
       subject: 'Konu',

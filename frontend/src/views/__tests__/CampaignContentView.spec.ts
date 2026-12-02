@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import ElementPlus, { ElSelect } from 'element-plus'
+import ElementPlus, { ElMessageBox, ElSelect } from 'element-plus'
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router'
 
 import type { ServerEvent } from '@/api/http'
@@ -306,5 +306,105 @@ describe('CampaignContentView', () => {
     await flushPromises()
 
     expect(mocks.updateLink).toHaveBeenCalledWith('c1', { type: 'home', category: null, url: null })
+  })
+
+  it('counts an unsaved link change: no review yet and a warning before leaving', async () => {
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+    const { router, wrapper } = await mountView('/campaigns/c1/content', withContent('Merhaba'))
+    const reviewButton = () =>
+      wrapper.findAll('button').find((item) => item.text() === 'Kontrole geç')!
+    expect(reviewButton().attributes('disabled')).toBeUndefined()
+
+    wrapper
+      .findComponent(CampaignLinkCard)
+      .findComponent(ElSelect)
+      .vm.$emit('update:modelValue', 'home')
+    await flushPromises()
+
+    expect(reviewButton().attributes('disabled')).toBeDefined()
+    await router.push('/campaigns/c1/review')
+    await flushPromises()
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(router.currentRoute.value.name).toBe('campaign-content')
+    confirm.mockRestore()
+  })
+
+  it('says saved only for the link values that were saved', async () => {
+    let answer!: (value: { data: Campaign }) => void
+    mocks.updateLink.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    const { wrapper } = await mountView('/campaigns/c1/content', withContent('Merhaba'))
+    const select = wrapper.findComponent(CampaignLinkCard).findComponent(ElSelect)
+
+    select.vm.$emit('update:modelValue', 'home')
+    await flushPromises()
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === 'Linki kaydet')!
+      .trigger('click')
+    // Changed again while the request runs.
+    select.vm.$emit('update:modelValue', 'cart')
+    answer({
+      data: { ...withContent('Merhaba'), link: { type: 'home', category: null, url: null } },
+    })
+    await flushPromises()
+
+    expect(wrapper.findComponent(CampaignLinkCard).text()).not.toContain('Kaydedildi')
+    expect(
+      wrapper
+        .findAll('button')
+        .find((item) => item.text() === 'Kontrole geç')!
+        .attributes('disabled'),
+    ).toBeDefined()
+  })
+
+  it('keeps a running link save unsaved, even when the field goes back to the stored value', async () => {
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+    let answer!: (value: { data: Campaign }) => void
+    mocks.updateLink.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    const { router, wrapper } = await mountView('/campaigns/c1/content', withContent('Merhaba'))
+    const select = wrapper.findComponent(CampaignLinkCard).findComponent(ElSelect)
+    const reviewButton = () =>
+      wrapper.findAll('button').find((item) => item.text() === 'Kontrole geç')!
+
+    select.vm.$emit('update:modelValue', 'home')
+    await flushPromises()
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === 'Linki kaydet')!
+      .trigger('click')
+    // Back to the stored value while "home" is on its way to the server.
+    select.vm.$emit('update:modelValue', 'product')
+    await flushPromises()
+
+    expect(reviewButton().attributes('disabled')).toBeDefined()
+    await router.push('/campaigns/c1/review')
+    await flushPromises()
+    expect(confirm).toHaveBeenCalledOnce()
+
+    answer({
+      data: { ...withContent('Merhaba'), link: { type: 'home', category: null, url: null } },
+    })
+    await flushPromises()
+    expect(reviewButton().attributes('disabled')).toBeDefined()
+    confirm.mockRestore()
+  })
+
+  it('loads the other campaign when only the campaign in the address changes', async () => {
+    const { router, wrapper } = await mountView('/campaigns/c1/content', withContent('Merhaba'))
+    mocks.get.mockResolvedValue({ data: { ...withContent('Selam'), id: 'c2' } })
+
+    await router.push('/campaigns/c2/content')
+    await flushPromises()
+
+    expect(mocks.get).toHaveBeenLastCalledWith('c2')
+    expect(wrapper.findComponent(CampaignLinkCard).props('campaign').id).toBe('c2')
   })
 })
