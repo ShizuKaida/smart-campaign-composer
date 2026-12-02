@@ -121,7 +121,19 @@ onMounted(load)
           <dd class="review__brief">{{ campaign.brief }}</dd>
           <dt>{{ tr.campaignList.columns.channels }}</dt>
           <dd>{{ campaign.channels.map((channel) => tr.channels[channel]).join(', ') }}</dd>
-          <template v-if="campaign.segment">
+          <!-- After approval the recipients are fixed (D-41); the live audience may have changed since. -->
+          <template v-if="campaign.sending">
+            <dt>{{ tr.reviewStep.audience }}</dt>
+            <dd>
+              {{ tr.reviewStep.frozenRecipients }}:
+              {{ numberFormat.format(campaign.sending.recipients) }}
+              <span v-for="channel in campaign.channels" :key="channel" class="review__count">
+                {{ formatText(tr.reviewStep.channelMessages, { channel: tr.channels[channel] }) }}:
+                {{ numberFormat.format(campaign.sending.messages[channel] ?? 0) }}
+              </span>
+            </dd>
+          </template>
+          <template v-else-if="campaign.segment">
             <dt>{{ tr.reviewStep.audience }}</dt>
             <dd>
               {{ tr.audienceStep.total }}:

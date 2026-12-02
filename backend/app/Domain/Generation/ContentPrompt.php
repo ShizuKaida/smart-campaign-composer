@@ -35,6 +35,9 @@ final class ContentPrompt
           address the customer as "sen".
         - Personalize only with these placeholders, written exactly like this: {$placeholders}. Each always has a
           value. Use no other placeholders and no fill-in-the-blank brackets.
+        - Never attach a suffix or an apostrophe to a placeholder, as in {{city}}'deki or {{first_name}}'in: a Turkish
+          suffix changes with the word, so a fixed one is wrong for many customers. Build the sentence so that each
+          placeholder stands alone, for example "{{city}} için" or "Merhaba {{first_name}},".
         - Never write URLs, domain names, HTML, Markdown or emojis.
         - Say only what the brief says: do not invent discounts, codes, prices, deadlines or products.
         - The texts go to every customer in the audience. The request gives the longest value of each placeholder in
@@ -86,6 +89,8 @@ final class ContentPrompt
         The answer did not pass validation. Fix every problem below and return the complete corrected JSON.
         "text_too_long" means that after the placeholders are filled, the text is longer than "limit" for "recipients"
         customers; the longest is "longest" characters, so shorten it by at least "shorten_by" characters.
+        "suffix_after_placeholder" means a suffix is attached to that placeholder; rewrite the sentence so the
+        placeholder stands alone.
         <errors>{$list}</errors>
         PROMPT;
     }

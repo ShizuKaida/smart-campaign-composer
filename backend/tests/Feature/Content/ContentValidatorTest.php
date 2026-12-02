@@ -42,6 +42,22 @@ class ContentValidatorTest extends TestCase
         $this->assertSame('link', $email->errors[0]['params']['variable'], 'the email button carries the link');
     }
 
+    public function test_no_suffix_is_attached_to_a_placeholder(): void
+    {
+        // Seen in a live run: "{{city}}'deki" reads "İzmir'deki" but also "Ankara'deki".
+        $errors = $this->validate(Channel::Email, $this->emailContent([
+            'subject' => '{{first_name}}’in fırsatı',
+            'paragraphs' => ['{{city}}\'deki yeni favori teknolojin.', '{{city}} için, {{first_name}}! {{last_name}}ler ailesi.'],
+        ]))->errors;
+
+        $this->assertSame([
+            ['subject', 'suffix_after_placeholder', 'first_name'],
+            ['paragraphs[0]', 'suffix_after_placeholder', 'city'],
+            ['paragraphs[1]', 'suffix_after_placeholder', 'last_name'],
+        ], array_map(fn (array $error) => [$error['path'], $error['code'], $error['params']['variable']], $errors));
+        $this->assertTrue($this->validate(Channel::Sms, $this->smsContent('{{first_name}}, {{city}} için fırsat: {{link}}'))->isValid());
+    }
+
     public function test_claude_writes_no_html_and_no_links(): void
     {
         $errors = $this->validate(Channel::Email, $this->emailContent([

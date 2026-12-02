@@ -6,7 +6,7 @@ A marketer writes a campaign brief; Claude derives the audience rule and the SMS
 channels; the marketer edits and approves them; messages go through a queue to a mock provider; delivery status and
 campaign performance are tracked on a dashboard. No message reaches real people: users are fake and sending is mocked.
 
-**Status:** in development. These parts are done:
+**Status:** the MVP works end to end. These parts are done:
 - the infrastructure (M0)
 - the data model with seed data (M1)
 - the segment engine (M2)
@@ -15,8 +15,11 @@ campaign performance are tracked on a dashboard. No message reaches real people:
 - SMS and email content generation with streaming, personalization checks and the email template (M5, backend)
 - the content and review screens (M6: wizard steps 3 and 4)
 - the mock SMS and email provider with its inbox, and the application's provider adapter (M7)
+- approval, scheduling with quiet hours, queued and rate-limited sending with retries, and cancelling (M8)
+- readiness and Prometheus metrics, the Prometheus server and the sending dashboard (M9)
 
-Approving campaigns, scheduling and queued sending are not built yet (see [Not implemented yet](#not-implemented-yet)).
+The features planned after the MVP (multiple sends, click tracking and others) are listed under
+[Not implemented yet](#not-implemented-yet).
 
 ## Requirements
 
@@ -75,8 +78,11 @@ ANTHROPIC_API_KEY=sk-ant-...
 ```
 
 The model is `claude-sonnet-5-5` (`ANTHROPIC_MODEL`), effort `medium` (`ANTHROPIC_EFFORT`). The Claude path is covered
-by tests with the HTTP layer mocked; it has not yet been run against the live API. API usage is billed separately from
-a Claude.ai subscription.
+by tests with the HTTP layer mocked, and was run once against the live API on 2026-12-02: a brief became a valid
+rule on the first try (about 4,100 input and 600 output tokens, 10 s); the SMS passed after one repair attempt
+because it was too long for 3 recipients, and the email passed at once. That run also showed Claude attaching a
+suffix to a placeholder, which is now rejected (D-80). API usage is billed separately from a Claude.ai subscription
+and comes from the Claude Console.
 
 ### The mock provider
 
@@ -104,6 +110,29 @@ Each channel sends at most `DELIVERY_RATE_PER_SECOND` messages per second (defau
 per channel), shared by every campaign (D-12, D-84). Sends are spaced evenly, so no second ever carries more. Set it in
 `backend/.env` and restart `horizon` and `scheduler`.
 
+## Demo walkthrough
+
+Verified on a fresh clone with the fake LLM:
+
+1. Run `docker compose up --build` and wait until http://localhost:8080/health/ready answers `"status":"ready"`.
+2. Open http://localhost:5173 and log in with the demo user.
+3. "Yeni kampanya": write a brief, for example *Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki
+   kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.* Select SMS and Email, then
+   "Kaydet ve kitleyi oluştur".
+4. Step 2 shows the rule in Turkish sentences, the assumptions and the audience per channel. Click "İçeriğe geç".
+5. Step 3 writes the SMS and the email while you watch and checks every recipient against the limits. Edit if you
+   like, then "Kontrole geç".
+6. Step 4: keep "Hemen gönder", click "Onayla ve zamanla" and confirm. The sending card updates every second.
+   Between 22:00 and 09:00 Turkey time the plan moves the start to 09:00; to send at once, set both quiet-hour fields
+   to the same time.
+7. "Gönderim paneli" shows the speed per channel, the system state and the campaign. Some messages are retried or
+   fail on purpose: the mock provider simulates errors at small rates.
+8. http://localhost:8081 lists the messages the provider accepted.
+9. http://localhost:9090 is Prometheus; try `scc_deliveries` or `rate(scc_provider_requests_total[1m])`.
+
+To show a specific failure, queue it for a phone number before approving (see [The mock provider](#the-mock-provider));
+for a demo without errors set `MOCK_PROVIDER_FAILURES=off` in `backend/.env` and restart `mock-provider`.
+
 ## Commands
 
 | make | Without make | What it does |
@@ -127,8 +156,10 @@ Every machine gets the same fake data, generated from a fixed random seed:
 | Products | 65 in 7 categories, with Turkish names and TRY prices. Images are webp files on an external CDN (DummyJSON) |
 | Behavior | About 120 days of product views and cart additions, plus orders with items; many carts are left without an order |
 
-To change the amount, set `SEED_CUSTOMERS` in `backend/.env` and run `make fresh`. Product images need internet
-access; without it the images are not shown and everything else still works.
+To change the amount, set `SEED_CUSTOMERS` in `backend/.env` and run `make fresh`. With 5,000 customers the seed
+writes about 69,000 behavior events and 5,200 orders in about 10 seconds. The seed runs in one transaction: if it
+stops halfway, nothing is left behind and the next start seeds again. Product images need internet access; without it
+the images are not shown and everything else still works.
 
 ## Architecture overview
 
@@ -142,7 +173,20 @@ browser ──▶ frontend (Vite, :5173) ──proxy /api, /sanctum, /health─�
 
 app / horizon ──HTTP──▶ nginx (:8081) ──▶ mock-provider (same code, own process) ──▶ postgres (scc_provider)
 browser ──▶ http://localhost:8081 (provider inbox)
+prometheus (:9090) ──every 5 s, bearer token──▶ nginx (:8080) /metrics
 ```
+
+How a campaign is sent (D-84):
+
+```
+approve ──one transaction──▶ campaign_recipients + one deliveries row per message (with its send time)
+scheduler, every second ──▶ due rows ──▶ redis queues `sms` / `email` (at most one second of the rate waiting)
+horizon worker ──▶ ask the provider first if the last attempt was uncertain
+               ──▶ cancelled? consent? limit? ──▶ send slot (even spacing) ──▶ quiet hours? ──▶ claim ──▶ provider
+               ──▶ sent / failed / retry_wait (next time outside quiet hours) / cancelled
+```
+
+The dashboard polls `GET /api/dashboard` every second; Prometheus reads `/metrics` (D-14, D-85).
 
 | Service | Role |
 |---|---|
@@ -203,8 +247,8 @@ Sanctum's SPA mode with a session cookie (D-61).
     as Server-Sent Events: `attempt`, `delta` pieces, then `done` or `error`.
   - SMS content is one text. Email content is subject, preheader, headline, 1–3 paragraphs and button text; the backend
     builds the HTML from its template.
-  - Texts may use `{{first_name}}`, `{{last_name}}`, `{{city}}` and, in SMS, `{{link}}`. HTML, URLs and unknown
-    placeholders are rejected.
+  - Texts may use `{{first_name}}`, `{{last_name}}`, `{{city}}` and, in SMS, `{{link}}`. HTML, URLs, unknown
+    placeholders and suffixes attached to a placeholder (such as `{{city}}'deki`) are rejected.
   - The SMS text (160) and the email subject (80) are checked for every recipient after personalization, for example:
     8 recipients over the limit, longest 167 characters, shorten by 7. A failing answer goes back to the LLM once.
   - `PUT /api/campaigns/{id}/contents/{channel}` stores edited texts after the same checks.
@@ -287,6 +331,10 @@ Sanctum's SPA mode with a session cookie (D-61).
     - Retries and late jobs respect the campaign's quiet hours and wait for their end.
   - A measured run on the development stack sent 707 messages in about 20 seconds. No second exceeded the limit, and
     the provider received every message exactly once.
+  - A run with 5,000 customers approved 7,007 messages in 2.2 seconds and sent them in 170 seconds, limited by the
+    mock provider. No channel went above 38 messages in a second, at most about 100 messages waited in the queues,
+    the provider received each message once, and the dashboard and `/metrics` answered in under 0.4 seconds while
+    sending.
 - Monitoring (D-85):
   - `/health/ready` and `/metrics` as described above. Metrics include provider requests by outcome and their
     duration, messages by channel and status, due messages waiting to be queued, queue lengths and workers, the
@@ -304,12 +352,13 @@ Sanctum's SPA mode with a session cookie (D-61).
 ## Not implemented yet
 
 - Known limit: on Docker Desktop for Windows the mock provider takes about 60 messages per second in total (measured),
-  less than the default sending limit of 50 per second per channel. Sending is then limited by the provider, about
-  30 per second per channel. This is accepted as a limit of the development environment (D-83)
+  less than the default sending limit of 50 per second per channel. Sending is then limited by the provider: we
+  measured about 15–30 per second per channel, depending on the load of the machine. This is accepted as a limit of
+  the development environment (D-83)
 - Clicks, conversion and revenue on the dashboard: they need click tracking (P4, D-47)
 - Grafana: not planned; Prometheus's own UI is used (D-57)
-- Everything planned after the MVP: multiple sends, the planner, product blocks, skipping purchasers, click tracking,
-  the behavior simulator (P1–P6)
+- Everything planned after the MVP: multiple sends, the planner with its demo time acceleration (D-34), product
+  blocks, skipping purchasers, click tracking, the behavior simulator (P1–P6)
 - `make` is not available on Windows by default; use the commands in the "Without make" column there
 
 The full plan is in [DECISIONS.md](DECISIONS.md) (D-50).

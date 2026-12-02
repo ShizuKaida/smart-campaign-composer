@@ -6,7 +6,7 @@ Pazarlamacı bir kampanya brief'i yazar; Claude hedef kitle kuralını ve seçil
 çıkarır; pazarlamacı metinleri düzenleyip onaylar; mesajlar kuyruk üzerinden mock bir sağlayıcıya gönderilir; gönderim
 durumu ve kampanya verimliliği bir dashboard'dan izlenir. Gerçek kişilere mesaj gitmez: kullanıcılar sahte, gönderim mock.
 
-**Durum:** geliştirme sürüyor. Şu bölümler bitti:
+**Durum:** MVP uçtan uca çalışıyor. Şu bölümler bitti:
 - altyapı (M0)
 - veri modeli ve seed verisi (M1)
 - segment motoru (M2)
@@ -15,8 +15,11 @@ durumu ve kampanya verimliliği bir dashboard'dan izlenir. Gerçek kişilere mes
 - akışlı SMS ve email içerik üretimi, kişiselleştirme kontrolleri ve email şablonu (M5, backend)
 - içerik ve kontrol ekranları (M6: sihirbazın 3. ve 4. adımları)
 - gelen kutusuyla birlikte sahte SMS ve email sağlayıcısı ve uygulamanın sağlayıcı adaptörü (M7)
+- onay, sessiz saatlerle zamanlama, kuyruklu ve hız sınırlı gönderim, yeniden denemeler ve iptal (M8)
+- hazır olma kontrolü ve Prometheus metrikleri, Prometheus sunucusu ve gönderim paneli (M9)
 
-Kampanya onayı, zamanlama ve kuyrukla gönderim henüz yapılmadı (bkz. [Henüz yapılmayanlar](#henüz-yapılmayanlar)).
+MVP'den sonrası için planlanan özellikler (çoklu gönderim, tıklama takibi ve diğerleri)
+[Henüz yapılmayanlar](#henüz-yapılmayanlar) bölümünde listelenir.
 
 ## Gereksinimler
 
@@ -76,8 +79,11 @@ ANTHROPIC_API_KEY=sk-ant-...
 ```
 
 Model `claude-sonnet-5-5` (`ANTHROPIC_MODEL`), effort `medium` (`ANTHROPIC_EFFORT`). Claude yolu, HTTP katmanı
-sahtelenmiş testlerle kapsanıyor; henüz canlı API'ye karşı çalıştırılmadı. API kullanımı Claude.ai aboneliğinden ayrı
-faturalandırılır.
+sahtelenmiş testlerle kapsanıyor ve 2026-12-02'de bir kez canlı API'ye karşı çalıştırıldı: bir brief ilk denemede
+geçerli bir kurala dönüştü (yaklaşık 4.100 girdi ve 600 çıktı token'ı, 10 sn); SMS 3 alıcı için uzun kaldığından bir
+düzeltme denemesinden sonra geçti, email hemen geçti. Bu deneme Claude'un bir yer tutucuya ek getirdiğini de gösterdi;
+bu artık reddediliyor (D-80). API kullanımı Claude.ai aboneliğinden ayrı faturalandırılır ve Claude Console'dan
+karşılanır.
 
 ### Sahte sağlayıcı
 
@@ -108,6 +114,32 @@ fazla 100). Sınır tüm kampanyalar için ortaktır (D-12, D-84). Gönderimler 
 saniye bu sayıyı aşmaz. Değeri `backend/.env` dosyasında değiştirip `horizon` ve `scheduler` servislerini yeniden
 başlatın.
 
+## Demo akışı
+
+Sahte LLM ile, temiz bir klonda doğrulandı:
+
+1. `docker compose up --build` çalıştırın ve http://localhost:8080/health/ready `"status":"ready"` dönene kadar
+   bekleyin.
+2. http://localhost:5173 adresini açıp demo kullanıcıyla giriş yapın.
+3. "Yeni kampanya": bir brief yazın, örneğin *Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki
+   kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.* SMS ve Email'i seçip "Kaydet ve kitleyi
+   oluştur"a tıklayın.
+4. 2. adım kuralı Türkçe cümlelerle, varsayımları ve kanal başına kitleyi gösterir. "İçeriğe geç"e tıklayın.
+5. 3. adım SMS ve email'i siz izlerken yazar ve her alıcıyı sınırlara göre kontrol eder. İsterseniz düzenleyip
+   "Kontrole geç"e tıklayın.
+6. 4. adım: "Hemen gönder" seçili kalsın, "Onayla ve zamanla"ya tıklayıp onaylayın. Gönderim kartı her saniye
+   güncellenir. Türkiye saatiyle 22:00 ile 09:00 arasında plan başlangıcı 09:00'a kaydırır; hemen göndermek için iki
+   sessiz saat alanına aynı saati girin.
+7. "Gönderim paneli" kanal başına hızı, sistem durumunu ve kampanyayı gösterir. Bazı mesajlar bilerek yeniden denenir
+   ya da başarısız olur: sahte sağlayıcı küçük oranlarda hata taklit eder.
+8. http://localhost:8081 sağlayıcının kabul ettiği mesajları listeler.
+9. http://localhost:9090 Prometheus'tur; `scc_deliveries` ya da `rate(scc_provider_requests_total[1m])` sorgusunu
+   deneyin.
+
+Belirli bir hatayı göstermek için onaydan önce bir telefon numarası için sıraya koyun (bkz.
+[Sahte sağlayıcı](#sahte-sağlayıcı)); hatasız bir demo için `backend/.env` içinde `MOCK_PROVIDER_FAILURES=off`
+yapıp `mock-provider` servisini yeniden başlatın.
+
 ## Komutlar
 
 | make | make olmadan | Ne yapar |
@@ -131,8 +163,10 @@ Her makine, sabit bir rastgelelik tohumuyla üretilen aynı sahte veriyi alır:
 | Ürünler | 7 kategoride 65 ürün, Türkçe adlar ve TL fiyatları. Görseller harici bir CDN'deki (DummyJSON) webp dosyaları |
 | Davranış | Yaklaşık 120 günlük ürün görüntüleme ve sepete ekleme olayları, ayrıca kalemleriyle siparişler; sepetlerin çoğu siparişe dönüşmeden bırakılmış |
 
-Miktarı değiştirmek için `backend/.env` içinde `SEED_CUSTOMERS` değerini değiştirip `make fresh` çalıştırın. Ürün
-görselleri için internet gerekir; internet yoksa görseller görünmez, geri kalan her şey çalışır.
+Miktarı değiştirmek için `backend/.env` içinde `SEED_CUSTOMERS` değerini değiştirip `make fresh` çalıştırın. 5.000
+müşteriyle seed yaklaşık 10 saniyede yaklaşık 69.000 davranış olayı ve 5.200 sipariş yazar. Seed tek bir transaction
+içinde çalışır: yarıda durursa geride hiçbir şey kalmaz ve bir sonraki açılış yeniden seed eder. Ürün görselleri için
+internet gerekir; internet yoksa görseller görünmez, geri kalan her şey çalışır.
 
 ## Mimari özeti
 
@@ -146,7 +180,20 @@ tarayıcı ──▶ frontend (Vite, :5173) ──proxy /api, /sanctum, /health�
 
 app / horizon ──HTTP──▶ nginx (:8081) ──▶ mock-provider (aynı kod, ayrı süreç) ──▶ postgres (scc_provider)
 tarayıcı ──▶ http://localhost:8081 (sağlayıcının gelen kutusu)
+prometheus (:9090) ──her 5 sn, bearer token──▶ nginx (:8080) /metrics
 ```
+
+Bir kampanyanın gönderimi (D-84):
+
+```
+onay ──tek transaction──▶ campaign_recipients + her mesaj için gönderim zamanıyla bir deliveries satırı
+scheduler, her saniye ──▶ zamanı gelen satırlar ──▶ redis kuyrukları `sms` / `email` (en fazla bir saniyelik iş bekler)
+horizon işçisi ──▶ son deneme belirsizse önce sağlayıcıya sor
+               ──▶ iptal? izin? sınır? ──▶ gönderim sırası (eşit aralık) ──▶ sessiz saat? ──▶ mesajı al ──▶ sağlayıcı
+               ──▶ sent / failed / retry_wait (sonraki zaman sessiz saatlerin dışında) / cancelled
+```
+
+Gönderim paneli `GET /api/dashboard`'u her saniye sorgular; Prometheus `/metrics`'i okur (D-14, D-85).
 
 | Servis | Görevi |
 |---|---|
@@ -207,8 +254,8 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
     olarak akıtır: `attempt`, `delta` parçaları, ardından `done` ya da `error`.
   - SMS içeriği tek bir metindir. Email içeriği konu, preheader, başlık, 1–3 paragraf ve düğme metninden oluşur; HTML'i
     backend kendi şablonundan kurar.
-  - Metinler `{{first_name}}`, `{{last_name}}`, `{{city}}` ve SMS'te `{{link}}` kullanabilir. HTML, URL ve bilinmeyen yer
-    tutucular reddedilir.
+  - Metinler `{{first_name}}`, `{{last_name}}`, `{{city}}` ve SMS'te `{{link}}` kullanabilir. HTML, URL, bilinmeyen yer
+    tutucular ve bir yer tutucuya getirilen ekler (`{{city}}'deki` gibi) reddedilir.
   - SMS metni (160) ve email konusu (80), kişiselleştirme sonrası her alıcı için kontrol edilir. Örneğin: 8 alıcıda
     sınır aşılıyor, en uzun 167 karakter, 7 karakter kısaltın. Geçmeyen cevap LLM'e bir kez geri gönderilir.
   - `PUT /api/campaigns/{id}/contents/{channel}` düzenlenmiş metinleri aynı kontrollerden sonra kaydeder.
@@ -295,6 +342,10 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
     - Yeniden denemeler ve geç çalışan işler kampanyanın sessiz saatlerine uyar ve bitişlerini bekler.
   - Geliştirme ortamında ölçülen bir denemede 707 mesaj yaklaşık 20 saniyede gönderildi. Hiçbir saniye sınırı aşmadı ve
     sağlayıcı her mesajı tam bir kez aldı.
+  - 5.000 müşteriyle yapılan bir denemede 7.007 mesaj 2,2 saniyede onaylandı ve sahte sağlayıcının hızıyla sınırlı
+    olarak 170 saniyede gönderildi. Hiçbir kanal bir saniyede 38 mesajı geçmedi, kuyruklarda en fazla yaklaşık 100 mesaj
+    bekledi, sağlayıcı her mesajı bir kez aldı; gönderim sürerken gönderim paneli ve `/metrics` 0,4 saniyenin altında
+    cevap verdi.
 - İzleme (D-85):
   - Yukarıda anlatılan `/health/ready` ve `/metrics`. Metrikler arasında sonuca göre sağlayıcı istekleri ve süreleri,
     kanal ve duruma göre mesajlar, kuyruğa alınmayı bekleyen mesajlar, kuyruk uzunlukları ve işçiler, zamanlayıcının
@@ -313,11 +364,12 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
 
 - Bilinen sınır: Docker Desktop for Windows'ta sahte sağlayıcı toplamda saniyede yaklaşık 60 mesaj alıyor (ölçüldü);
   bu, kanal başına saniyede 50 mesajlık varsayılan gönderim sınırından düşük. Gönderim bu durumda sağlayıcıyla
-  sınırlanır, kanal başına saniyede yaklaşık 30 mesaj. Geliştirme ortamının sınırı olarak kabul edildi (D-83)
+  sınırlanır: makinenin yüküne göre kanal başına saniyede yaklaşık 15–30 mesaj ölçtük. Geliştirme ortamının sınırı
+  olarak kabul edildi (D-83)
 - Gönderim panelinde tıklama, dönüşüm ve gelir: tıklama takibi gerektirir (P4, D-47)
 - Grafana: planlanmadı; Prometheus'un kendi arayüzü kullanılır (D-57)
-- MVP'den sonrası için planlananlar: çoklu gönderim, planlayıcı, ürün bloğu, satın alanların atlanması, tıklama takibi,
-  davranış simülatörü (P1–P6)
+- MVP'den sonrası için planlananlar: çoklu gönderim, demo zaman hızlandırmasıyla birlikte planlayıcı (D-34), ürün
+  bloğu, satın alanların atlanması, tıklama takibi, davranış simülatörü (P1–P6)
 - `make` Windows'ta varsayılan olarak yok; orada "make olmadan" sütunundaki komutları kullanın
 
 Planın tamamı [DECISIONS.tr.md](DECISIONS.tr.md) dosyasında (D-50).

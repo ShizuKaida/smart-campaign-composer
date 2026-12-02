@@ -17,6 +17,9 @@ final class ContentValidator
 
     private const URL = '/\b(?:https?:\/\/|www\.)\S+/i';
 
+    /** A placeholder directly followed by an apostrophe or a letter, i.e. with a suffix attached. */
+    private const SUFFIXED_PLACEHOLDER = "/\\{\\{\\s*([a-z_]+)\\s*\\}\\}(?=['’\\p{L}])/u";
+
     public function __construct(
         private readonly ContentSchema $schema,
         private readonly ContentFields $fields,
@@ -89,6 +92,13 @@ final class ContentValidator
             if (! in_array($variable, $allowed, true)) {
                 $errors->add($path, 'unknown_variable', ['variable' => $variable, 'allowed' => $allowed]);
             }
+        }
+
+        // A Turkish suffix depends on the word it follows: "{{city}}'deki" is right for İzmir and wrong for Ankara.
+        preg_match_all(self::SUFFIXED_PLACEHOLDER, $text, $suffixed);
+
+        foreach (array_unique($suffixed[1]) as $variable) {
+            $errors->add($path, 'suffix_after_placeholder', ['variable' => $variable]);
         }
 
         if (preg_match(self::HTML, $text) === 1) {

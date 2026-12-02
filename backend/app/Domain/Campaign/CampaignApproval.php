@@ -4,6 +4,7 @@ namespace App\Domain\Campaign;
 
 use App\Domain\Content\AudienceRecipients;
 use App\Domain\Content\ContentCheck;
+use App\Domain\Content\ContentValidator;
 use App\Domain\Content\Recipient;
 use App\Domain\Scheduling\QuietHours;
 use App\Domain\Scheduling\SendPlan;
@@ -32,6 +33,7 @@ final class CampaignApproval
     private const CHUNK = 500;
 
     public function __construct(
+        private readonly ContentValidator $validator,
         private readonly ContentCheck $check,
         private readonly AudienceRecipients $recipients,
         private readonly SendPlanner $planner,
@@ -113,7 +115,12 @@ final class CampaignApproval
         $problems = [];
 
         foreach ($campaign->selectedChannels() as $channel) {
-            foreach ($this->check->run($campaign, $channel, $contents[$channel->value]->fields)->problems as $problem) {
+            $fields = $contents[$channel->value]->fields;
+            // The same checks as saving, so content stored before a rule was added cannot be sent with it (D-80).
+            $validation = $this->validator->validate($channel, $fields);
+            $found = $validation->isValid() ? $this->check->run($campaign, $channel, $fields)->problems : $validation->errors;
+
+            foreach ($found as $problem) {
                 $problems[] = ['path' => "{$channel->value}.{$problem['path']}"] + $problem;
             }
         }

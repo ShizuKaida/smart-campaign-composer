@@ -138,6 +138,10 @@ export interface CampaignSending {
   approved_at: string
   cancelled_at: string | null
   completed_at: string | null
+  /** Recipients fixed at approval (D-41); the live audience may have changed since. */
+  recipients: number
+  /** Messages per channel, created at approval. */
+  messages: Partial<Record<Channel, number>>
 }
 
 /** The marketer's send choice, used by both the plan preview and the approval (D-21, D-22). */

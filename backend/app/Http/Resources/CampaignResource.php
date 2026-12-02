@@ -51,6 +51,10 @@ class CampaignResource extends JsonResource
                 'approved_at' => $this->approved_at->toIso8601String(),
                 'cancelled_at' => $this->cancelled_at?->toIso8601String(),
                 'completed_at' => $this->completed_at?->toIso8601String(),
+                // Fixed at approval (D-41); the live audience may have changed since.
+                'recipients' => $this->recipients()->count(),
+                'messages' => (object) $this->deliveries()->toBase()->selectRaw('channel, count(*) as count')->groupBy('channel')->orderBy('channel')
+                    ->pluck('count', 'channel')->map(fn ($count) => (int) $count)->all(),
             ],
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),

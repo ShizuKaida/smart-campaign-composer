@@ -1213,6 +1213,10 @@ never writes a URL (D-32).
 - **Text rules:**
   - No HTML (`html_not_allowed`).
   - No URLs or `www.` addresses (`url_not_allowed`).
+  - No suffix attached to a placeholder (`suffix_after_placeholder`): a Turkish suffix changes with the word, so
+    `{{city}}'deki` is right for İzmir and wrong for Ankara. The prompt asks Claude to let each placeholder stand
+    alone, and approval runs these checks again, so content stored before the rule cannot be sent.
+    (Added 2026-12-02 after the live API run.)
   - No empty fields.
   - At most 3 paragraphs.
   - Template upper bounds that keep the email layout readable (`field_too_long`): preheader 120, headline 80,
@@ -1597,8 +1601,27 @@ never writes a URL (D-32).
 
 ---
 
+## D-86: The Makefile stays; delivery is verified on a fresh clone
+
+**Status:** Accepted · 2026-12-02
+
+**Decision:**
+- The Makefile stays as the short way to run the project: `make up`, `make down`, `make fresh`, `make test`,
+  `make test-backend` and `make test-frontend`. Every target is a plain `docker compose` command, listed next to it in
+  the README, for machines without `make` such as Windows.
+- Before delivery the project is checked as a reviewer would get it (rule 6):
+  - The repository is cloned into an empty folder and started with its own compose project name, so nothing of the
+    development stack is reused.
+  - `make -n` runs in a container to show that every target parses and runs the documented command.
+  - The `make test` commands run on the fresh clone, followed by the demo walkthrough in a browser.
+- The deliverable is the `main` branch, merged from `develop` at the end (Git workflow).
+
+**Why:** A reviewer on Linux or macOS uses `make`; one on Windows uses the same commands without it. A fresh clone
+finds what a used development stack hides: a file missing from git, a migration that only works on old data, a
+first-start step that fails.
+
+---
+
 ## Open topics
 
-These topics were discussed but not decided yet:
-
-- `make` not being available on Windows
+None at the moment.

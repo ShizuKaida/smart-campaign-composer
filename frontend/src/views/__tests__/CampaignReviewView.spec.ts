@@ -281,9 +281,26 @@ describe('CampaignReviewView', () => {
   it('shows the progress card and no approval form for a locked campaign', async () => {
     mocks.preview.mockResolvedValue(goodPreview)
 
-    const { wrapper } = await mountView({ ...ready, status: 'sending' })
+    const { wrapper } = await mountView({
+      ...ready,
+      status: 'sending',
+      sending: {
+        mode: 'immediate',
+        starts_at: '2026-11-30T06:00:00Z',
+        quiet_start: '22:00',
+        quiet_end: '09:00',
+        approved_at: '2026-11-30T06:00:00Z',
+        cancelled_at: null,
+        completed_at: null,
+        recipients: 75,
+        messages: { sms: 80 },
+      },
+    })
 
     expect(wrapper.text()).toContain('Bu kampanya onaylandı')
+    // The recipients fixed at approval, not the live audience.
+    expect(wrapper.text()).toContain('Onayda sabitlenen alıcı: 75')
+    expect(wrapper.text()).toContain('SMS mesajı: 80')
     expect(wrapper.text()).toContain('Gönderim durumu')
     expect(wrapper.text()).toContain('80 / 80 mesaj sonuçlandı')
     expect(approveButton(wrapper)).toBeUndefined()
