@@ -5,6 +5,7 @@ namespace Tests\Feature\Delivery;
 use App\Domain\Campaign\CampaignApproval;
 use App\Domain\Campaign\CampaignBlocked;
 use App\Domain\Campaign\CampaignService;
+use App\Domain\Content\ContentPreview;
 use App\Domain\Delivery\DeliverySender;
 use App\Domain\Delivery\Dispatcher;
 use App\Domain\Delivery\SendRateLimiter;
@@ -143,6 +144,32 @@ class DeliveryFlowTest extends TestCase
             "Ayşegül, sepetin seni bekliyor: https://shop.example.com/productDetails?productId={$phone->id}",
             ProviderMessage::query()->where('to', '+905551110001')->sole()->text,
         );
+    }
+
+    public function test_the_preview_of_an_approved_campaign_shows_what_is_sent(): void
+    {
+        $phone = Product::factory()->create();
+        $lipstick = Product::factory()->create();
+        $this->cartAdd($this->ayse, $phone, minutesAgo: 60);
+
+        $campaign = $this->readyCampaign(['sms']);
+        $campaign->update(['link_type' => LinkType::Product]);
+        $this->approve($campaign);
+
+        // After approval the customer adds another product and a new customer joins the audience.
+        $this->cartAdd($this->ayse, $lipstick, minutesAgo: 0);
+        Customer::factory()->create(['city' => 'İstanbul']);
+
+        $preview = $this->app->make(ContentPreview::class);
+        $sample = $preview->recipient($campaign->refresh(), Channel::Sms, $this->ayse->id);
+        $result = $preview->preview($campaign, Channel::Sms, $campaign->contents()->sole()->fields, $sample);
+
+        $expected = "Ayşe, sepetin seni bekliyor: https://shop.example.com/productDetails?productId={$phone->id}";
+        $this->assertSame($expected, $result['message']['text'], 'the product fixed at approval, not the newer one');
+        $this->assertSame(2, $result['recipients'], 'the recipients fixed at approval');
+
+        $this->tick();
+        $this->assertSame($expected, ProviderMessage::query()->where('to', $this->ayse->phone)->sole()->text);
     }
 
     public function test_a_rate_limit_waits_without_using_an_attempt(): void
@@ -378,6 +405,27 @@ class DeliveryFlowTest extends TestCase
 
         $this->assertSame(DeliveryStatus::Skipped, $this->delivery($this->ayse)->status);
         $this->assertSame(0, ProviderMessage::query()->where('to', $this->ayse->phone)->count());
+    }
+
+    public function test_consent_withdrawn_while_the_provider_is_asked_is_respected(): void
+    {
+        $this->approve($this->readyCampaign(['sms']));
+        $this->scenario($this->ayse, Outcome::ServerErrorBeforeStore);
+        $this->tick();
+        // The customer withdraws consent exactly while the worker asks the provider about the uncertain attempt.
+        $this->whileProviderHandles = function (Request $request) {
+            if ($request->method() === 'GET') {
+                $this->whileProviderHandles = null;
+                $this->ayse->update(['sms_opt_in' => false]);
+            }
+        };
+
+        $this->travel(7)->seconds();
+        $this->tick();
+
+        $skipped = $this->delivery($this->ayse);
+        $this->assertSame([DeliveryStatus::Skipped, 'consent_withdrawn'], [$skipped->status, $skipped->last_reason]);
+        $this->assertSame(1, $this->sendRequestsTo($this->ayse->phone), 'not sent again');
     }
 
     public function test_when_the_provider_cannot_say_and_consent_was_withdrawn_it_asks_again_instead_of_guessing(): void

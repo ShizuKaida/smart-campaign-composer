@@ -36,7 +36,11 @@ async function logout() {
       </div>
     </header>
     <main class="app__content">
-      <RouterView />
+      <!-- Keyed by path: moving to another campaign's step builds the page again instead of keeping the old campaign.
+           A query change, such as removing ?generate=1, keeps the page. -->
+      <RouterView v-slot="{ Component, route }">
+        <component :is="Component" :key="route.path" />
+      </RouterView>
     </main>
   </div>
 </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 
 import { campaignApi } from '@/api/endpoints'
@@ -26,8 +26,9 @@ const loadError = ref<string | null>(null)
 const autoStart = ref(false)
 const linkVersion = ref(0)
 const unsaved = reactive<Record<Channel, boolean>>({ sms: false, email: false })
+const linkUnsaved = ref(false)
 
-const anyUnsaved = computed(() => unsaved.sms || unsaved.email)
+const anyUnsaved = computed(() => unsaved.sms || unsaved.email || linkUnsaved.value)
 const locked = computed(() => campaign.value !== null && isLocked(campaign.value.status))
 const canReview = computed(
   () => (campaign.value?.status === 'content_ready' || locked.value) && !anyUnsaved.value,
@@ -82,7 +83,7 @@ function saveLink(updated: Campaign) {
   linkVersion.value++
 }
 
-onBeforeRouteLeave(async () => {
+async function confirmLeave(): Promise<boolean> {
   if (!anyUnsaved.value) {
     return true
   }
@@ -97,9 +98,23 @@ onBeforeRouteLeave(async () => {
   } catch {
     return false
   }
-})
+}
+
+onBeforeRouteLeave(confirmLeave)
+// Moving to another campaign in the same page loses unsaved changes too; a query change (?generate=1) does not.
+onBeforeRouteUpdate((to, from) => (to.params.id === from.params.id ? true : confirmLeave()))
 
 onMounted(load)
+// Another campaign in the same page: its editors start again (keyed by campaign) and nothing unsaved carries over.
+watch(
+  () => props.id,
+  () => {
+    unsaved.sms = false
+    unsaved.email = false
+    linkUnsaved.value = false
+    void load()
+  },
+)
 </script>
 
 <template>
@@ -137,7 +152,7 @@ onMounted(load)
 
       <ChannelContent
         v-for="channel in campaign.channels"
-        :key="channel"
+        :key="`${campaign.id}-${channel}`"
         :campaign="campaign"
         :channel="channel"
         :catalog="catalogStore.catalog"
@@ -149,10 +164,12 @@ onMounted(load)
       />
 
       <CampaignLinkCard
+        :key="campaign.id"
         :campaign="campaign"
         :catalog="catalogStore.catalog"
         :readonly="locked"
         @update:campaign="saveLink"
+        @dirty="(value: boolean) => (linkUnsaved = value)"
       />
 
       <div class="content__bar">
