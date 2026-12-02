@@ -166,6 +166,8 @@ export const tr = {
     title: 'Kontrol ve onay',
     summary: 'Özet',
     audience: 'Kitle',
+    frozenRecipients: 'Onayda sabitlenen alıcı',
+    channelMessages: '{channel} mesajı',
     link: 'Link',
     content: 'İçerik',
     checking: 'Tüm alıcılar kontrol ediliyor…',
@@ -483,6 +485,8 @@ export const tr = {
     invalid_content: 'İçerik geçersiz.',
     missing_content: 'İçerik eksik.',
     unknown_variable: 'Bilinmeyen değişken: {{{variable}}}.',
+    suffix_after_placeholder:
+      '{{{variable}}} değişkenine ek getirilemez; ek, gelen değere göre değişir. Cümleyi değişken tek başına kalacak şekilde yazın.',
     html_not_allowed: 'Metinde HTML kullanılamaz.',
     url_not_allowed: 'Metne link yazılamaz; link otomatik eklenir.',
     empty_field: 'Bu alan boş olamaz.',

@@ -34,6 +34,9 @@ class BehaviorSeeder extends Seeder
     /** A session's events spread over at most 4 views × 5 minutes plus 10 minutes to the last cart addition. */
     private const MAX_SESSION_MINUTES = 30;
 
+    /** Events written per insert. */
+    private const INSERT_CHUNK = 1000;
+
     public function run(): void
     {
         $random = SeededRandom::for('behavior');
@@ -44,8 +47,8 @@ class BehaviorSeeder extends Seeder
 
         $customers = Customer::query()->with('activityProfile')->orderBy('id')->get(['id', 'signed_up_at']);
 
+        // Rows are written as they are made, so memory stays flat however many customers SEED_CUSTOMERS asks for.
         $events = [];
-        $orders = [];
 
         foreach ($customers as $customer) {
             $windowStart = CarbonImmutable::parse($customer->signed_up_at)->max($now->subDays(self::WINDOW_DAYS));
@@ -81,18 +84,19 @@ class BehaviorSeeder extends Seeder
                     $placedAt = $lastCartedAt->addMinutes($random->between(5, 72 * 60));
 
                     if ($placedAt->lessThan($now)) {
-                        $orders[] = [$customer->id, $placedAt, $this->orderedProducts($random, $carted)];
+                        $this->insertOrder($random, $customer->id, $placedAt, $this->orderedProducts($random, $carted));
                     }
                 }
             }
+
+            if (count($events) >= self::INSERT_CHUNK) {
+                CustomerEvent::query()->insert($events);
+                $events = [];
+            }
         }
 
-        foreach (array_chunk($events, 1000) as $chunk) {
-            CustomerEvent::query()->insert($chunk);
-        }
-
-        foreach ($orders as [$customerId, $placedAt, $items]) {
-            $this->insertOrder($random, $customerId, $placedAt, $items);
+        if ($events !== []) {
+            CustomerEvent::query()->insert($events);
         }
     }
 

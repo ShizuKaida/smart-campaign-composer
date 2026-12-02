@@ -93,7 +93,9 @@ class CampaignApprovalApiTest extends TestCase
             ->assertJsonPath('data.sending.mode', 'scheduled')
             ->assertJsonPath('data.sending.starts_at', $startsAt->utc()->toIso8601String())
             ->assertJsonPath('data.sending.quiet_start', '23:00')
-            ->assertJsonPath('data.sending.quiet_end', '08:00');
+            ->assertJsonPath('data.sending.quiet_end', '08:00')
+            ->assertJsonPath('data.sending.recipients', 2)
+            ->assertJsonPath('data.sending.messages', ['email' => 2, 'sms' => 1]);
 
         $campaign = $this->campaign->refresh();
         $this->assertSame($this->user->id, $campaign->approved_by);
@@ -133,6 +135,25 @@ class CampaignApprovalApiTest extends TestCase
         $this->assertSame(CampaignStatus::ContentReady, $this->campaign->refresh()->status);
         $this->assertSame(0, Delivery::query()->count());
         $this->assertSame(0, CampaignRecipient::query()->count());
+    }
+
+    public function test_content_stored_before_a_rule_existed_is_checked_again_at_approval(): void
+    {
+        $this->campaign->contents()->where('channel', 'email')->update(['fields' => [
+            'subject' => '{{first_name}}, sepetin seni bekliyor',
+            'preheader' => 'Kısa bir süre için.',
+            'headline' => 'Sepetin seni bekliyor',
+            'paragraphs' => ['{{city}}\'deki fırsatlar seni bekliyor.'],
+            'button_text' => 'Sepete git',
+        ]]);
+
+        $this->api('POST', 'approve', ['mode' => 'immediate'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'approval_blocked')
+            ->assertJsonPath('error.params.errors.0.path', 'email.paragraphs[0]')
+            ->assertJsonPath('error.params.errors.0.code', 'suffix_after_placeholder');
+
+        $this->assertSame(0, Delivery::query()->count());
     }
 
     public function test_only_a_campaign_with_ready_content_can_be_approved(): void

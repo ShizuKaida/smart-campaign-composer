@@ -529,7 +529,7 @@ düzeltme ve akış kodu testlerde gerçek haliyle çalışır. Yalnızca Claude
 
 ## D-39: Claude'a verilen şema ile backend doğrulaması aynı JSON Schema'dan gelir
 
-**Durum:** Kabul edildi · 2026-11-28 · Revize edildi 2026-11-29 (tool şeması yerine structured outputs, D-71)
+**Durum:** Kabul edildi · 2026-11-28 · Güncellendi 2026-11-29 (tool şeması yerine structured outputs, D-71)
 
 **Karar:** Claude'a structured output şeması olarak verilen JSON Schema ile backend'deki yapı doğrulaması aynı dosyadan
 gelir. Alanın gerçekten var olup olmadığı, operatörün uygun olup olmadığı gibi anlam kontrolleri ayrıca katalogla yapılır.
@@ -617,7 +617,7 @@ Gerçek bir sağlayıcıya geçmek için URL'yi değiştirmek yeter.
 
 ## D-45: Frontend bileşen kütüphanesi: Element Plus
 
-**Durum:** Kabul edildi · 2026-11-28 · Revize edildi 2026-11-29 (PrimeVue yerine Element Plus)
+**Durum:** Kabul edildi · 2026-11-28 · Güncellendi 2026-11-29 (PrimeVue yerine Element Plus)
 
 **Karar:** Arayüz bileşenleri için Element Plus kullanılır; kütüphane bütün olarak içe aktarılır (otomatik içe aktarma
 eklentisi yok) ve Türkçe dil paketiyle çalışır.
@@ -1211,6 +1211,10 @@ yazmaz (D-32).
 - **Metin kuralları:**
   - HTML yok (`html_not_allowed`).
   - URL ya da `www.` adresi yok (`url_not_allowed`).
+  - Yer tutucuya ek getirilmez (`suffix_after_placeholder`): Türkçede ek kelimeye göre değişir; `{{city}}'deki`
+    İzmir için doğru, Ankara için yanlıştır. Prompt Claude'dan her yer tutucuyu tek başına bırakmasını ister; onay da
+    bu kontrolleri yeniden çalıştırır, böylece kuraldan önce kaydedilmiş içerik gönderilemez. (Canlı API
+    denemesinden sonra 2026-12-02'de eklendi.)
   - Boş alan yok.
   - En fazla 3 paragraf.
   - Email düzenini okunur tutan şablon üst sınırları (`field_too_long`): preheader 120, başlık 80, paragraf 600 ve düğme
@@ -1602,8 +1606,28 @@ yazmaz (D-32).
 
 ---
 
+## D-86: Makefile kalır; teslim temiz bir klonda doğrulanır
+
+**Durum:** Kabul edildi · 2026-12-02
+
+**Karar:**
+- Makefile projeyi çalıştırmanın kısa yolu olarak kalır: `make up`, `make down`, `make fresh`, `make test`,
+  `make test-backend` ve `make test-frontend`. Her hedef düz bir `docker compose` komutudur ve README'de yanında
+  yazılıdır; Windows gibi `make` olmayan makineler bu komutları kullanır.
+- Teslimden önce proje, değerlendirenin alacağı haliyle kontrol edilir (kural 6):
+  - Repo boş bir klasöre klonlanır ve kendi compose proje adıyla başlatılır; böylece geliştirme stack'inden hiçbir
+    şey yeniden kullanılmaz.
+  - Her hedefin ayrıştırıldığını ve belgelenen komutu çalıştırdığını göstermek için bir konteynerde `make -n`
+    çalıştırılır.
+  - `make test` komutları temiz klonda çalıştırılır, ardından tarayıcıda demo akışı izlenir.
+- Teslim edilen, sonunda `develop`'tan birleştirilen `main` branch'idir (Git iş akışı).
+
+**Neden:** Linux ya da macOS'ta değerlendiren `make` kullanır; Windows'ta değerlendiren aynı komutları `make`
+olmadan kullanır. Temiz bir klon, kullanılmış bir geliştirme stack'inin gizlediklerini bulur: git'e girmemiş bir
+dosya, yalnızca eski veriyle çalışan bir migration, ilk açılışta başarısız olan bir adım.
+
+---
+
 ## Açık konular
 
-Bu başlıklar konuşuldu ama henüz karar verilmedi:
-
-- `make` komutunun Windows'ta bulunmaması
+Şu anda yok.
