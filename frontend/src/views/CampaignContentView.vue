@@ -28,6 +28,8 @@ const loadError = ref<string | null>(null)
 const autoStart = ref(false)
 const linkVersion = ref(0)
 const unsaved = reactive<Record<Channel, boolean>>({ sms: false, email: false })
+// While Claude writes a channel, only the writing is shown: the link row and the way on appear once it is done.
+const writing = reactive<Record<Channel, boolean>>({ sms: false, email: false })
 const linkUnsaved = ref(false)
 // Which channel's tab is open. Every channel's editor stays mounted while its tab is hidden.
 const activeChannel = ref<Channel>('sms')
@@ -43,6 +45,7 @@ const openTab = computed({
 })
 
 const anyUnsaved = computed(() => unsaved.sms || unsaved.email || linkUnsaved.value)
+const anyWriting = computed(() => writing.sms || writing.email)
 const locked = computed(() => campaign.value !== null && isLocked(campaign.value.status))
 const canReview = computed(
   () => (campaign.value?.status === 'content_ready' || locked.value) && !anyUnsaved.value,
@@ -123,6 +126,8 @@ onMounted(load)
 watch(
   () => props.id,
   () => {
+    writing.sms = false
+    writing.email = false
     unsaved.sms = false
     unsaved.email = false
     linkUnsaved.value = false
@@ -164,7 +169,9 @@ watch(
         class="content__notice"
       />
 
+      <!-- Hidden, not removed, so an unsaved link change survives the writing. -->
       <CampaignLinkCard
+        v-show="!anyWriting"
         :key="campaign.id"
         :campaign="campaign"
         :catalog="catalogStore.catalog"
@@ -225,11 +232,12 @@ watch(
             :readonly="locked"
             @update:campaign="channelUpdated"
             @dirty="(value: boolean) => (unsaved[channel] = value)"
+            @writing="(value: boolean) => (writing[channel] = value)"
           />
         </ElTabPane>
       </ElTabs>
 
-      <StepActionBar>
+      <StepActionBar v-show="!anyWriting">
         <span v-if="!canReview" class="content__hint">{{ tr.contentStep.toReviewHint }}</span>
         <template #actions>
           <ElButton

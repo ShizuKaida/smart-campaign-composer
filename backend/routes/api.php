@@ -43,6 +43,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/campaigns/{campaign}/cancel', [CampaignSendController::class, 'cancel']);
     Route::post('/campaigns/{campaign}/retry-failed', [CampaignSendController::class, 'retryFailed']);
     Route::get('/campaigns/{campaign}/deliveries/summary', [CampaignSendController::class, 'summary']);
+    Route::get('/campaigns/{campaign}/deliveries/not-sent', [CampaignSendController::class, 'notSent']);
 
     Route::get('/dashboard', [MonitoringController::class, 'dashboard']);
 });

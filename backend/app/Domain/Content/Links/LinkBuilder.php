@@ -25,8 +25,8 @@ final class LinkBuilder
     }
 
     /**
-     * The product each customer's link opens; null when the link is not a product link or there is no product. This is
-     * what approval fixes for each recipient (D-41).
+     * The product each customer's link opens; null when the link is not a product link or there is no product. Approval
+     * fixes it as the first of the recipient's products (D-23, D-41).
      *
      * @param  list<int>  $customerIds
      * @return array<int, ?int> customer ID => product ID

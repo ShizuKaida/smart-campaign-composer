@@ -14,7 +14,7 @@ final class MessageRenderer
      * Stored with each content, so a message can be traced to the template that produced it (D-41). Change the
      * version whenever the template's output changes.
      */
-    private const TEMPLATE_VERSIONS = ['sms' => 'sms-v1', 'email' => 'email-v1'];
+    private const TEMPLATE_VERSIONS = ['sms' => 'sms-v1', 'email' => 'email-v2'];
 
     public function __construct(private readonly Personalizer $personalizer) {}
 
@@ -48,6 +48,9 @@ final class MessageRenderer
                 'paragraphs' => array_map($fill, $fields['paragraphs']),
                 'buttonText' => $fill($fields['button_text']),
                 'link' => $recipient->link,
+                // The first products are shown; the rest are counted on a "+N" card (D-23).
+                'products' => array_slice($recipient->products, 0, RecipientProducts::SHOWN),
+                'moreProducts' => max(0, count($recipient->products) - RecipientProducts::SHOWN),
             ])->render(),
         ];
     }

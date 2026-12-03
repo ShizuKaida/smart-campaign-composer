@@ -232,6 +232,17 @@ export interface CampaignSummary {
   created_at: string
 }
 
+/** A message that did not reach its recipient (D-90); `reason` is a code the UI turns into text (D-56). */
+export interface NotSentMessage {
+  id: string
+  channel: Channel
+  status: 'failed' | 'skipped'
+  reason: string
+  attempts: number
+  at: string | null
+  recipient: { first_name: string; last_name: string; address: string }
+}
+
 export interface Paginated<T> {
   data: T[]
   meta: { current_page: number; last_page: number; per_page: number; total: number }

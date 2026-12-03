@@ -30,9 +30,11 @@
   margin-top: 16px;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color);
-  border-radius: var(--el-border-radius-base);
-  box-shadow: 0 -4px 12px rgb(0 0 0 / 8%);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--el-card-border-radius);
+  box-shadow:
+    0 -2px 6px rgb(16 24 40 / 4%),
+    0 -8px 24px rgb(16 24 40 / 8%);
 }
 
 .step-bar__info {

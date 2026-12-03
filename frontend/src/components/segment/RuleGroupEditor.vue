@@ -185,9 +185,9 @@ function problemsAt(path: NodePath): RuleProblem[] | undefined {
 <style scoped>
 .group--nested {
   padding: 12px;
-  background: var(--el-fill-color-lighter);
-  border: 1px dashed var(--el-border-color);
-  border-radius: var(--el-border-radius-base);
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
 }
 
 .group__head {
@@ -211,12 +211,11 @@ function problemsAt(path: NodePath): RuleProblem[] | undefined {
   gap: 10px;
 }
 
+/* A condition being edited: a soft panel like the rule rows, not a framed box (D-89). */
 .node {
-  padding: 12px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-left: 3px solid var(--el-color-primary);
-  border-radius: var(--el-border-radius-base);
+  padding: 12px 14px;
+  background: var(--app-soft-fill);
+  border-radius: 12px;
 }
 
 .node__bar {

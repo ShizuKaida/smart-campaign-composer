@@ -271,6 +271,8 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
   - Yerleşim (D-88): 1024 px'ten itibaren bir adımda bir ana sütun ve görünür kalan bir yan panel bulunur (2. adımda
     kitle büyüklüğü, 4. adımda onay ya da gönderim durumu). Her adımın düğmeleri ekranın altındaki bir çubuktadır;
     ilerleten düğme büyük ana düğmedir. 1024 px'in altında panel ana sütunun ardından gelir.
+  - Tema (D-89): açık gri sayfa ve beyaz kartlar üzerinde tek vurgu rengi olarak turuncu (`#f27a1a`): ana düğmeler,
+    seçili kanal, aktif sekme ve önemli rakamlar. Durumlar hap şeklindedir. Tema `frontend/src/assets/theme.css`'tedir.
   - Giriş ve kampanya listesi: ad, kanallar, durum ve oluşturulma tarihi (masaüstünde tablo, telefonda kartlar).
   - 1. adım: brief, isteğe bağlı ad ve kanallar. Kaydedince kampanya oluşur ve kural üretimi başlar.
   - 2. adım: Türkçe cümlelerle kural, LLM'in varsayımları, kuralı sahte LLM yazdıysa bir etiket ve seçilen kanallar
@@ -288,13 +290,16 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
     - Her kanalın kaydedildi, kaydedilmedi ya da eksik diye işaretlenen kendi sekmesi vardır; link hedefi sekmelerin
       üstünde tek satırdır. Gizli bir sekme düzenlemelerini ve süren üretimi korur.
     - 2. adımdan gelince eksik kanallar paralel üretilir ve metin Claude yazdıkça görünür: SMS bir telefon balonunda,
-      email alanlarıyla.
+      email alanlarıyla. Claude yazarken yalnızca yazılan metin görünür; düzenleyici, önizlemesi, link satırı ve adım
+      çubuğu, yazılan metnin ilk kontrolü gelince birlikte görünür.
     - İki deneme de başarısız olursa Claude'un son cevabı, sorunları işaretlenmiş olarak düzenleyiciye yüklenir.
     - SMS metni ve email alanları düzenlenebilir; yer tutucular düğmelerle imlecin olduğu yere eklenir. Her
       değişiklikten 400 ms sonra backend bütün alıcıları kontrol eder. Düzenleyici örnek alıcının mesajını, şablon
       uzunluğunu ve kişiselleştirme sonrası en uzun uzunluğu sınırıyla (160 ya da 80) gösterir. Sorunlar ait oldukları
       alanın yanında görünür.
     - Email, backend'in HTML'iyle önizlenir; telefonda form ve önizleme iki sekmedir.
+    - Email, alıcının sepette bıraktığı ürünleri gösterir (D-23): en son üçü görsel, ad ve fiyatla, her biri kendi ürün
+      sayfasını açar; kalanlar için bir "+N ürün daha" kartı vardır. Onay, alıcı başına en fazla on ürünü sabitler.
     - Kaydetme kanal başınadır ve yalnızca kontrol geçerse yapılabilir. Düzenlenmiş metni yeniden üretmeden önce onay
       istenir.
     - Link hedefi (ürün sayfası, sepet, kategori sayfası, ana sayfa ya da özel adres) burada seçilir; kaydedilince her
@@ -314,7 +319,9 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
     - SMS ve email: saniye başına gönderilen mesaj ve sınır, duruma göre bütün mesajlar.
     - Sistem durumu: veritabanı, Redis, Horizon, zamanlayıcının son çalışması ve kuyruk başına işçiler.
     - Son onaylanan kampanyalar: ilerleme, kanal başına sayılar, başlangıç ve bitiş zamanı, mesajların neden
-      gönderilemediği ve kampanyaya giden bağlantı.
+      gönderilemediği ve kartın sol altında kampanyaya giden bağlantı. Başarısız sayılar kırmızıdır; kırmızı
+      "Gönderilemeyenler" kutusu kampanyanın kimlere gitmediğini açar: ad, adres, kanal, sebep, deneme ve zaman, sayfa
+      başına 20 (D-90).
     - "Başarısızları yeniden dene" önce onay ister ve denemeleri biten mesajları yeniden dener. Aynı düğme kampanyanın
       gönderim kartında da var.
     - Bir not, tıklama, dönüşüm ve gelirin henüz izlenmediğini söyler.
@@ -324,7 +331,7 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
   - `GET /v1/messages/{key}` bir mesajın kabul edilip edilmediğini söyler.
   - Yukarıda anlatılan taklit edilen hatalar ve sıraya konan senaryolar.
   - Gelen kutusu sayfası, kabul edilen mesajları kanala ve kampanyaya göre listeler ve email'leri alıcıya ulaşacağı
-    haliyle gösterir.
+    haliyle gösterir. Her mesajda, uygulamanın metadata'da gönderdiği kampanya ve alıcı adı ile adres görünür.
 - Uygulamadaki sağlayıcı adaptörü:
   - Her cevabı gönderildi, reddedildi, hız sınırı, gönderilmedi ya da belirsiz olarak okur. 500 ya da timeout
     belirsizdir, çünkü sağlayıcı mesajı zaten almış olabilir.
@@ -344,6 +351,8 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
     hiçbir şey yeniden gönderilmez; son denemesi belirsiz olan mesaj önce sağlayıcıya sorulur ve gönderildi ya da
     iptal edildi olarak kapatılır.
   - `GET /api/campaigns/{id}/deliveries/summary` mesaj sayılarını duruma göre, kanal bazında ve toplamda döner.
+  - `GET /api/campaigns/{id}/deliveries/not-sent?channel=&page=` başarısız olan ya da atlanan mesajları alıcısı ve
+    sebep koduyla listeler (D-90).
   - Scheduler her saniye zamanı gelen mesajları `sms` ve `email` kuyruklarına taşır. Horizon işçileri onları gönderir:
     - Belirsiz bir denemeden sonra önce sağlayıcıya sorulur; sağlayıcıda zaten olan mesaj gönderilmiş sayılır.
     - İzin ve sınır, göndermeden hemen önce yeniden kontrol edilir; izni olmayan mesaj atlanır, artık sınırı aşan

@@ -45,6 +45,7 @@ export const tr = {
   },
 
   wizard: {
+    label: 'Kampanya adımları',
     goTo: 'Adıma git',
     progress: 'Adım {current}/{total}',
     steps: {
@@ -350,6 +351,14 @@ export const tr = {
     sendAt: 'Başlangıç',
     completedAt: 'Bitiş',
     notSentTitle: 'Gönderilemeyenler',
+    notSentShow: 'Kimlere gitmedi?',
+    notSentDialog: '{campaign}: gönderilemeyen mesajlar',
+    notSentAll: 'Tümü',
+    notSentEmpty: 'Gönderilemeyen mesaj yok.',
+    notSentCount: '{count} mesaj',
+    notSentSkipped: 'Atlandı',
+    notSentAttempts: '{count} deneme',
+    notSentLoadFailed: 'Liste yüklenemedi.',
     openCampaign: 'Kampanyayı aç',
     performanceSoon: 'Tıklama, dönüşüm ve gelir takibi henüz yok; sonraki aşamada eklenecek.',
     reasons: {
