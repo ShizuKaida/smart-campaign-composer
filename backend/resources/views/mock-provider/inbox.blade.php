@@ -12,20 +12,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Gelen kutusu · Mock Provider</title>
     <style>
+        /* The same look as the marketer app (D-89), copied here because the provider uses nothing of the app (D-44). */
         :root {
             --bg: #f4f5f7;
             --surface: #ffffff;
-            --text: #1f2430;
+            --soft: #f6f7f9;
+            --text: #1f2329;
             --muted: #667085;
-            --border: #e1e4ea;
-            --accent: #3b5bdb;
-            --accent-strong: #2f4ac0;
-            --accent-soft: #e8edff;
+            --border: #e8eaee;
+            --accent: #f27a1a;
+            --accent-strong: #c26215;
+            --accent-soft: #fef2e8;
             --sms: #0b7a53;
-            --sms-soft: #e0f5ec;
-            --email: #a35200;
-            --email-soft: #fff0dc;
-            --bubble: #eef1f6;
+            --sms-soft: #e3f5ec;
+            --email: #2f5fb3;
+            --email-soft: #e8eefb;
+            --shadow: 0 1px 2px rgb(16 24 40 / 4%), 0 6px 20px rgb(16 24 40 / 6%);
+            --radius: 16px;
         }
         * { box-sizing: border-box; }
         body {
@@ -34,49 +37,70 @@
             color: var(--text);
             font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
         }
-        a { color: var(--accent); }
-        .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
+        a { color: var(--accent-strong); }
 
-        header { margin-bottom: 20px; }
-        .head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        .topbar {
+            display: flex; align-items: center; gap: 10px; padding: 12px 24px;
+            background: var(--surface); box-shadow: 0 1px 0 var(--border);
+        }
+        .brand { font-weight: 800; color: var(--accent); letter-spacing: -.01em; }
+        .tag-fake {
+            padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+            background: var(--accent-soft); color: var(--accent-strong);
+        }
+        .wrap { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
+
+        header { margin-bottom: 16px; }
+        .head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
         h1 { margin: 0; font-size: 22px; line-height: 1.3; }
-        .note { margin: 6px 0 0; color: var(--muted); }
-        .total { margin: 8px 0 0; font-weight: 600; }
+        .note { margin: 4px 0 0; color: var(--muted); }
+        .total { margin: 0; font-weight: 600; }
+        .total b { color: var(--accent); font-size: 18px; }
 
         .btn {
-            display: inline-flex; align-items: center; justify-content: center;
-            min-height: 36px; padding: 0 14px;
-            border: 1px solid var(--border); border-radius: 8px;
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            min-height: 38px; padding: 0 16px;
+            border: 1px solid var(--border); border-radius: 10px;
             background: var(--surface); color: var(--text);
-            font: inherit; text-decoration: none; cursor: pointer;
+            font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+            transition: border-color .15s ease, background-color .15s ease;
         }
-        .btn:hover { border-color: var(--accent); }
+        .btn:hover { border-color: var(--accent); color: var(--accent-strong); }
         .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-        .btn-disabled { color: var(--muted); background: transparent; cursor: default; pointer-events: none; }
+        .btn-primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+        .btn-disabled { color: var(--muted); background: transparent; border-color: transparent; cursor: default; pointer-events: none; }
+        .btn:focus-visible, .seg a:focus-visible, summary:focus-visible, .campaign a:focus-visible {
+            outline: 2px solid var(--accent); outline-offset: 2px;
+        }
 
         .filters {
             display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px;
-            padding: 12px 14px; margin-bottom: 20px;
-            background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+            padding: 14px 16px; margin-bottom: 20px;
+            background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
         }
-        .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+        .seg { display: flex; gap: 6px; flex-wrap: wrap; padding: 4px; background: var(--soft); border-radius: 12px; }
         .seg a {
-            display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px;
-            border: 1px solid var(--border); border-radius: 999px;
-            color: var(--text); text-decoration: none;
+            display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px;
+            border-radius: 9px; color: var(--muted); font-weight: 600; text-decoration: none;
         }
-        .seg a[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+        .seg a:hover { color: var(--text); }
+        .seg a[aria-current="true"] { background: var(--surface); color: var(--accent-strong); box-shadow: 0 1px 3px rgb(16 24 40 / 10%); }
         .campaign-form { display: flex; gap: 8px; flex: 1 1 280px; }
         .campaign-form input[type="text"] {
-            flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 0 12px;
-            border: 1px solid var(--border); border-radius: 8px; font: inherit; color: var(--text); background: var(--surface);
+            flex: 1 1 auto; min-width: 0; min-height: 38px; padding: 0 12px;
+            border: 1px solid var(--border); border-radius: 10px; font: inherit; color: var(--text); background: var(--surface);
         }
-        .clear { white-space: nowrap; }
+        .campaign-form input[type="text"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+        .clear { white-space: nowrap; font-weight: 600; }
 
-        .list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+        /* Two columns of messages on wide screens, newest first from left to right. */
+        .list {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 16px;
+            align-items: start; margin: 0; padding: 0; list-style: none;
+        }
         .card {
-            background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-            padding: 14px 16px; overflow-wrap: anywhere;
+            background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
+            padding: 18px 20px; overflow-wrap: anywhere; min-width: 0;
         }
         .icon {
             width: 16px; height: 16px; flex: none;
@@ -85,12 +109,12 @@
 
         .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
         .campaign { min-width: 0; margin: 0; font-size: 16px; font-weight: 700; line-height: 1.4; }
-        .campaign a { color: var(--text); text-decoration: none; }
-        .campaign a:hover { color: var(--accent); text-decoration: underline; }
+        .campaign a { color: var(--text); text-decoration: none; border-radius: 4px; }
+        .campaign a:hover { color: var(--accent-strong); }
         .campaign-none { color: var(--muted); font-weight: 600; }
         .time { flex: none; padding-top: 2px; color: var(--muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-        .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; }
+        .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
         .badge {
             display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px;
             font-size: 12px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase;
@@ -98,47 +122,53 @@
         .badge .icon { width: 14px; height: 14px; }
         .badge-sms { background: var(--sms-soft); color: var(--sms); }
         .badge-email { background: var(--email-soft); color: var(--email); }
-        .to { font-weight: 600; }
+        .recipient-name { font-weight: 700; }
+        .to { color: var(--muted); font-weight: 600; }
         .sub { margin-top: 4px; color: var(--muted); }
         .key { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
 
         .bubble {
-            margin: 12px 0 0; padding: 10px 14px; max-width: 560px;
-            background: var(--bubble); border-radius: 16px 16px 16px 4px;
+            margin: 14px 0 0; padding: 12px 16px; max-width: 560px;
+            background: var(--accent-soft); border-radius: 18px 18px 18px 6px;
             white-space: pre-wrap;
         }
-        .count { margin-top: 4px; color: var(--muted); font-size: 12px; }
-        .subject { margin: 12px 0 0; font-weight: 700; }
+        .count { margin-top: 6px; color: var(--muted); font-size: 12px; }
+        .subject { margin: 14px 0 0; font-weight: 700; }
         .preheader { margin: 2px 0 0; color: var(--muted); }
 
-        details { margin-top: 12px; }
+        details { margin-top: 14px; }
         /* The email's button sits at the card's bottom right; the email opens below it. */
         summary {
             display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 38px; margin-left: auto; padding: 0 16px;
-            background: var(--accent); border: 1px solid var(--accent); border-radius: 8px;
+            background: var(--accent); border: 1px solid var(--accent); border-radius: 10px;
             color: #fff; font-weight: 600; cursor: pointer; list-style: none; user-select: none;
+            transition: background-color .15s ease;
         }
         summary::-webkit-details-marker { display: none; }
         summary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
-        summary:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
         summary .chevron { transition: transform .15s ease; }
         details[open] summary .chevron { transform: rotate(180deg); }
         .when-open, details[open] .when-closed { display: none; }
         details[open] .when-open { display: inline; }
         iframe {
-            display: block; width: 100%; height: 500px; margin-top: 10px;
-            border: 1px solid var(--border); border-radius: 8px; background: #fff;
+            display: block; width: 100%; height: 500px; margin-top: 12px;
+            border: 0; border-radius: 12px; background: var(--soft);
         }
 
         .empty {
-            padding: 32px 16px; text-align: center; color: var(--muted);
-            background: var(--surface); border: 1px dashed var(--border); border-radius: 12px;
+            padding: 40px 16px; text-align: center; color: var(--muted);
+            background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
         }
 
         .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
         .pager .page { color: var(--muted); text-align: center; }
 
+        @media (prefers-reduced-motion: reduce) {
+            .btn, summary, summary .chevron { transition: none; }
+        }
+
         @media (max-width: 767px) {
+            .topbar { padding: 10px 16px; }
             .wrap { padding: 16px 16px 40px; }
             h1 { font-size: 19px; }
             .btn, .seg a, summary, .campaign-form input[type="text"] { min-height: 44px; }
@@ -146,6 +176,7 @@
             .seg a { flex: 1 1 auto; justify-content: center; }
             .campaign-form { flex-basis: auto; }
             .clear { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; }
+            .card { padding: 14px 16px; }
             .bubble { max-width: none; }
             iframe { height: 420px; }
             .pager .btn { flex: 0 0 auto; }
@@ -158,14 +189,22 @@
     <symbol id="icon-email" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></symbol>
     <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 </svg>
+<div class="topbar">
+    <span class="brand">Mock Provider</span>
+    <span class="tag-fake">Sahte sağlayıcı</span>
+</div>
 <div class="wrap">
     <header>
         <div class="head-row">
-            <h1>Mock Provider · Gelen kutusu</h1>
-            <a class="btn" href="{{ $messages->url($messages->currentPage()) }}">Yenile</a>
+            <div>
+                <h1>Mock Provider · Gelen kutusu</h1>
+                <p class="note">Bu sahte bir sağlayıcıdır; buradaki mesajlar hiçbir gerçek kişiye ulaşmaz.</p>
+            </div>
+            <div class="head-row">
+                <p class="total">Toplam <b>{{ $total }}</b> mesaj</p>
+                <a class="btn" href="{{ $messages->url($messages->currentPage()) }}">Yenile</a>
+            </div>
         </div>
-        <p class="note">Bu sahte bir sağlayıcıdır; buradaki mesajlar hiçbir gerçek kişiye ulaşmaz.</p>
-        <p class="total">Toplam {{ $total }} mesaj</p>
     </header>
 
     <section class="filters" aria-label="Filtreler">
@@ -208,6 +247,10 @@
                         default => 'Adsız kampanya',
                     };
                     $sms = $message->channel === 'sms';
+                    // The application sends the recipient's name too; older messages have only the address.
+                    $recipientName = is_string($message->metadata['recipient_name'] ?? null) && $message->metadata['recipient_name'] !== ''
+                        ? $message->metadata['recipient_name']
+                        : null;
                 @endphp
                 <li class="card">
                     <div class="card-head">
@@ -222,6 +265,9 @@
                     </div>
                     <div class="meta">
                         <span class="badge {{ $sms ? 'badge-sms' : 'badge-email' }}"><svg class="icon" aria-hidden="true"><use href="{{ $sms ? '#icon-sms' : '#icon-email' }}"/></svg>{{ $sms ? 'SMS' : 'Email' }}</span>
+                        @if ($recipientName !== null)
+                            <span class="recipient-name">{{ $recipientName }}</span>
+                        @endif
                         <span class="to">{{ $message->to }}</span>
                     </div>
                     <div class="sub key">{{ $message->idempotency_key }}</div>

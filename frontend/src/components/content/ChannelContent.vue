@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { Check } from '@element-plus/icons-vue'
 
@@ -40,7 +40,12 @@ const props = defineProps<{
   /** Inside a tab that already names the channel: no card frame and no channel name header. */
   embedded?: boolean
 }>()
-const emit = defineEmits<{ 'update:campaign': [campaign: Campaign]; dirty: [dirty: boolean] }>()
+const emit = defineEmits<{
+  'update:campaign': [campaign: Campaign]
+  dirty: [dirty: boolean]
+  /** True while Claude writes and until the written text is shown in the editor. */
+  writing: [writing: boolean]
+}>()
 
 const generation = useContentGeneration()
 const saved = computed(() => props.campaign.contents[props.channel])
@@ -59,7 +64,11 @@ const checkProblems = ref<RuleProblem[]>([])
 const checkError = ref<string | null>(null)
 const saving = ref(false)
 const saveError = ref<string | null>(null)
-const busy = computed(() => saving.value || generation.state.running)
+// After Claude finished, the written text stays on screen until its first check is back, so the editor and its preview
+// appear together instead of one after the other.
+const revealing = ref(false)
+const writing = computed(() => generation.state.running || revealing.value)
+const busy = computed(() => saving.value || writing.value)
 // A pending request can still replace the saved text, even if the editor currently matches it.
 const pendingChanges = computed(() => dirty.value || busy.value)
 
@@ -71,8 +80,10 @@ const canSave = computed(
   () => dirty.value && checkValid.value && !checking.value && !busy.value && !props.readonly,
 )
 const channelName = computed(() => tr.channels[props.channel])
-const streamedSms = computed(() => toSmsFields(generation.state.partial))
-const streamedEmail = computed(() => toEmailFields(generation.state.partial))
+// While revealing, the stream is over and the stored fields are what Claude wrote.
+const streamed = computed(() => (revealing.value ? working.value : generation.state.partial))
+const streamedSms = computed(() => toSmsFields(streamed.value))
+const streamedEmail = computed(() => toEmailFields(streamed.value))
 // The preview's message shape depends on the channel, which the template cannot express.
 const smsPreview = computed(() => preview.value as ContentPreview<SmsMessage> | null)
 const emailPreview = computed(() => preview.value as ContentPreview<EmailMessage> | null)
@@ -85,6 +96,7 @@ function schedule(delay = PREVIEW_DELAY_MS) {
 
   if (working.value === null) {
     checking.value = false
+    revealing.value = false
     return
   }
 
@@ -128,6 +140,7 @@ async function check() {
   } finally {
     if (run === checkRun) {
       checking.value = false
+      revealing.value = false
     }
   }
 }
@@ -155,7 +168,11 @@ async function run() {
   const campaign = await generation.start(props.campaign.id, props.channel)
 
   if (campaign !== null) {
+    revealing.value = true
     adopt(campaign)
+    // After the watcher on the new fields, so the first check runs at once instead of after the typing pause.
+    await nextTick()
+    schedule(0)
     return
   }
 
@@ -241,6 +258,7 @@ watch(
   () => schedule(0),
 )
 watch(pendingChanges, (value) => emit('dirty', value), { immediate: true })
+watch(writing, (value) => emit('writing', value), { immediate: true })
 
 onMounted(() => {
   if (props.autoStart && saved.value === undefined && !props.readonly) {
@@ -280,8 +298,8 @@ onBeforeUnmount(() => clearTimeout(timer))
       </ElTag>
     </div>
 
-    <div v-if="generation.state.running" class="channel__stream">
-      <ElSkeleton v-if="generation.state.text === ''" :rows="3" animated />
+    <div v-if="writing" class="channel__stream">
+      <ElSkeleton v-if="!revealing && generation.state.text === ''" :rows="3" animated />
       <PhoneBubble v-else-if="channel === 'sms'" :text="streamedSms.text" />
       <dl v-else class="channel__fields">
         <template v-for="key in ['subject', 'preheader', 'headline'] as const" :key="key">
@@ -300,7 +318,13 @@ onBeforeUnmount(() => clearTimeout(timer))
         </template>
       </dl>
       <p class="channel__muted">
-        {{ generation.state.attempt === 2 ? tr.contentStep.repairing : tr.contentStep.generating }}
+        {{
+          revealing
+            ? tr.contentStep.checking
+            : generation.state.attempt === 2
+              ? tr.contentStep.repairing
+              : tr.contentStep.generating
+        }}
       </p>
     </div>
 
@@ -426,10 +450,12 @@ onBeforeUnmount(() => clearTimeout(timer))
   gap: 6px;
 }
 
-.channel--embedded {
+/* Inside a tab the tab is the card: no second frame or shadow. */
+.el-card.channel--embedded {
   margin-bottom: 0;
   background: transparent;
   border: 0;
+  box-shadow: none;
 }
 
 .channel--embedded :deep(.el-card__body) {

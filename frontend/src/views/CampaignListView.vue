@@ -96,7 +96,13 @@ onMounted(() => load())
         </ElTableColumn>
         <ElTableColumn :label="tr.campaignList.columns.channels" min-width="120">
           <template #default="{ row }">
-            <ElTag v-for="channel in row.channels" :key="channel" class="list__tag" size="small">
+            <ElTag
+              v-for="channel in row.channels"
+              :key="channel"
+              class="list__tag"
+              type="info"
+              size="small"
+            >
               {{ tr.channels[channel as 'sms' | 'email'] }}
             </ElTag>
           </template>
@@ -129,7 +135,7 @@ onMounted(() => load())
           <div class="list__name">{{ campaign.name || tr.campaignList.untitled }}</div>
           <div class="list__excerpt">{{ excerpt(campaign.brief) }}</div>
           <div class="list__meta">
-            <ElTag v-for="channel in campaign.channels" :key="channel" size="small">
+            <ElTag v-for="channel in campaign.channels" :key="channel" type="info" size="small">
               {{ tr.channels[channel] }}
             </ElTag>
             <ElTag :type="STATUS_TAG_TYPES[campaign.status]" size="small">

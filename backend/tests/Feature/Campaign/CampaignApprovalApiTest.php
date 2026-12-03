@@ -2,12 +2,17 @@
 
 namespace Tests\Feature\Campaign;
 
+use App\Domain\Content\AudienceRecipients;
 use App\Enums\CampaignStatus;
+use App\Enums\CustomerEventType;
 use App\Enums\DeliveryStatus;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Customer;
+use App\Models\CustomerEvent;
 use App\Models\Delivery;
+use App\Models\Order;
+use App\Models\Product;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -56,6 +61,7 @@ class CampaignApprovalApiTest extends TestCase
         $this->postJson("{$base}/cancel", [], $this->spaHeaders())->assertUnauthorized();
         $this->postJson("{$base}/retry-failed", [], $this->spaHeaders())->assertUnauthorized();
         $this->getJson("{$base}/deliveries/summary", $this->spaHeaders())->assertUnauthorized();
+        $this->getJson("{$base}/deliveries/not-sent", $this->spaHeaders())->assertUnauthorized();
     }
 
     public function test_the_plan_shows_when_quiet_hours_move_the_start(): void
@@ -110,6 +116,56 @@ class CampaignApprovalApiTest extends TestCase
             && $delivery->send_at->equalTo($startsAt)
             && $delivery->next_attempt_at->equalTo($startsAt)
             && $delivery->attempts === 0));
+    }
+
+    public function test_approval_fixes_each_recipients_products_for_the_email(): void
+    {
+        [$older, $newer] = Product::factory()->count(2)->create()->all();
+
+        foreach ([[$older, 3], [$newer, 1]] as [$product, $daysAgo]) {
+            CustomerEvent::factory()->create([
+                'customer_id' => $this->both->id,
+                'type' => CustomerEventType::CartAdd,
+                'product_id' => $product->id,
+                'occurred_at' => now()->subDays($daysAgo),
+            ]);
+        }
+
+        $this->api('POST', 'approve', ['mode' => 'immediate'])->assertOk();
+        // Buying a product after approval does not change the email that was approved (D-41).
+        Order::factory()->withProducts([$newer])->create(['customer_id' => $this->both->id, 'placed_at' => now()]);
+
+        $this->assertSame([$newer->id, $older->id], CampaignRecipient::query()->where('customer_id', $this->both->id)->sole()->product_ids);
+        $this->assertSame([], CampaignRecipient::query()->where('customer_id', $this->emailOnly->id)->sole()->product_ids);
+
+        $delivery = Delivery::query()->where('customer_id', $this->both->id)->where('channel', 'email')->sole();
+        $recipient = $this->app->make(AudienceRecipients::class)->forDelivery($delivery);
+        $this->assertSame([$newer->name, $older->name], array_map(fn ($product) => $product->name, $recipient->products));
+    }
+
+    public function test_the_messages_that_were_not_sent_are_listed_with_their_recipients(): void
+    {
+        $this->api('POST', 'approve', ['mode' => 'immediate'])->assertOk();
+        $this->both->update(['last_name' => 'Yılmaz', 'phone' => '+905551110001']);
+        $message = fn (Customer $customer, string $channel) => Delivery::query()->where('customer_id', $customer->id)->where('channel', $channel)->sole();
+        $message($this->both, 'sms')->update(['status' => DeliveryStatus::Failed, 'last_reason' => 'invalid_recipient', 'attempts' => 1, 'failed_at' => now()]);
+        $message($this->emailOnly, 'email')->update(['status' => DeliveryStatus::Skipped, 'last_reason' => 'consent_withdrawn']);
+        $message($this->both, 'email')->update(['status' => DeliveryStatus::Sent, 'sent_at' => now()]);
+
+        $this->api('GET', 'deliveries/not-sent')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.total', 2);
+
+        $this->api('GET', 'deliveries/not-sent?channel=sms')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.channel', 'sms')
+            ->assertJsonPath('data.0.status', 'failed')
+            ->assertJsonPath('data.0.reason', 'invalid_recipient')
+            ->assertJsonPath('data.0.recipient', ['first_name' => 'Ayşe', 'last_name' => 'Yılmaz', 'address' => '+905551110001']);
+
+        $this->api('GET', 'deliveries/not-sent?channel=push')->assertUnprocessable();
     }
 
     public function test_approving_again_does_not_create_more_messages(): void

@@ -263,6 +263,8 @@ Sanctum's SPA mode with a session cookie (D-61).
   - Layout (D-88): from 1024 px a step has a main column and a side panel that stays in view (the audience size in
     step 2, the approval or the sending status in step 4). Each step's buttons sit in a bar at the bottom of the
     screen, with the way on as the large main button. Below 1024 px the panel follows the main column.
+  - Theme (D-89): one orange accent (`#f27a1a`) for main buttons, the selected channel, the active tab and key
+    numbers, on a light grey page with white cards; statuses are pills. It is set in `frontend/src/assets/theme.css`.
   - Login, and a campaign list with name, channels, status and creation date (a table on desktops, cards on phones).
   - Step 1: brief, optional name and channels. Saving creates the campaign and starts rule generation.
   - Step 2: the rule as plain Turkish sentences, the LLM's assumptions, a tag when the fake LLM wrote it, and the
@@ -280,13 +282,16 @@ Sanctum's SPA mode with a session cookie (D-61).
     - Each channel has its own tab, marked as saved, unsaved or missing; the link target is a row above the tabs. A
       hidden tab keeps its edits and a running generation.
     - Coming from step 2, the missing channels are generated in parallel and the text appears as Claude writes it:
-      SMS in a phone bubble, email as its fields.
+      SMS in a phone bubble, email as its fields. While Claude writes, only the writing is shown; the editor, its
+      preview, the link row and the step bar appear together once the first check of the written text is back.
     - If both attempts fail, Claude's last answer is loaded into the editor with its problems marked.
     - The SMS text and the email fields can be edited, with buttons that insert placeholders at the cursor. 400 ms
       after each change the backend checks every recipient. The editor shows the sample recipient's message, the
       template length and the longest personalized length against the limit (160 or 80). Problems appear next to
       their field.
     - The email is previewed with the backend's HTML; on a phone, form and preview are two tabs.
+    - The email shows the products the recipient left in the cart (D-23): the latest three with image, name and price,
+      each opening its product page, and a "+N ürün daha" card for the rest. Approval fixes up to ten per recipient.
     - Saving is per channel and only possible when the check passes. Regenerating edited text asks first.
     - The link target (product page, cart, category page, home page or a custom address) is chosen here; saving it
       checks every channel again.
@@ -305,7 +310,8 @@ Sanctum's SPA mode with a session cookie (D-61).
     - SMS and email: messages sent per second against the limit, and all messages by status.
     - The system state: database, Redis, Horizon, the scheduler's last run and the workers per queue.
     - The latest approved campaigns: progress, counts per channel, start and end time, why messages were not sent,
-      and a link to the campaign.
+      and a link to the campaign at the card's bottom left. Failed counts are red; the red "Gönderilemeyenler" box
+      opens who did not get the campaign: name, address, channel, reason, attempts and time, 20 per page (D-90).
     - "Başarısızları yeniden dene" asks for confirmation and retries messages that ran out of attempts. The same button
       is on the campaign's sending card.
     - A note says that clicks, conversion and revenue are not tracked yet.
@@ -314,7 +320,8 @@ Sanctum's SPA mode with a session cookie (D-61).
     sends nothing again, also when a failure is simulated for that recipient.
   - `GET /v1/messages/{key}` says whether a message was accepted.
   - Simulated failures and scripted scenarios, as described above.
-  - The inbox page lists accepted messages by channel and campaign and shows emails as they would arrive.
+  - The inbox page lists accepted messages by channel and campaign and shows emails as they would arrive. Each
+    message shows the campaign's and the recipient's name, which the application sends in its metadata, and the address.
 - Provider adapter in the application:
   - Reads each answer as sent, rejected, rate limited, not sent or uncertain. A 500 or a timeout is uncertain,
     because the provider may already have the message.
@@ -333,6 +340,8 @@ Sanctum's SPA mode with a session cookie (D-61).
     campaign is sent again; a message whose last attempt was uncertain is first looked up at the provider and closed
     as sent or cancelled.
   - `GET /api/campaigns/{id}/deliveries/summary` returns message counts by status, per channel and in total.
+  - `GET /api/campaigns/{id}/deliveries/not-sent?channel=&page=` lists the messages that failed or were skipped, with
+    the recipient and the reason code (D-90).
   - Every second the scheduler moves due messages to the `sms` and `email` queues. Horizon's workers send them:
     - After an uncertain attempt the provider is asked first; a message it already has counts as sent.
     - Consent and the limit are checked again right before sending; a message without consent is skipped, and one

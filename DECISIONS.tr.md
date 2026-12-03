@@ -306,6 +306,15 @@ daha fazla ürün olduğunu maili kalabalıklaştırmadan gösterir.
 
 **Not:** "+N ürün" görseli için şimdilik örnek görsel kullanılır (D-35).
 
+**Yapıldı (2026-12-04):**
+- Ürünler, segmentin ilgi penceresi ve ürün filtreleri içinde sepete eklenip sonradan alınmayanlardır (linkle aynı
+  okuma, D-79), en son eklenen önce. Link bir ürünü açıyorsa o ürün listenin başındadır. Onay alıcı başına en fazla onunu
+  `campaign_recipients.product_ids` alanına yazar (D-41).
+- Email ilk üçünü görsel, ad ve fiyatla gösterir; her biri kendi ürün sayfasını açar, linki backend kurar (D-32).
+  Kalanlar görselsiz, turuncu bir "+N ürün daha" kartında sayılır, çünkü bulanık görsel hâlâ ertelenmiş durumda (D-35).
+  Kartlar satırda ikişerdir; böylece 600 px'lik bir email'e de telefona da sığar.
+- Email şablonu artık `email-v2`'dir (D-41).
+
 ---
 
 ## D-24: Tıklamalar sayılır; kampanya verimliliği dashboard'dan izlenir
@@ -1285,6 +1294,9 @@ yazmaz (D-32).
   testlerde 0).
 - `LlmClient`'a `stream()` eklenir: metni parça parça verir ve tam cevabı döndürür. Böylece sahte LLM yine en alt
   katmanda devreye girer (D-38).
+- **Ekranda (2026-12-04'te eklendi):** Claude bir kanalı yazarken yalnızca yazılan metin görünür. Bitince yazılan metin,
+  ilk kontrolü gelene kadar ekranda kalır; sonra düzenleyici, önizlemesi, link satırı ve adım çubuğu art arda değil,
+  birlikte görünür.
 
 **Neden:**
 - D-13 SSE ister.
@@ -1423,8 +1435,9 @@ yazmaz (D-32).
 - **Gelen kutusu:** http://localhost:8081, kabul edilen her mesajı en yeniden eskiye listeler. Kanala ve kampanyaya
   göre süzülebilir; email sandbox'lı bir iframe içinde gösterilir. Her mesaj kampanyasının adıyla gösterilir. Uygulama
   bu adı kampanya ID'siyle birlikte mesajın `metadata` alanında gönderir, çünkü sağlayıcı uygulamanın veritabanını hiç
-  okumaz. Adlar gönderilmeye başlamadan önce kabul edilen mesajlarda kampanya ID'si görünür. Yerelde çalışan sahte bir
-  dış servis olduğu için giriş istemez.
+  okumaz. Adlar gönderilmeye başlamadan önce kabul edilen mesajlarda kampanya ID'si görünür. Alıcının adı da aynı yolla
+  (`recipient_name`) gönderilir ve adresin yanında gösterilir; yalnızca mesajın kendi kanalının adresi gönderilir.
+  Yerelde çalışan sahte bir dış servis olduğu için giriş istemez.
 - **Uygulama tarafı (Delivery modülü):**
   - `MessageProvider`'ı uygulayan `HttpMessageProvider`, 5 sn bekleme süresiyle ve mesajın kimliğini idempotency key
     olarak kullanarak gönderir.
@@ -1681,6 +1694,51 @@ dosya, yalnızca eski veriyle çalışan bir migration, ilk açılışta başar�
 
 **Neden:** Pazarlamacı içerik ve kontrol adımlarında iki üç ekran kaydırmak zorundaydı ve onay düğmesi ilk ekranın
 altındaydı. 1536×770 ekranda ölçüldü: içerik 1862 px → 770 px, kontrol 1473 px → 970 px; onay sayfa açılınca görünür.
+
+---
+
+## D-89: Tema: tek bir canlı turuncu vurgu
+
+**Durum:** Kabul edildi · 2026-12-03
+
+**Karar:**
+- Görünüm Trendyol'un tasarım dilinden esinlenir ama onu kopyalamaz: Trendyol adı, logosu ya da yerleşimi kullanılmaz.
+- Tek bir vurgu rengi, `#f27a1a`, dikkat gerektireni işaretler: ana düğmeler, seçili kanal, aktif sekme, linkler ve
+  önemli rakamlar. Geri kalan her şey nötrdür: açık gri sayfa (`#f4f5f7`), çerçevesiz ve yumuşak, geniş gölgeli beyaz kartlar,
+  kartlarda 16 px, kontrollerde 8 px köşeler, ayırıcı çizgisi olmayan kart başlıkları, hap şeklinde durumlar. Kural
+  koşulları çerçeveli kutular yerine turuncu işaretli, yumuşak gri satırlardır.
+- Adım çubuğu uygulamanın kendisinindir: tamamlanan adımlar tikli turuncu dolgulu, mevcut adım turuncu halkalıdır;
+  kampanyanın açabildiği bir adım, alt çizgisi olmayan ve üzerine gelince vurgulanan bir düğmedir.
+- Uyarılar Element Plus'ın turuncumsu sarısı yerine kehribar (`#e0a100`) kullanır; böylece bir uyarı vurgu rengiyle
+  karışmaz. Kanal etiketleri nötr gridir.
+- Mock provider'ın gelen kutusu aynı renkleri, kartları ve düğmeleri kullanır. Değerleri kendi sayfasına kopyalar,
+  çünkü sağlayıcı uygulamanın hiçbir parçasını kullanmaz (D-44); orada email rozeti vurgu rengiyle karışmasın diye mavidir.
+- Hepsi Element Plus'ın CSS değişkenleriyle tek bir dosyada, `frontend/src/assets/theme.css`'te tanımlanır; ekranların
+  kendi renkleri yoktur.
+- Turuncu üzerindeki düğme yazısı beyaz kalır. Kontrastı 2,8:1'dir, WCAG AA'nın 4,5:1 sınırının altındadır; daha koyu bir
+  turuncu (`#c2410c`, 5,2:1) ve turuncu üzerinde koyu yazı (yaklaşık 6,5:1) önerildi, proje sahibi görünümü için canlı
+  turuncuyu beyaz yazıyla seçti.
+
+**Neden:** Pazarlamacı ana işlemi bir bakışta bulmalı: tek vurgu rengiyle ekrandaki tek turuncu şey odur. Temanın
+değişkenlerde durması sonraki bir değişikliği tek dosyaya indirir.
+
+---
+
+## D-90: Kampanyanın kimlere gitmediği gönderim panelinde listelenir
+
+**Durum:** Kabul edildi · 2026-12-04
+
+**Karar:**
+- Panelde başarısız sayılar kırmızıdır ve bir kampanyanın "Gönderilemeyenler" kutusu kırmızı bir düğmedir. Denemeleri
+  bitince başarısız olan ya da atlanan mesajların listesini açar (D-85): alıcının adı, o kanalın adresi, kanal, sebep,
+  deneme sayısı ve zaman; en yeni önce, sayfa başına 20, kanala göre süzülebilir. Telefonda liste ekranı kaplar.
+- API: `GET /api/campaigns/{id}/deliveries/not-sent`, isteğe bağlı `channel` ve `page` ile. Sebep, arayüzün metne
+  çevirdiği bir koddur (D-56).
+- "Kampanyayı aç" düğmesi her kampanya kartının sol altındadır.
+
+**Neden:** Sayılar kaç mesajın gitmediğini söylüyordu ama kimlere gitmediğini söylemiyordu. Pazarlamacının takip etmek ya
+da adresleri düzeltmek için kişileri görmesi gerekir. Liste istendiğinde okunur; böylece panelin her saniyelik
+güncellemesi eskisi kadar hafif kalır (D-14).
 
 ---
 

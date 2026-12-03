@@ -315,6 +315,11 @@ describe('CampaignContentView', () => {
       .trigger('click')
     await flushPromises()
 
+    // The written text stays on screen until its first check is back; then the editor and its preview come together.
+    expect(wrapper.find('textarea').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Tüm alıcılar kontrol ediliyor…')
+    await vi.waitFor(() => expect(wrapper.find('textarea').exists()).toBe(true))
+
     expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('Yeni mesaj')
     expect(wrapper.find('[role="status"]').text()).toBe('Kaydedildi.')
     expect(

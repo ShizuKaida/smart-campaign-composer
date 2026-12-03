@@ -33,9 +33,9 @@ defineProps<{ group: GroupNode }>()
 .rule-group--nested {
   padding: 12px;
   margin-left: 16px;
-  background: var(--el-fill-color-lighter);
-  border: 1px dashed var(--el-border-color);
-  border-radius: var(--el-border-radius-base);
+  background: var(--app-soft-fill);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
 }
 
 @media (max-width: 767px) {
@@ -45,11 +45,28 @@ defineProps<{ group: GroupNode }>()
   }
 }
 
+/* A condition is a soft row with an orange marker, not a framed box (D-89). */
 .rule-card {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
   padding: 10px 14px;
+  background: var(--app-soft-fill);
+  border-radius: var(--app-radius-row);
+}
+
+.rule-card::before {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  content: '';
+  background: var(--el-color-primary);
+  border-radius: 50%;
+  transform: translateY(-1px);
+}
+
+/* Inside a nested group the rows sit on white, so they stay apart from the group fill. */
+.rule-group--nested .rule-card {
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-left: 3px solid var(--el-color-primary);
-  border-radius: var(--el-border-radius-base);
 }
 </style>

@@ -13,6 +13,7 @@ import type {
   DeliverySummary,
   EmailFields,
   EmailMessage,
+  NotSentMessage,
   Paginated,
   SegmentRule,
   SendPlan,
@@ -82,6 +83,11 @@ export const sendApi = {
     http.post<{ data: { retried: number } }>(`/api/campaigns/${id}/retry-failed`),
   summary: (id: string) =>
     http.get<{ data: DeliverySummary }>(`/api/campaigns/${id}/deliveries/summary`),
+  /** Who did not get the campaign and why, latest first, 20 per page (D-90). */
+  notSent: (id: string, page = 1, channel: Channel | null = null) =>
+    http.get<Paginated<NotSentMessage>>(
+      `/api/campaigns/${id}/deliveries/not-sent?page=${page}${channel === null ? '' : `&channel=${channel}`}`,
+    ),
 }
 
 /** Monitoring (D-85). */

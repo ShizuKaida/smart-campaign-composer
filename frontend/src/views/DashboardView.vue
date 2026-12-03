@@ -6,6 +6,7 @@ import { ArrowRight } from '@element-plus/icons-vue'
 import { monitoringApi } from '@/api/endpoints'
 import type { Channel, Dashboard, DashboardCampaign } from '@/api/types'
 import { STATUS_TAG_TYPES } from '@/campaign/status'
+import NotSentDialog from '@/components/send/NotSentDialog.vue'
 import RetryFailedButton from '@/components/send/RetryFailedButton.vue'
 import StatusCounts from '@/components/send/StatusCounts.vue'
 import { formatText } from '@/locale/messages'
@@ -18,6 +19,9 @@ const router = useRouter()
 const catalogStore = useCatalogStore()
 
 const dashboard = ref<Dashboard | null>(null)
+// The campaign whose not-sent messages are listed (D-90).
+const notSentFor = ref<DashboardCampaign | null>(null)
+const notSentOpen = ref(false)
 const refreshFailed = ref(false)
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -86,6 +90,11 @@ function reasons(campaign: DashboardCampaign): { code: string; label: string; co
   return Object.entries(campaign.not_sent_reasons)
     .filter(([, count]) => count > 0)
     .map(([code, count]) => ({ code, label: tr.dashboard.reasons[code] ?? code, count }))
+}
+
+function showNotSent(campaign: DashboardCampaign) {
+  notSentFor.value = campaign
+  notSentOpen.value = true
 }
 
 function open(campaign: DashboardCampaign) {
@@ -254,14 +263,22 @@ onBeforeUnmount(() => {
             </template>
           </dl>
 
-          <div v-if="reasons(campaign).length > 0" class="dash__reasons">
-            <span class="dash__muted">{{ tr.dashboard.notSentTitle }}</span>
-            <ul>
-              <li v-for="reason in reasons(campaign)" :key="reason.code">
-                {{ reason.label }}: {{ numberFormat.format(reason.count) }}
-              </li>
-            </ul>
-          </div>
+          <!-- Red, and opens who did not get the campaign (D-90). -->
+          <button
+            v-if="reasons(campaign).length > 0"
+            type="button"
+            class="dash__reasons"
+            @click="showNotSent(campaign)"
+          >
+            <span class="dash__reasons-title">{{ tr.dashboard.notSentTitle }}</span>
+            <span v-for="reason in reasons(campaign)" :key="reason.code" class="dash__reason">
+              {{ reason.label }}: {{ numberFormat.format(reason.count) }}
+            </span>
+            <span class="dash__reasons-link">
+              {{ tr.dashboard.notSentShow }}
+              <ElIcon><ArrowRight /></ElIcon>
+            </span>
+          </button>
 
           <RetryFailedButton
             v-if="canRetry(campaign.status, campaign.retryable)"
@@ -280,6 +297,15 @@ onBeforeUnmount(() => {
       </div>
 
       <p class="dash__muted dash__note">{{ tr.dashboard.performanceSoon }}</p>
+
+      <NotSentDialog
+        v-if="notSentFor"
+        v-model="notSentOpen"
+        :campaign-id="notSentFor.id"
+        :campaign-name="notSentFor.name || tr.dashboard.unnamed"
+        :channels="notSentFor.channels"
+        :timezone="timezone"
+      />
     </template>
   </section>
 </template>
@@ -343,6 +369,8 @@ onBeforeUnmount(() => {
 }
 
 .dash__card {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
@@ -350,7 +378,11 @@ onBeforeUnmount(() => {
   padding: 10px 16px;
 }
 
+/* The body fills the card, so every card's open button sits at its bottom left. */
 .dash__card :deep(.el-card__body) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   padding: 12px 16px;
 }
 
@@ -380,8 +412,7 @@ onBeforeUnmount(() => {
 }
 
 .dash__checks,
-.dash__channels,
-.dash__reasons ul {
+.dash__channels {
   padding: 0;
   margin: 0;
   list-style: none;
@@ -426,12 +457,43 @@ onBeforeUnmount(() => {
 }
 
 .dash__reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 10px 12px;
   margin-top: 12px;
+  font: inherit;
   font-size: 13px;
+  color: var(--el-color-danger);
+  text-align: left;
+  cursor: pointer;
+  background: var(--el-color-danger-light-9);
+  border: 1px solid var(--el-color-danger-light-7);
+  border-radius: var(--app-radius-row);
+  transition: background-color 0.15s ease;
 }
 
-.dash__reasons li {
-  padding: 2px 0;
+.dash__reasons:hover {
+  background: var(--el-color-danger-light-8);
+}
+
+.dash__reasons:focus-visible {
+  outline: 2px solid var(--el-color-danger);
+  outline-offset: 2px;
+}
+
+.dash__reasons-title {
+  font-weight: 700;
+}
+
+.dash__reasons-link {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 4px;
+  font-weight: 600;
 }
 
 .dash__retry {
@@ -439,7 +501,8 @@ onBeforeUnmount(() => {
 }
 
 .dash__open {
-  margin-top: 12px;
+  padding-top: 12px;
+  margin-top: auto;
 }
 
 .dash__empty,

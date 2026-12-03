@@ -307,6 +307,15 @@ products in the cart without cluttering the email.
 
 **Note:** For now a sample image is used for the "+N products" card (D-35).
 
+**Built (2026-12-04):**
+- The products are those added to the cart and not bought afterwards, within the segment's interest window and product
+  filters (the same reading as the link, D-79), the latest first. When the link opens a product, that product leads the
+  list. Approval stores up to ten in `campaign_recipients.product_ids` (D-41).
+- The email shows the first three with image, name and price, each opening its product page; the link is built by the
+  backend (D-32). The rest are counted on an orange "+N ürün daha" card without an image, as the blurred image is still
+  postponed (D-35). Cards come two per row, so they fit a 600 px email and a phone.
+- The email template is now `email-v2` (D-41).
+
 ---
 
 ## D-24: Clicks are counted; campaign performance is tracked on the dashboard
@@ -1288,6 +1297,9 @@ never writes a URL (D-32).
   0 in tests).
 - `LlmClient` gains `stream()`, which yields text and returns the complete response, so the fake still plugs in at
   the lowest layer (D-38).
+- **On screen (added 2026-12-04):** while Claude writes a channel, only the writing is shown. When it is done, the
+  written text stays until its first check is back; then the editor, its preview, the link row and the step bar appear
+  together, instead of one after the other.
 
 **Why:**
 - D-13 asks for SSE.
@@ -1425,7 +1437,9 @@ never writes a URL (D-32).
 - **Inbox:** http://localhost:8081 lists every accepted message, newest first, filtered by channel and campaign, with
   the email shown in a sandboxed iframe. Each message is shown under its campaign's name, which the application sends in
   the message's `metadata` with the campaign ID, because the provider never reads the application's database. Messages
-  accepted before names were sent show the campaign ID. No login, since it is a local fake of an external service.
+  accepted before names were sent show the campaign ID. The recipient's name is sent the same way (`recipient_name`)
+  and shown next to the address; only the address of the message's own channel is sent. No login, since it is a local
+  fake of an external service.
 - **Application side (Delivery module):**
   - `MessageProvider`, implemented by `HttpMessageProvider`, sends with a 5 s timeout, using the message's ID as the
     idempotency key.
@@ -1676,6 +1690,51 @@ first-start step that fails.
 **Why:** The marketer had to scroll two to three screens on the content and review steps, and the approval button was
 below the first screen. Measured on a 1536×770 screen: content 1862 px → 770 px, review 1473 px → 970 px, and the approval
 is visible on load.
+
+---
+
+## D-89: Theme: one lively orange accent
+
+**Status:** Accepted · 2026-12-03
+
+**Decision:**
+- The look takes its cue from Trendyol's design language without copying it: no Trendyol name, logo or layout.
+- One accent colour, `#f27a1a`, marks what needs attention: main buttons, the selected channel, the active tab, links
+  and key numbers. Everything else is neutral: a light grey page (`#f4f5f7`), white cards without a frame and with a soft,
+  wide shadow, 16 px corners on cards and 8 px on controls, card titles without a dividing line, statuses as pills.
+  Rule conditions are soft grey rows with an orange marker instead of framed boxes.
+- The step bar is the app's own: done steps are filled orange with a check, the current one has an orange ring, and a
+  step the campaign can open is a button that highlights on hover, without an underline.
+- Warnings use amber (`#e0a100`) instead of Element Plus's orange-yellow, so a warning never looks like the accent.
+  Channel tags are neutral grey.
+- The mock provider's inbox uses the same colours, cards and buttons. It copies the values into its own page, because
+  the provider uses nothing of the application (D-44); there the email badge is blue so it stays apart from the accent.
+- Everything is set through Element Plus's CSS variables in one file, `frontend/src/assets/theme.css`; the screens have
+  no colours of their own.
+- Button text on the orange stays white. Its contrast is 2.8:1, below the 4.5:1 of WCAG AA; a deeper orange (`#c2410c`,
+  5.2:1) and dark text on the orange (about 6.5:1) were offered, and the project owner chose the lively orange with white
+  text for its look.
+
+**Why:** The marketer should find the main action at a glance: with a single accent it is the one orange thing on the
+screen. Keeping the theme in variables makes a later change one file.
+
+---
+
+## D-90: Who did not get a campaign is listed on the sending dashboard
+
+**Status:** Accepted · 2026-12-04
+
+**Decision:**
+- On the dashboard, failed counts are red and a campaign's "Gönderilemeyenler" box is a red button. It opens a list of
+  the messages that failed after their attempts or were skipped (D-85): the recipient's name, the address of that
+  channel, the channel, the reason, the number of attempts and the time, the latest first, 20 per page, filterable by
+  channel. On a phone the list fills the screen.
+- API: `GET /api/campaigns/{id}/deliveries/not-sent` with optional `channel` and `page`. The reason is a code the UI
+  turns into text (D-56).
+- The "Kampanyayı aç" button sits at the bottom left of every campaign card.
+
+**Why:** The counts said how many messages did not go out, but not to whom. The marketer needs the people to follow up
+or to fix their addresses. The list is read on demand, so the dashboard's polling stays as light as before (D-14).
 
 ---
 
