@@ -18,6 +18,7 @@ import type {
   SmsMessage,
 } from '@/api/types'
 import CampaignLinkCard from '@/components/content/CampaignLinkCard.vue'
+import ChannelContent from '@/components/content/ChannelContent.vue'
 import { catalog, makeCampaign, simpleRule } from '@/components/segment/__tests__/fixtures'
 
 type Preview = ContentPreview<SmsMessage | EmailMessage>
@@ -545,5 +546,65 @@ describe('CampaignContentView', () => {
 
     expect(mocks.get).toHaveBeenLastCalledWith('c2')
     expect(wrapper.findComponent(CampaignLinkCard).props('campaign').id).toBe('c2')
+  })
+
+  it('keeps every channel mounted behind its tab, with unsaved edits and the dirty mark', async () => {
+    const email: CampaignContent<EmailFields> = {
+      ...smsContent(''),
+      fields: {
+        subject: 'Konu',
+        preheader: 'Ön metin',
+        headline: 'Başlık',
+        paragraphs: ['Paragraf'],
+        button_text: 'Git',
+      },
+    }
+    const both: Campaign = {
+      ...makeCampaign(segment),
+      channels: ['sms', 'email'],
+      status: 'content_ready',
+      contents: { sms: smsContent('Merhaba'), email },
+    }
+    mocks.preview.mockImplementation(async (_id, channel): Promise<{ data: Preview }> =>
+      channel === 'email'
+        ? {
+            data: {
+              ...previewOf('').data,
+              limits: {},
+              message: { subject: 'Konu', html: '<p>Merhaba</p>' },
+            } as Preview,
+          }
+        : previewOf('Merhaba Ayşe'),
+    )
+    const { wrapper } = await mountView('/campaigns/c1/content', both)
+    const pane = (name: string) => wrapper.find(`#pane-${name}`)
+    const smsText = () => wrapper.find('#pane-sms textarea').element as HTMLTextAreaElement
+    const reviewButton = () =>
+      wrapper.findAll('button').find((item) => item.text() === 'Kontrole geç')!
+
+    // Both editors exist from the start; only the first tab is shown.
+    expect(wrapper.findAllComponents(ChannelContent)).toHaveLength(2)
+    expect(pane('sms').attributes('style') ?? '').not.toContain('display: none')
+    expect(pane('email').attributes('style')).toContain('display: none')
+
+    await wrapper.find('#pane-sms textarea').setValue('Merhaba, değişti')
+    expect(wrapper.find('[aria-label="Kaydedilmemiş değişiklikler var."]').exists()).toBe(true)
+
+    await wrapper.find('#tab-email').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findAllComponents(ChannelContent)).toHaveLength(2)
+    expect(pane('sms').attributes('style')).toContain('display: none')
+    expect(pane('email').attributes('style') ?? '').not.toContain('display: none')
+    // The hidden editor keeps what was typed, and the page still knows about it.
+    expect(smsText().value).toBe('Merhaba, değişti')
+    expect(reviewButton().attributes('disabled')).toBeDefined()
+
+    await wrapper.find('#tab-sms').trigger('click')
+    await flushPromises()
+
+    expect(smsText().value).toBe('Merhaba, değişti')
+    expect(pane('email').attributes('style')).toContain('display: none')
+    wrapper.unmount()
   })
 })

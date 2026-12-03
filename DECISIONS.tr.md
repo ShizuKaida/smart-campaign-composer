@@ -1664,6 +1664,26 @@ dosya, yalnızca eski veriyle çalışan bir migration, ilk açılışta başar�
 
 ---
 
+## D-88: Ekran yerleşimi: yan panel, kanallar için sekmeler ve alt işlem çubuğu
+
+**Durum:** Kabul edildi · 2026-12-03
+
+**Karar:**
+- Sayfa en fazla 1280 px genişliğindedir (önceden 960 px); böylece bir adım masaüstünde iki sütun gösterebilir.
+- 1024 px'ten itibaren bir adımda bir ana sütun ve sayfa kayarken görünür kalan 360 px'lik bir yan panel bulunur:
+  2. adımda kitle büyüklüğü, 4. adımda onay ya da gönderim durumu. 1024 px'in altında panel ana sütunun ardından gelir.
+- Sihirbazın her adımı düğmelerini ekranın altındaki tek bir çubukta toplar (`StepActionBar`). İlerleten düğme ikonlu,
+  büyük ana düğmedir; diğerleri ikincildir.
+- 3. adım alt alta kartlar yerine her kanal için bir sekme gösterir. Her sekme kaydedildi, kaydedilmedi ya da eksik diye
+  işaretlenir. Gizli sekmeler yüklü kalır; düzenlemeleri, süren bir üretim ve kaydedilmemiş değişiklik uyarıları sekme
+  değişince kaybolmaz. Link hedefi sekmelerin üstünde tek satırdır.
+- İkonlar zaten bağımlılık olan `@element-plus/icons-vue`'dan gelir.
+
+**Neden:** Pazarlamacı içerik ve kontrol adımlarında iki üç ekran kaydırmak zorundaydı ve onay düğmesi ilk ekranın
+altındaydı. 1536×770 ekranda ölçüldü: içerik 1862 px → 770 px, kontrol 1473 px → 970 px; onay sayfa açılınca görünür.
+
+---
+
 ## Açık konular
 
 Şu anda yok.

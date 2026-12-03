@@ -133,6 +133,17 @@ const isPastDay = (day: Date) => isPastTurkeyDay(day, new Date())
   color: var(--el-text-color-regular);
 }
 
+/* Start and end side by side, also in the narrow side column. */
+.settings__quiet .field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+
+.settings__quiet .field {
+  min-width: 0;
+}
+
 .settings__hint {
   margin: 0;
   font-size: 13px;

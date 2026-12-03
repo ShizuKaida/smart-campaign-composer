@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Check } from '@element-plus/icons-vue'
 
 import { sendApi } from '@/api/endpoints'
 import { toApiError } from '@/api/http'
@@ -164,7 +165,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <ElCard class="approval">
+  <ElCard class="approval" shadow="never">
     <template #header>{{ tr.sendStep.approvalTitle }}</template>
 
     <SendSettingsForm v-model="settings" :errors="fieldErrors" :disabled="approving" />
@@ -199,10 +200,17 @@ onBeforeUnmount(() => {
     </ElAlert>
 
     <div class="approval__actions">
-      <ElButton :disabled="approving" @click="emit('back')">
+      <ElButton size="large" :disabled="approving" @click="emit('back')">
         {{ tr.reviewStep.backToContent }}
       </ElButton>
-      <ElButton type="primary" :disabled="!canApprove" :loading="approving" @click="approve">
+      <ElButton
+        type="primary"
+        size="large"
+        :icon="Check"
+        :disabled="!canApprove"
+        :loading="approving"
+        @click="approve"
+      >
         {{ approving ? tr.sendStep.approving : tr.sendStep.approve }}
       </ElButton>
     </div>
@@ -210,8 +218,9 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* The panel sits in the 360 px side column of the review step: the settings stack and the buttons fill the width. */
 .approval {
-  margin-top: 16px;
+  border-color: var(--el-color-primary-light-5);
 }
 
 .approval__plan {
@@ -249,22 +258,16 @@ onBeforeUnmount(() => {
   margin: 4px 0 8px;
 }
 
+/* The way on first, going back under it. */
 .approval__actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column-reverse;
   gap: 8px;
-  justify-content: flex-end;
   margin-top: 16px;
 }
 
-@media (max-width: 767px) {
-  .approval__actions {
-    flex-direction: column-reverse;
-  }
-
-  .approval__actions .el-button {
-    width: 100%;
-    margin-left: 0;
-  }
+.approval__actions .el-button {
+  width: 100%;
+  margin-left: 0;
 }
 </style>

@@ -2,12 +2,14 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
+import { ArrowRight } from '@element-plus/icons-vue'
 
 import { campaignApi, segmentApi } from '@/api/endpoints'
 import { toApiError, type ApiError } from '@/api/http'
 import type { Audience, Campaign, RuleProblem, SegmentRule } from '@/api/types'
 import { BRIEF_MAX, briefError } from '@/campaign/brief'
 import CampaignSteps from '@/components/CampaignSteps.vue'
+import StepActionBar from '@/components/StepActionBar.vue'
 import RuleEditor from '@/components/segment/RuleEditor.vue'
 import RuleView from '@/components/segment/RuleView.vue'
 import { isLocked } from '@/campaign/steps'
@@ -318,191 +320,219 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
         class="audience__alert"
       />
 
-      <ElCard v-if="editing" class="audience__card">
-        <template #header>
-          <label for="audience-brief">{{ tr.audienceStep.briefLabel }}</label>
-        </template>
-        <strong v-if="campaign.name" class="audience__name">{{ campaign.name }}</strong>
-        <ElInput
-          id="audience-brief"
-          v-model="workingBrief"
-          type="textarea"
-          :autosize="{ minRows: 3, maxRows: 10 }"
-          :disabled="generating"
-        />
-        <div
-          class="audience__counter"
-          :class="{ 'audience__counter--over': workingBrief.length > BRIEF_MAX }"
-        >
-          {{ workingBrief.length }} / {{ BRIEF_MAX }}
-        </div>
-        <div v-if="briefChanged && workingBriefError" class="audience__error" role="alert">
-          {{ workingBriefError }}
-        </div>
-        <ElAlert
-          v-else-if="briefChanged"
-          :title="tr.audienceStep.briefChanged"
-          type="info"
-          show-icon
-          :closable="false"
-        />
-      </ElCard>
-
-      <div v-else-if="campaign.name || campaign.brief" class="audience__brief">
-        <strong v-if="campaign.name">{{ campaign.name }}</strong>
-        <p>{{ campaign.brief }}</p>
-      </div>
-
-      <div v-if="generating" class="audience__generating">
-        <ElSkeleton :rows="4" animated />
-        <p>{{ tr.audienceStep.generating }}</p>
-      </div>
-
-      <template v-else>
-        <ElAlert
-          v-if="generationError"
-          :title="
-            generationError.code === 'segment_generation_failed'
-              ? tr.audienceStep.generationFailed
-              : errorMessage(generationError.code, generationError.params)
-          "
-          type="error"
-          show-icon
-          :closable="false"
-          class="audience__alert"
-        >
-          <template v-if="generationError.code === 'segment_generation_failed'">
-            <p>{{ errorMessage(generationError.code, generationError.params) }}</p>
-            <ul v-if="generationErrors.length > 0">
-              <li v-for="(problem, index) in generationErrors" :key="index">
-                {{ errorMessage(problem.code, problem.params) }}
-              </li>
-            </ul>
-          </template>
-          <!-- While editing, saving again retries with the changed brief. -->
-          <div v-if="!editing" class="audience__buttons">
-            <ElButton v-if="generationError.code === 'llm_unavailable'" @click="generate()">
-              {{ tr.common.retry }}
-            </ElButton>
-            <ElButton
-              v-if="generationError.code === 'segment_generation_failed'"
-              @click="startEditing(emptyRule())"
+      <div class="layout-split">
+        <div class="audience__main">
+          <ElCard v-if="editing" class="audience__card" shadow="never">
+            <template #header>
+              <label for="audience-brief">{{ tr.audienceStep.briefLabel }}</label>
+            </template>
+            <strong v-if="campaign.name" class="audience__name">{{ campaign.name }}</strong>
+            <ElInput
+              id="audience-brief"
+              v-model="workingBrief"
+              type="textarea"
+              :autosize="{ minRows: 3, maxRows: 10 }"
+              :disabled="generating"
+            />
+            <div
+              class="audience__counter"
+              :class="{ 'audience__counter--over': workingBrief.length > BRIEF_MAX }"
             >
-              {{ tr.audienceStep.startEmpty }}
-            </ElButton>
+              {{ workingBrief.length }} / {{ BRIEF_MAX }}
+            </div>
+            <div v-if="briefChanged && workingBriefError" class="audience__error" role="alert">
+              {{ workingBriefError }}
+            </div>
+            <ElAlert
+              v-else-if="briefChanged"
+              :title="tr.audienceStep.briefChanged"
+              type="info"
+              show-icon
+              :closable="false"
+            />
+          </ElCard>
+
+          <div v-else-if="campaign.name || campaign.brief" class="audience__brief">
+            <strong v-if="campaign.name">{{ campaign.name }}</strong>
+            <p>{{ campaign.brief }}</p>
           </div>
-        </ElAlert>
 
-        <ElCard v-if="editing && working && catalogStore.catalog" class="audience__card">
-          <template #header>{{ tr.editor.title }}</template>
-          <RuleEditor
-            :rule="working"
-            :catalog="catalogStore.catalog"
-            :problems="problems"
-            @update:rule="change"
-          />
-          <ElAlert
-            v-if="problemCount > 0"
-            :title="tr.editor.invalid"
-            type="warning"
-            show-icon
-            :closable="false"
-            class="audience__alert"
-          />
-          <ElAlert
-            v-if="previewError || saveError"
-            :title="(previewError ?? saveError) as string"
-            type="error"
-            show-icon
-            :closable="false"
-            class="audience__alert"
-          />
-        </ElCard>
+          <div v-if="generating" class="audience__generating">
+            <ElSkeleton :rows="4" animated />
+            <p>{{ tr.audienceStep.generating }}</p>
+          </div>
 
-        <ElCard v-else-if="segment" class="audience__card">
-          <template #header>
-            <div class="audience__header">
-              <span>{{ tr.audienceStep.rule }}</span>
-              <span class="audience__tags">
-                <ElTooltip
-                  v-if="segment.generated_by === 'fake'"
-                  :content="tr.audienceStep.fakeLlmHint"
+          <template v-else>
+            <ElAlert
+              v-if="generationError"
+              :title="
+                generationError.code === 'segment_generation_failed'
+                  ? tr.audienceStep.generationFailed
+                  : errorMessage(generationError.code, generationError.params)
+              "
+              type="error"
+              show-icon
+              :closable="false"
+              class="audience__alert"
+            >
+              <template v-if="generationError.code === 'segment_generation_failed'">
+                <p>{{ errorMessage(generationError.code, generationError.params) }}</p>
+                <ul v-if="generationErrors.length > 0">
+                  <li v-for="(problem, index) in generationErrors" :key="index">
+                    {{ errorMessage(problem.code, problem.params) }}
+                  </li>
+                </ul>
+              </template>
+              <!-- While editing, saving again retries with the changed brief. -->
+              <div v-if="!editing" class="audience__buttons">
+                <ElButton v-if="generationError.code === 'llm_unavailable'" @click="generate()">
+                  {{ tr.common.retry }}
+                </ElButton>
+                <ElButton
+                  v-if="generationError.code === 'segment_generation_failed'"
+                  @click="startEditing(emptyRule())"
                 >
-                  <ElTag type="warning" size="small">{{ tr.audienceStep.fakeLlm }}</ElTag>
-                </ElTooltip>
-                <ElTag v-if="segment.source === 'manual'" type="info" size="small">
-                  {{ tr.audienceStep.manual }}
-                </ElTag>
-              </span>
-            </div>
+                  {{ tr.audienceStep.startEmpty }}
+                </ElButton>
+              </div>
+            </ElAlert>
+
+            <ElCard
+              v-if="editing && working && catalogStore.catalog"
+              class="audience__card"
+              shadow="never"
+            >
+              <template #header>{{ tr.editor.title }}</template>
+              <RuleEditor
+                :rule="working"
+                :catalog="catalogStore.catalog"
+                :problems="problems"
+                @update:rule="change"
+              />
+              <ElAlert
+                v-if="problemCount > 0"
+                :title="tr.editor.invalid"
+                type="warning"
+                show-icon
+                :closable="false"
+                class="audience__alert"
+              />
+              <ElAlert
+                v-if="previewError || saveError"
+                :title="(previewError ?? saveError) as string"
+                type="error"
+                show-icon
+                :closable="false"
+                class="audience__alert"
+              />
+            </ElCard>
+
+            <ElCard v-else-if="segment" class="audience__card" shadow="never">
+              <template #header>{{ tr.audienceStep.rule }}</template>
+              <RuleView :group="segment.rule" />
+            </ElCard>
+
+            <!-- Wide column: the assumptions are sentences, the aside keeps only the numbers. -->
+            <ElCard v-if="!editing && segment" shadow="never" class="audience__card">
+              <template #header>{{ tr.audienceStep.assumptions }}</template>
+              <ul v-if="segment.assumptions.length > 0" class="audience__assumptions">
+                <li v-for="(assumption, index) in segment.assumptions" :key="index">
+                  {{ assumption }}
+                </li>
+              </ul>
+              <p v-else class="audience__muted">
+                {{
+                  segment.source === 'manual'
+                    ? tr.audienceStep.manualAssumptions
+                    : tr.audienceStep.noAssumptions
+                }}
+              </p>
+            </ElCard>
           </template>
-          <RuleView :group="segment.rule" />
+        </div>
 
-          <h3 class="audience__subtitle">{{ tr.audienceStep.assumptions }}</h3>
-          <ul v-if="segment.assumptions.length > 0" class="audience__assumptions">
-            <li v-for="(assumption, index) in segment.assumptions" :key="index">
-              {{ assumption }}
-            </li>
-          </ul>
-          <p v-else class="audience__muted">
-            {{
-              segment.source === 'manual'
-                ? tr.audienceStep.manualAssumptions
-                : tr.audienceStep.noAssumptions
-            }}
-          </p>
-        </ElCard>
-
-        <div
-          v-if="editing || segment"
-          class="audience__panel"
-          :class="{ 'audience__panel--sticky': editing }"
+        <aside
+          v-if="!generating && (editing || segment)"
+          class="layout-split__aside audience__aside"
         >
-          <div class="audience__panel-main">
-            <div class="audience__panel-title">
-              {{ editing ? tr.editor.liveCount : tr.audienceStep.audience }}
-            </div>
+          <ElCard shadow="never" class="audience__card">
+            <template #header>
+              <div class="audience__header">
+                <span>{{ editing ? tr.editor.liveCount : tr.audienceStep.audience }}</span>
+                <span v-if="!editing && segment" class="audience__tags">
+                  <ElTooltip
+                    v-if="segment.generated_by === 'fake'"
+                    :content="tr.audienceStep.fakeLlmHint"
+                  >
+                    <ElTag type="warning" size="small">{{ tr.audienceStep.fakeLlm }}</ElTag>
+                  </ElTooltip>
+                  <ElTag v-if="segment.source === 'manual'" type="info" size="small">
+                    {{ tr.audienceStep.manual }}
+                  </ElTag>
+                </span>
+              </div>
+            </template>
             <p v-if="editing && checking" class="audience__muted">{{ tr.editor.checking }}</p>
             <p v-else-if="editing && !audience" class="audience__muted">
               {{ tr.editor.countUnavailable }}
             </p>
             <div v-else-if="audience" class="audience__counts">
-              <div class="audience__count">
+              <div class="audience__count audience__count--total">
                 <div class="audience__number">{{ numberFormat.format(audience.total) }}</div>
                 <div class="audience__muted">{{ tr.audienceStep.total }}</div>
               </div>
               <div v-for="channel in campaign.channels" :key="channel" class="audience__count">
-                <div class="audience__number">{{ numberFormat.format(reachable(channel)) }}</div>
+                <div class="audience__number audience__number--channel">
+                  {{ numberFormat.format(reachable(channel)) }}
+                </div>
                 <div class="audience__muted">
                   {{ formatText(tr.audienceStep.reachable, { channel: tr.channels[channel] }) }}
                 </div>
               </div>
             </div>
-          </div>
+          </ElCard>
+        </aside>
+      </div>
 
-          <div v-if="editing" class="audience__buttons">
-            <ElButton @click="stopEditing">{{ tr.common.cancel }}</ElButton>
-            <ElButton type="primary" :disabled="!canSave" :loading="saving" @click="save">
+      <StepActionBar v-if="!generating && (editing || segment)">
+        <template #actions>
+          <template v-if="editing">
+            <ElButton size="large" @click="stopEditing">{{ tr.common.cancel }}</ElButton>
+            <ElButton
+              type="primary"
+              size="large"
+              :disabled="!canSave"
+              :loading="saving"
+              @click="save"
+            >
               {{ tr.common.save }}
             </ElButton>
-          </div>
-          <div v-else class="audience__buttons">
-            <ElButton v-if="!locked" @click="regenerate">{{ tr.audienceStep.regenerate }}</ElButton>
-            <ElButton v-if="!locked" @click="startEditing(segment!.rule)">
+          </template>
+          <template v-else>
+            <ElButton v-if="!locked" size="large" @click="regenerate">
+              {{ tr.audienceStep.regenerate }}
+            </ElButton>
+            <ElButton v-if="!locked" size="large" @click="startEditing(segment!.rule)">
               {{ tr.audienceStep.edit }}
             </ElButton>
-            <ElButton type="primary" @click="toContent">{{ tr.audienceStep.toContent }}</ElButton>
-          </div>
-        </div>
-      </template>
+            <ElButton type="primary" size="large" @click="toContent">
+              {{ tr.audienceStep.toContent }}
+              <ElIcon class="el-icon--right"><ArrowRight /></ElIcon>
+            </ElButton>
+          </template>
+        </template>
+      </StepActionBar>
     </template>
   </section>
 </template>
 
 <style scoped>
 .audience__brief {
+  padding: 10px 14px;
   margin-bottom: 16px;
   color: var(--el-text-color-regular);
+  background: var(--el-fill-color-light);
+  border-radius: var(--el-border-radius-base);
 }
 
 .audience__brief p {
@@ -513,6 +543,10 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
 .audience__card,
 .audience__alert {
   margin-bottom: 16px;
+}
+
+.audience__aside .audience__card:last-child {
+  margin-bottom: 0;
 }
 
 .audience__name {
@@ -552,11 +586,6 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
   gap: 6px;
 }
 
-.audience__subtitle {
-  margin: 20px 0 8px;
-  font-size: 15px;
-}
-
 .audience__assumptions {
   padding-left: 20px;
   margin: 0;
@@ -569,46 +598,26 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
   color: var(--el-text-color-secondary);
 }
 
-.audience__panel {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 24px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: var(--el-border-radius-base);
-}
-
-/* While editing, the live count and the save buttons stay at the bottom of the screen. */
-.audience__panel--sticky {
-  position: sticky;
-  bottom: 0;
-  z-index: 10;
-  padding-bottom: calc(12px + env(safe-area-inset-bottom));
-  border-color: var(--el-border-color);
-  box-shadow: 0 -4px 12px rgb(0 0 0 / 8%);
-}
-
-.audience__panel-title {
-  margin-bottom: 4px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--el-text-color-regular);
-}
-
+/* The total on its own row, the channels side by side under it. */
 .audience__counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px 16px;
+}
+
+.audience__count--total {
+  grid-column: 1 / -1;
 }
 
 .audience__number {
-  font-size: 24px;
+  font-size: 36px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.1;
   color: var(--el-color-primary);
+}
+
+.audience__number--channel {
+  font-size: 26px;
 }
 
 .audience__buttons {
@@ -619,13 +628,12 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
 }
 
 @media (max-width: 767px) {
-  .audience__panel {
-    flex-direction: column;
-    align-items: stretch;
+  .audience__number {
+    font-size: 30px;
   }
 
-  .audience__number {
-    font-size: 20px;
+  .audience__number--channel {
+    font-size: 22px;
   }
 
   .audience__buttons .el-button {

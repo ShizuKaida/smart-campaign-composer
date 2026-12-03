@@ -63,6 +63,17 @@ export const tr = {
       "Örnek: Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.",
     channelsLabel: 'Kanallar',
     channelsHint: 'İçerik yalnızca seçtiğiniz kanallar için üretilir.',
+    channelDescriptions: {
+      sms: 'Kısa ve doğrudan mesaj; en fazla 160 karakter.',
+      email: 'Konu, başlık, paragraflar ve düğmeli mesaj.',
+    },
+    tipsTitle: 'İyi bir brief',
+    tips: [
+      'Kime: hangi müşterilere ulaşmak istediğinizi yazın.',
+      'Ne zaman: davranışın hangi dönemde olduğunu belirtin.',
+      'Teklif: indirim ya da duyuru gibi mesajın konusunu söyleyin.',
+      'Ton: samimi, resmi ya da kısa gibi bir yön verin.',
+    ],
     submit: 'Kaydet ve kitleyi oluştur',
     errors: {
       briefTooShort: 'Brief en az {min} karakter olmalı.',
@@ -129,6 +140,8 @@ export const tr = {
     needAudience: 'İçerik için önce kampanyanın kitlesini oluşturun.',
     leaveConfirm: 'Kaydedilmemiş değişiklikler kaybolacak. Sayfadan ayrılmak istiyor musunuz?',
     removeParagraphShort: 'Kaldır',
+    tabMissing: 'İçerik yok',
+    tabsLabel: 'Kanallar',
     toReview: 'Kontrole geç',
     toReviewHint:
       'Kontrole geçmek için seçili her kanalın içeriğini ve link değişikliğini kaydedin.',
@@ -145,6 +158,8 @@ export const tr = {
     removeParagraph: 'Paragrafı kaldır',
     link: {
       title: 'Link',
+      inline: 'Link:',
+      hints: 'Linkin kullanımı',
       label: 'Link nereyi açsın?',
       category: 'Kategori',
       url: 'Adres',

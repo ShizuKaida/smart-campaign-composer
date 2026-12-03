@@ -268,19 +268,25 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
     yalnızca frontend'den gelen isteklerde geçerlidir.
   - Seçilen her kanalın içeriği olunca kampanya `content_ready` olur.
 - Türkçe pazarlamacı ekranları (Element Plus ile Vue 3); 360 px genişlikten itibaren telefonda ve masaüstünde kullanılabilir (D-78):
+  - Yerleşim (D-88): 1024 px'ten itibaren bir adımda bir ana sütun ve görünür kalan bir yan panel bulunur (2. adımda
+    kitle büyüklüğü, 4. adımda onay ya da gönderim durumu). Her adımın düğmeleri ekranın altındaki bir çubuktadır;
+    ilerleten düğme büyük ana düğmedir. 1024 px'in altında panel ana sütunun ardından gelir.
   - Giriş ve kampanya listesi: ad, kanallar, durum ve oluşturulma tarihi (masaüstünde tablo, telefonda kartlar).
   - 1. adım: brief, isteğe bağlı ad ve kanallar. Kaydedince kampanya oluşur ve kural üretimi başlar.
   - 2. adım: Türkçe cümlelerle kural, LLM'in varsayımları, kuralı sahte LLM yazdıysa bir etiket ve seçilen kanallar
     için kitle büyüklüğü. LLM hataları, tekrar deneme ya da kuralı elle kurma seçeneğiyle gösterilir.
   - Kural düzenleyici: 3 seviyeye kadar grup ve kataloğun koşulları. Her değişiklikten 400 ms sonra backend kuralı
     kontrol edip kitleyi sayar; sorunlar ait oldukları koşulun yanında gösterilir ve kural geçerli olana kadar
-    kaydedilemez. Düzenlerken canlı kitle ve kaydetme düğmeleri ekranın altında görünür kalır. Elle düzenlenmiş bir
+    kaydedilemez. Düzenlerken canlı kitle yan panelde, kaydetme düğmeleri ekranın altında görünür kalır. Elle düzenlenmiş bir
     kuralı yeniden üretmeden önce onay istenir. "İçeriğe geç" 3. adımı açar.
+    Varsayımlar kuralın altında, kitle büyüklüğü yan panelde gösterilir.
   - "Kuralı düzenle" brief'i de düzenlenebilir yapar (D-87). Değişmiş bir brief kaydedilince Claude ondan yeni kural,
     varsayımlar ve link okur; elle yapılan değişiklikler kaybolacaksa önce onay istenir. Yalnızca kural değiştiyse kural
     kaydedilir ve Claude'un varsayımlarının neden kaldırıldığı açıklanır. Brief değişmeden önce yazılmış içerik, yeniden
     üretilene ya da düzenlenip kaydedilene kadar 3. adımda bir uyarıyla gösterilir.
-  - 3. adım, içerik (D-82):
+  - 3. adım, içerik (D-82, D-88):
+    - Her kanalın kaydedildi, kaydedilmedi ya da eksik diye işaretlenen kendi sekmesi vardır; link hedefi sekmelerin
+      üstünde tek satırdır. Gizli bir sekme düzenlemelerini ve süren üretimi korur.
     - 2. adımdan gelince eksik kanallar paralel üretilir ve metin Claude yazdıkça görünür: SMS bir telefon balonunda,
       email alanlarıyla.
     - İki deneme de başarısız olursa Claude'un son cevabı, sorunları işaretlenmiş olarak düzenleyiciye yüklenir.

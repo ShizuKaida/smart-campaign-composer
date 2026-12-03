@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, useId } from 'vue'
 
 import type { RuleProblem } from '@/api/types'
 import { errorMessage } from '@/locale/messages'
@@ -9,11 +9,14 @@ const props = defineProps<{
   modelValue: string
   label: string
   textarea?: boolean
+  /** A textarea that grows with its text between these row counts, instead of a fixed height. */
+  autosize?: { minRows: number; maxRows: number }
   problems?: RuleProblem[]
   readonly?: boolean
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string]; focus: [] }>()
 
+const inputId = useId()
 const input = ref<{ ref?: HTMLInputElement | HTMLTextAreaElement } | null>(null)
 
 /** Puts a placeholder at the cursor (or replaces the selection) and keeps the focus in the field. */
@@ -35,13 +38,19 @@ defineExpose({ insert })
 </script>
 
 <template>
-  <label class="field">
-    <span class="field__label">{{ label }}</span>
+  <div class="field">
+    <div class="field__head">
+      <label class="field__label" :for="inputId">{{ label }}</label>
+      <!-- Next to the label, not inside it: a button inside a label would take the label's clicks. -->
+      <slot name="actions" />
+    </div>
     <ElInput
+      :id="inputId"
       ref="input"
       :model-value="modelValue"
       :type="textarea ? 'textarea' : 'text'"
       :rows="4"
+      :autosize="textarea ? autosize : undefined"
       :aria-label="label"
       :readonly="readonly"
       @update:model-value="(value: string) => emit('update:modelValue', value)"
@@ -52,10 +61,18 @@ defineExpose({ insert })
         {{ errorMessage(problem.code, problem.params) }}
       </li>
     </ul>
-  </label>
+  </div>
 </template>
 
 <style scoped>
+.field__head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 20px;
+}
+
 .problems {
   padding: 0;
   margin: 0;
