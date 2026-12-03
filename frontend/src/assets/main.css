@@ -6,8 +6,8 @@ body {
 }
 
 .page-title {
-  margin: 0 0 16px;
-  font-size: 22px;
+  margin: 0 0 12px;
+  font-size: 20px;
   font-weight: 600;
 }
 
@@ -41,6 +41,29 @@ body {
 
 .field--medium {
   min-width: 200px;
+}
+
+/*
+ * A main column with a side panel next to it from 1024 px on (D-88). The panel holds what the marketer needs while
+ * working down the main column, such as the audience size or the approval, and stays in view while the page scrolls.
+ * Below 1024 px the panel follows the main column.
+ */
+.layout-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .layout-split {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+
+  .layout-split__aside {
+    position: sticky;
+    top: 16px;
+  }
 }
 
 /* Phones (one breakpoint for the whole app, D-78). */

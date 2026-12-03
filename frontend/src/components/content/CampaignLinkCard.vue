@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { InfoFilled } from '@element-plus/icons-vue'
 
 import { campaignApi } from '@/api/endpoints'
 import { toApiError } from '@/api/http'
@@ -66,61 +67,71 @@ watch(dirty, (value) => emit('dirty', value), { immediate: true })
 </script>
 
 <template>
-  <ElCard class="link">
-    <template #header>{{ tr.contentStep.link.title }}</template>
+  <div class="link">
+    <div class="link__row">
+      <span class="link__title">
+        {{ tr.contentStep.link.inline }}
+        <ElTooltip placement="bottom">
+          <template #content>
+            <p v-if="campaign.channels.includes('sms')" class="link__hint">
+              {{ tr.contentStep.link.smsHint }}
+            </p>
+            <p v-if="campaign.channels.includes('email')" class="link__hint">
+              {{ tr.contentStep.link.emailHint }}
+            </p>
+          </template>
+          <ElIcon class="link__info" tabindex="0" :aria-label="tr.contentStep.link.hints">
+            <InfoFilled />
+          </ElIcon>
+        </ElTooltip>
+      </span>
 
-    <div class="field-row">
-      <label class="field field--medium">
-        <span class="field__label">{{ tr.contentStep.link.label }}</span>
-        <ElSelect
-          v-model="type"
-          :aria-label="tr.contentStep.link.label"
-          :disabled="readonly"
-          class="field__control"
-        >
-          <ElOption
-            v-for="option in catalog.link_types"
-            :key="option"
-            :value="option"
-            :label="tr.linkTypes[option]"
-          />
-        </ElSelect>
-      </label>
-
-      <label v-if="type === 'category'" class="field field--medium">
-        <span class="field__label">{{ tr.contentStep.link.category }}</span>
-        <ElSelect
-          v-model="category"
-          :aria-label="tr.contentStep.link.category"
-          :disabled="readonly"
-          class="field__control"
-        >
-          <ElOption
-            v-for="option in catalog.categories"
-            :key="option"
-            :value="option"
-            :label="tr.catalog.categories[option] ?? option"
-          />
-        </ElSelect>
-      </label>
-
-      <label v-if="type === 'custom'" class="field field--wide">
-        <span class="field__label">{{ tr.contentStep.link.url }}</span>
-        <ElInput
-          v-model="url"
-          :placeholder="tr.contentStep.link.urlPlaceholder"
-          :aria-label="tr.contentStep.link.url"
-          :readonly="readonly"
+      <ElSelect
+        v-model="type"
+        :aria-label="tr.contentStep.link.label"
+        :disabled="readonly"
+        class="link__select"
+      >
+        <ElOption
+          v-for="option in catalog.link_types"
+          :key="option"
+          :value="option"
+          :label="tr.linkTypes[option]"
         />
-      </label>
-    </div>
+      </ElSelect>
 
-    <p v-if="campaign.channels.includes('sms')" class="link__hint">
-      {{ tr.contentStep.link.smsHint }}
-    </p>
-    <p v-if="campaign.channels.includes('email')" class="link__hint">
-      {{ tr.contentStep.link.emailHint }}
-    </p>
+      <ElSelect
+        v-if="type === 'category'"
+        v-model="category"
+        :aria-label="tr.contentStep.link.category"
+        :placeholder="tr.contentStep.link.category"
+        :disabled="readonly"
+        class="link__select"
+      >
+        <ElOption
+          v-for="option in catalog.categories"
+          :key="option"
+          :value="option"
+          :label="tr.catalog.categories[option] ?? option"
+        />
+      </ElSelect>
+
+      <ElInput
+        v-if="type === 'custom'"
+        v-model="url"
+        :placeholder="tr.contentStep.link.urlPlaceholder"
+        :aria-label="tr.contentStep.link.url"
+        :readonly="readonly"
+        class="link__url"
+      />
+
+      <template v-if="!readonly">
+        <ElButton :loading="saving" class="link__save" @click="save">
+          {{ tr.contentStep.link.save }}
+        </ElButton>
+        <span v-if="saved" class="link__saved">{{ tr.contentStep.saved }}</span>
+      </template>
+    </div>
 
     <ElAlert
       v-if="error"
@@ -130,35 +141,59 @@ watch(dirty, (value) => emit('dirty', value), { immediate: true })
       :closable="false"
       class="link__alert"
     />
-
-    <div v-if="!readonly" class="link__actions">
-      <span v-if="saved" class="link__saved">{{ tr.contentStep.saved }}</span>
-      <ElButton :loading="saving" @click="save">{{ tr.contentStep.link.save }}</ElButton>
-    </div>
-  </ElCard>
+  </div>
 </template>
 
 <style scoped>
+/* One compact row above the channel tabs: label, target and the save button. */
 .link {
-  margin-bottom: 16px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
+  border-radius: var(--el-border-radius-base);
+}
+
+.link__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.link__title {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+}
+
+.link__info {
+  color: var(--el-text-color-secondary);
+  cursor: help;
+}
+
+.link__select {
+  width: 220px;
+}
+
+.link__url {
+  flex: 1 1 260px;
+  min-width: 0;
+  width: auto;
 }
 
 .link__hint {
-  margin: 8px 0 0;
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
+  max-width: 280px;
+  margin: 0;
+}
+
+.link__hint + .link__hint {
+  margin-top: 4px;
 }
 
 .link__alert {
-  margin-top: 12px;
-}
-
-.link__actions {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: flex-end;
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
 .link__saved {
@@ -167,8 +202,19 @@ watch(dirty, (value) => emit('dirty', value), { immediate: true })
 }
 
 @media (max-width: 767px) {
-  .link__actions .el-button {
-    flex: 1;
+  .link__row {
+    align-items: stretch;
+  }
+
+  .link__title {
+    flex: 1 0 100%;
+  }
+
+  .link__select,
+  .link__url,
+  .link__save {
+    flex: 1 0 100%;
+    width: 100%;
   }
 }
 </style>

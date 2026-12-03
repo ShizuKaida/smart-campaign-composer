@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ArrowRight } from '@element-plus/icons-vue'
 
 import { monitoringApi } from '@/api/endpoints'
 import type { Channel, Dashboard, DashboardCampaign } from '@/api/types'
@@ -124,7 +125,7 @@ onBeforeUnmount(() => {
 
     <template v-else>
       <div class="dash__top">
-        <ElCard v-for="channel in CHANNELS" :key="channel" class="dash__card">
+        <ElCard v-for="channel in CHANNELS" :key="channel" class="dash__card" shadow="never">
           <template #header>{{ tr.channels[channel] }}</template>
           <div class="dash__speed">
             {{
@@ -149,7 +150,7 @@ onBeforeUnmount(() => {
           <StatusCounts :counts="dashboard.channels[channel].statuses" />
         </ElCard>
 
-        <ElCard class="dash__card">
+        <ElCard class="dash__card" shadow="never">
           <template #header>
             <div class="dash__row">
               <span>{{ tr.dashboard.systemTitle }}</span>
@@ -202,7 +203,12 @@ onBeforeUnmount(() => {
         {{ tr.dashboard.noCampaigns }}
       </p>
       <div v-else class="dash__campaigns">
-        <ElCard v-for="campaign in dashboard.campaigns" :key="campaign.id" class="dash__card">
+        <ElCard
+          v-for="campaign in dashboard.campaigns"
+          :key="campaign.id"
+          class="dash__card"
+          shadow="never"
+        >
           <div class="dash__row">
             <strong class="dash__name">{{ campaign.name || tr.dashboard.unnamed }}</strong>
             <ElTag size="small" :type="STATUS_TAG_TYPES[campaign.status]">
@@ -265,7 +271,10 @@ onBeforeUnmount(() => {
           />
 
           <div class="dash__open">
-            <ElButton @click="open(campaign)">{{ tr.dashboard.openCampaign }}</ElButton>
+            <ElButton type="primary" plain @click="open(campaign)">
+              {{ tr.dashboard.openCampaign }}
+              <ElIcon class="el-icon--right"><ArrowRight /></ElIcon>
+            </ElButton>
           </div>
         </ElCard>
       </div>
@@ -282,7 +291,7 @@ onBeforeUnmount(() => {
   gap: 4px 12px;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .dash__head .page-title {
@@ -294,7 +303,7 @@ onBeforeUnmount(() => {
 }
 
 .dash__section {
-  margin: 20px 0 12px;
+  margin: 16px 0 10px;
   font-size: 16px;
   font-weight: 600;
 }
@@ -308,21 +317,41 @@ onBeforeUnmount(() => {
   margin: 4px 0 0;
 }
 
-/* One column at 360 px; as many columns as fit on wider screens. */
+/* One column at 360 px; the two channels and the system in one row on a wide screen. */
 .dash__top {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .dash__top {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .dash__top {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .dash__campaigns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: 12px;
 }
 
 .dash__card {
   min-width: 0;
+}
+
+.dash__card :deep(.el-card__header) {
+  padding: 10px 16px;
+}
+
+.dash__card :deep(.el-card__body) {
+  padding: 12px 16px;
 }
 
 .dash__speed {

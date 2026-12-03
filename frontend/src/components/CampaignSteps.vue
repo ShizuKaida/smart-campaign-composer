@@ -74,7 +74,7 @@ function open(step: WizardStep) {
 
 <style scoped>
 .steps {
-  margin-bottom: 24px;
+  margin-bottom: 12px;
 }
 
 .step-link {
@@ -112,6 +112,8 @@ function open(step: WizardStep) {
   }
 
   .steps-compact__title {
+    display: inline-flex;
+    align-items: center;
     min-height: 40px;
     padding: 0;
     font: inherit;

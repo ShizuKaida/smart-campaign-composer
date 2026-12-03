@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { Delete } from '@element-plus/icons-vue'
 
 import type { ContentPreview, EmailFields, EmailMessage, RuleProblem } from '@/api/types'
 import { MAX_PARAGRAPHS } from '@/content/fields'
@@ -106,20 +107,27 @@ const problemsOf = (path: string) => props.problems.get(path)
           <PlaceholderInput
             :ref="(el) => register(`p${index}`, el)"
             textarea
+            :autosize="{ minRows: 2, maxRows: 8 }"
             :model-value="paragraph"
             :label="formatText(tr.contentStep.fields.paragraph!, { index: index + 1 })"
             :problems="problemsOf(`paragraphs[${index}]`)"
             :readonly="readonly"
             @update:model-value="(value: string) => setParagraph(index, value)"
             @focus="lastFocused = `p${index}`"
-          />
-          <ElButton
-            v-if="!readonly && fields.paragraphs.length > 1"
-            plain
-            @click="removeParagraph(index)"
           >
-            {{ tr.contentStep.removeParagraph }}
-          </ElButton>
+            <template v-if="!readonly && fields.paragraphs.length > 1" #actions>
+              <ElTooltip :content="tr.contentStep.removeParagraph">
+                <ElButton
+                  text
+                  type="danger"
+                  size="small"
+                  :icon="Delete"
+                  :aria-label="tr.contentStep.removeParagraph"
+                  @click="removeParagraph(index)"
+                />
+              </ElTooltip>
+            </template>
+          </PlaceholderInput>
         </div>
         <ul v-if="problemsOf('paragraphs')?.length" class="email__problems">
           <li v-for="(problem, index) in problemsOf('paragraphs')" :key="index">
@@ -174,13 +182,7 @@ const problemsOf = (path: string) => props.problems.get(path)
 }
 
 .email__paragraph {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.email__paragraph .el-button {
-  align-self: flex-start;
+  min-width: 0;
 }
 
 .email__problems {

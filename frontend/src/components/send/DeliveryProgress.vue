@@ -146,7 +146,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <ElCard class="progress">
+  <ElCard class="progress" shadow="never">
     <template #header>
       <div class="progress__header">
         <span>{{ tr.sendStep.progressTitle }}</span>
@@ -274,10 +274,11 @@ onBeforeUnmount(() => {
   align-items: center;
 }
 
+/* Label above value: the card is narrow in the side column. */
 .progress__list {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 4px 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   margin: 0 0 8px;
 }
 
@@ -287,7 +288,7 @@ onBeforeUnmount(() => {
 }
 
 .progress__list dd {
-  margin: 0;
+  margin: 0 0 6px;
 }
 
 .progress__muted {
@@ -302,22 +303,10 @@ onBeforeUnmount(() => {
 
 .progress__actions {
   display: flex;
-  justify-content: flex-end;
   margin-top: 16px;
 }
 
-@media (max-width: 767px) {
-  .progress__list {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-
-  .progress__list dd {
-    margin-bottom: 6px;
-  }
-
-  .progress__actions .el-button {
-    width: 100%;
-  }
+.progress__actions .el-button {
+  width: 100%;
 }
 </style>

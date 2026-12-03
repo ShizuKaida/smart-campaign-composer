@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
+import { Check } from '@element-plus/icons-vue'
 
 import { contentApi } from '@/api/endpoints'
 import { toApiError } from '@/api/http'
@@ -36,6 +37,8 @@ const props = defineProps<{
   autoStart: boolean
   /** Approved campaign: show the content and its check, but never generate, regenerate or save (D-84). */
   readonly?: boolean
+  /** Inside a tab that already names the channel: no card frame and no channel name header. */
+  embedded?: boolean
 }>()
 const emit = defineEmits<{ 'update:campaign': [campaign: Campaign]; dirty: [dirty: boolean] }>()
 
@@ -250,8 +253,8 @@ onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
-  <ElCard class="channel">
-    <template #header>
+  <ElCard class="channel" :class="{ 'channel--embedded': embedded }" shadow="never">
+    <template v-if="!embedded" #header>
       <div class="channel__header">
         <span>{{ channelName }}</span>
         <span class="channel__tags">
@@ -264,6 +267,18 @@ onBeforeUnmount(() => clearTimeout(timer))
         </span>
       </div>
     </template>
+
+    <div
+      v-if="embedded && (saved?.generated_by === 'fake' || saved?.source === 'manual')"
+      class="channel__tags channel__tags--embedded"
+    >
+      <ElTooltip v-if="saved?.generated_by === 'fake'" :content="tr.contentStep.fakeLlmHint">
+        <ElTag type="warning" size="small">{{ tr.audienceStep.fakeLlm }}</ElTag>
+      </ElTooltip>
+      <ElTag v-if="saved?.source === 'manual'" type="info" size="small">
+        {{ tr.audienceStep.manual }}
+      </ElTag>
+    </div>
 
     <div v-if="generation.state.running" class="channel__stream">
       <ElSkeleton v-if="generation.state.text === ''" :rows="3" animated />
@@ -370,7 +385,14 @@ onBeforeUnmount(() => clearTimeout(timer))
             <ElButton v-if="dirty" :disabled="busy" @click="discard">{{
               tr.common.cancel
             }}</ElButton>
-            <ElButton type="primary" :disabled="!canSave" :loading="saving" @click="save">
+            <ElButton
+              type="primary"
+              size="large"
+              :icon="Check"
+              :disabled="!canSave"
+              :loading="saving"
+              @click="save"
+            >
               {{ tr.common.save }}
             </ElButton>
           </div>
@@ -402,6 +424,20 @@ onBeforeUnmount(() => clearTimeout(timer))
 .channel__tags {
   display: flex;
   gap: 6px;
+}
+
+.channel--embedded {
+  margin-bottom: 0;
+  background: transparent;
+  border: 0;
+}
+
+.channel--embedded :deep(.el-card__body) {
+  padding: 0;
+}
+
+.channel__tags--embedded {
+  margin-bottom: 10px;
 }
 
 .channel__muted {

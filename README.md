@@ -260,19 +260,25 @@ Sanctum's SPA mode with a session cookie (D-61).
     only counts for requests coming from the frontend.
   - A campaign becomes `content_ready` when every selected channel has content.
 - Marketer screens in Turkish (Vue 3 with Element Plus), usable on phones from 360 px width and on desktops (D-78):
+  - Layout (D-88): from 1024 px a step has a main column and a side panel that stays in view (the audience size in
+    step 2, the approval or the sending status in step 4). Each step's buttons sit in a bar at the bottom of the
+    screen, with the way on as the large main button. Below 1024 px the panel follows the main column.
   - Login, and a campaign list with name, channels, status and creation date (a table on desktops, cards on phones).
   - Step 1: brief, optional name and channels. Saving creates the campaign and starts rule generation.
   - Step 2: the rule as plain Turkish sentences, the LLM's assumptions, a tag when the fake LLM wrote it, and the
     audience size for the selected channels. LLM errors are shown with a retry or a way to build the rule by hand.
   - Rule editor: groups up to 3 levels and the catalog's conditions. 400 ms after each change the backend checks the
     rule and counts the audience; its problems are shown next to the condition they belong to, and saving waits until
-    the rule is valid. While editing, the live count and the save buttons stay visible at the bottom of the screen.
+    the rule is valid. While editing, the live count stays in the side panel and the save buttons at the bottom of the screen.
     Regenerating a hand-edited rule asks for confirmation first. "İçeriğe geç" opens step 3.
+    The assumptions are shown under the rule; the audience size is in the side panel.
   - "Kuralı düzenle" also makes the brief editable (D-87). Saving a changed brief has Claude read a new rule,
     assumptions and link from it, after a confirmation when hand edits would be lost; saving only a changed rule stores
     the rule and explains that Claude's assumptions were removed. Content written before a brief change shows a warning
     in step 3 until it is regenerated or edited and saved.
-  - Step 3, content (D-82):
+  - Step 3, content (D-82, D-88):
+    - Each channel has its own tab, marked as saved, unsaved or missing; the link target is a row above the tabs. A
+      hidden tab keeps its edits and a running generation.
     - Coming from step 2, the missing channels are generated in parallel and the text appears as Claude writes it:
       SMS in a phone bubble, email as its fields.
     - If both attempts fail, Claude's last answer is loaded into the editor with its problems marked.

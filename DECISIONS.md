@@ -1658,6 +1658,27 @@ first-start step that fails.
 
 ---
 
+## D-88: Screen layout: a side panel, tabs for channels and a bottom action bar
+
+**Status:** Accepted · 2026-12-03
+
+**Decision:**
+- The page is up to 1280 px wide (was 960 px), so a step can show two columns on a desktop.
+- From 1024 px a step has a main column and a 360 px side panel that stays in view while the page scrolls: the audience
+  size in step 2, the approval or the sending status in step 4. Below 1024 px the panel follows the main column.
+- Every wizard step puts its buttons in one bar at the bottom of the screen (`StepActionBar`). The way on is the large
+  main button with an icon; the other buttons are secondary.
+- Step 3 shows one tab per channel instead of stacked cards. Each tab is marked as saved, unsaved or missing. Hidden
+  tabs stay mounted, so their edits, a running generation and the unsaved-change warnings survive switching. The link
+  target is a single row above the tabs.
+- Icons come from `@element-plus/icons-vue`, which was already a dependency.
+
+**Why:** The marketer had to scroll two to three screens on the content and review steps, and the approval button was
+below the first screen. Measured on a 1536×770 screen: content 1862 px → 770 px, review 1473 px → 970 px, and the approval
+is visible on load.
+
+---
+
 ## Open topics
 
 None at the moment.
