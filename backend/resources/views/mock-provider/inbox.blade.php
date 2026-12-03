@@ -19,6 +19,7 @@
             --muted: #667085;
             --border: #e1e4ea;
             --accent: #3b5bdb;
+            --accent-strong: #2f4ac0;
             --accent-soft: #e8edff;
             --sms: #0b7a53;
             --sms-soft: #e0f5ec;
@@ -60,7 +61,7 @@
         }
         .seg { display: flex; gap: 6px; flex-wrap: wrap; }
         .seg a {
-            display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px;
+            display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px;
             border: 1px solid var(--border); border-radius: 999px;
             color: var(--text); text-decoration: none;
         }
@@ -77,16 +78,28 @@
             background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
             padding: 14px 16px; overflow-wrap: anywhere;
         }
-        .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+        .icon {
+            width: 16px; height: 16px; flex: none;
+            fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+        }
+
+        .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+        .campaign { min-width: 0; margin: 0; font-size: 16px; font-weight: 700; line-height: 1.4; }
+        .campaign a { color: var(--text); text-decoration: none; }
+        .campaign a:hover { color: var(--accent); text-decoration: underline; }
+        .campaign-none { color: var(--muted); font-weight: 600; }
+        .time { flex: none; padding-top: 2px; color: var(--muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+        .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; }
         .badge {
-            display: inline-block; padding: 2px 10px; border-radius: 999px;
+            display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px;
             font-size: 12px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase;
         }
+        .badge .icon { width: 14px; height: 14px; }
         .badge-sms { background: var(--sms-soft); color: var(--sms); }
         .badge-email { background: var(--email-soft); color: var(--email); }
         .to { font-weight: 600; }
-        .time { color: var(--muted); font-variant-numeric: tabular-nums; }
-        .sub { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; color: var(--muted); font-size: 13px; }
+        .sub { margin-top: 4px; color: var(--muted); }
         .key { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
 
         .bubble {
@@ -99,10 +112,19 @@
         .preheader { margin: 2px 0 0; color: var(--muted); }
 
         details { margin-top: 12px; }
+        /* The email's button sits at the card's bottom right; the email opens below it. */
         summary {
-            display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px;
-            border: 1px solid var(--border); border-radius: 8px; cursor: pointer; color: var(--accent);
+            display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 38px; margin-left: auto; padding: 0 16px;
+            background: var(--accent); border: 1px solid var(--accent); border-radius: 8px;
+            color: #fff; font-weight: 600; cursor: pointer; list-style: none; user-select: none;
         }
+        summary::-webkit-details-marker { display: none; }
+        summary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+        summary:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
+        summary .chevron { transition: transform .15s ease; }
+        details[open] summary .chevron { transform: rotate(180deg); }
+        .when-open, details[open] .when-closed { display: none; }
+        details[open] .when-open { display: inline; }
         iframe {
             display: block; width: 100%; height: 500px; margin-top: 10px;
             border: 1px solid var(--border); border-radius: 8px; background: #fff;
@@ -131,6 +153,11 @@
     </style>
 </head>
 <body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+    <symbol id="icon-sms" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="icon-email" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></symbol>
+    <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+</svg>
 <div class="wrap">
     <header>
         <div class="head-row">
@@ -144,8 +171,8 @@
     <section class="filters" aria-label="Filtreler">
         <nav class="seg" aria-label="Kanal">
             <a href="{{ $filterUrl(null, $campaign) }}" @if ($channel === null) aria-current="true" @endif>Tümü</a>
-            <a href="{{ $filterUrl('sms', $campaign) }}" @if ($channel === 'sms') aria-current="true" @endif>SMS</a>
-            <a href="{{ $filterUrl('email', $campaign) }}" @if ($channel === 'email') aria-current="true" @endif>Email</a>
+            <a href="{{ $filterUrl('sms', $campaign) }}" @if ($channel === 'sms') aria-current="true" @endif><svg class="icon" aria-hidden="true"><use href="#icon-sms"/></svg>SMS</a>
+            <a href="{{ $filterUrl('email', $campaign) }}" @if ($channel === 'email') aria-current="true" @endif><svg class="icon" aria-hidden="true"><use href="#icon-email"/></svg>Email</a>
         </nav>
         <form class="campaign-form" method="get" action="{{ url('/') }}">
             @if ($channel !== null)
@@ -170,20 +197,36 @@
     @else
         <ul class="list">
             @foreach ($messages as $message)
+                @php
+                    // The application sends the campaign's name, null when it has none (D-44). Messages accepted
+                    // before it did so have no name field, only the ID.
+                    $campaignName = $message->metadata['campaign_name'] ?? null;
+                    $named = is_array($message->metadata) && array_key_exists('campaign_name', $message->metadata);
+                    $campaignTitle = match (true) {
+                        ! $named => $message->campaign_id,
+                        is_string($campaignName) && $campaignName !== '' => $campaignName,
+                        default => 'Adsız kampanya',
+                    };
+                    $sms = $message->channel === 'sms';
+                @endphp
                 <li class="card">
+                    <div class="card-head">
+                        <h2 class="campaign">
+                            @if ($message->campaign_id)
+                                <a @class(['key' => ! $named]) href="{{ $filterUrl($channel, $message->campaign_id) }}" title="Bu kampanyanın mesajlarını göster">{{ $campaignTitle }}</a>
+                            @else
+                                <span class="campaign-none">Kampanyasız mesaj</span>
+                            @endif
+                        </h2>
+                        <time class="time" datetime="{{ $message->accepted_at->toIso8601String() }}">{{ $message->accepted_at->setTimezone('Europe/Istanbul')->format('d.m.Y H:i:s') }}</time>
+                    </div>
                     <div class="meta">
-                        <span class="badge {{ $message->channel === 'sms' ? 'badge-sms' : 'badge-email' }}">{{ $message->channel === 'sms' ? 'SMS' : 'Email' }}</span>
+                        <span class="badge {{ $sms ? 'badge-sms' : 'badge-email' }}"><svg class="icon" aria-hidden="true"><use href="{{ $sms ? '#icon-sms' : '#icon-email' }}"/></svg>{{ $sms ? 'SMS' : 'Email' }}</span>
                         <span class="to">{{ $message->to }}</span>
-                        <span class="time">{{ $message->accepted_at->setTimezone('Europe/Istanbul')->format('d.m.Y H:i:s') }}</span>
                     </div>
-                    <div class="sub">
-                        @if ($message->campaign_id)
-                            <span>Kampanya: <a href="{{ $filterUrl($channel, $message->campaign_id) }}">{{ $message->campaign_id }}</a></span>
-                        @endif
-                        <span class="key">{{ $message->idempotency_key }}</span>
-                    </div>
+                    <div class="sub key">{{ $message->idempotency_key }}</div>
 
-                    @if ($message->channel === 'sms')
+                    @if ($sms)
                         <p class="bubble">{{ $message->text }}</p>
                         <div class="count">{{ mb_strlen((string) $message->text) }} karakter</div>
                     @else
@@ -192,7 +235,10 @@
                             <p class="preheader">{{ $message->preheader }}</p>
                         @endif
                         <details>
-                            <summary>Email'i göster</summary>
+                            <summary>
+                                <span class="when-closed">Email'i göster</span><span class="when-open">Email'i gizle</span>
+                                <svg class="icon chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>
+                            </summary>
                             <iframe sandbox="" loading="lazy" title="Email önizlemesi" srcdoc="{{ $message->html }}"></iframe>
                         </details>
                     @endif

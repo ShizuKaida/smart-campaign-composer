@@ -1421,8 +1421,10 @@ yazmaz (D-32).
     - üst üste beş 500
     - bağlantı yok
 - **Gelen kutusu:** http://localhost:8081, kabul edilen her mesajı en yeniden eskiye listeler. Kanala ve kampanyaya
-  göre süzülebilir; email sandbox'lı bir iframe içinde gösterilir. Yerelde çalışan sahte bir dış servis olduğu için
-  giriş istemez.
+  göre süzülebilir; email sandbox'lı bir iframe içinde gösterilir. Her mesaj kampanyasının adıyla gösterilir. Uygulama
+  bu adı kampanya ID'siyle birlikte mesajın `metadata` alanında gönderir, çünkü sağlayıcı uygulamanın veritabanını hiç
+  okumaz. Adlar gönderilmeye başlamadan önce kabul edilen mesajlarda kampanya ID'si görünür. Yerelde çalışan sahte bir
+  dış servis olduğu için giriş istemez.
 - **Uygulama tarafı (Delivery modülü):**
   - `MessageProvider`'ı uygulayan `HttpMessageProvider`, 5 sn bekleme süresiyle ve mesajın kimliğini idempotency key
     olarak kullanarak gönderir.

@@ -1423,7 +1423,9 @@ never writes a URL (D-32).
     - five 500s in a row
     - no connection
 - **Inbox:** http://localhost:8081 lists every accepted message, newest first, filtered by channel and campaign, with
-  the email shown in a sandboxed iframe. No login, since it is a local fake of an external service.
+  the email shown in a sandboxed iframe. Each message is shown under its campaign's name, which the application sends in
+  the message's `metadata` with the campaign ID, because the provider never reads the application's database. Messages
+  accepted before names were sent show the campaign ID. No login, since it is a local fake of an external service.
 - **Application side (Delivery module):**
   - `MessageProvider`, implemented by `HttpMessageProvider`, sends with a 5 s timeout, using the message's ID as the
     idempotency key.
