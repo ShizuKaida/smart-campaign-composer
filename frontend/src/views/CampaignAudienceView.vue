@@ -6,6 +6,7 @@ import { ElMessageBox } from 'element-plus'
 import { campaignApi, segmentApi } from '@/api/endpoints'
 import { toApiError, type ApiError } from '@/api/http'
 import type { Audience, Campaign, RuleProblem, SegmentRule } from '@/api/types'
+import { BRIEF_MAX, briefError } from '@/campaign/brief'
 import CampaignSteps from '@/components/CampaignSteps.vue'
 import RuleEditor from '@/components/segment/RuleEditor.vue'
 import RuleView from '@/components/segment/RuleView.vue'
@@ -30,6 +31,7 @@ const generating = ref(false)
 const generationError = ref<ApiError | null>(null)
 
 const editing = ref(false)
+const workingBrief = ref('')
 const working = ref<SegmentRule | null>(null)
 // Saving an unchanged rule would only mark it as edited by hand.
 const changed = ref(false)
@@ -49,6 +51,20 @@ const segment = computed(() => campaign.value?.segment ?? null)
 const locked = computed(() => campaign.value !== null && isLocked(campaign.value.status))
 const audience = computed(() => (editing.value ? preview.value : (segment.value?.audience ?? null)))
 const problemCount = computed(() => problems.value.size)
+// A changed brief is saved by reading a new rule from it, so the brief and the rule always match (D-87).
+const briefChanged = computed(
+  () => editing.value && workingBrief.value.trim() !== (campaign.value?.brief ?? ''),
+)
+const workingBriefError = computed(() => (editing.value ? briefError(workingBrief.value) : null))
+const canSave = computed(() => {
+  if (saving.value || generating.value) {
+    return false
+  }
+
+  return briefChanged.value
+    ? workingBriefError.value === null
+    : changed.value && previewValid.value && !checking.value
+})
 const generationErrors = computed(() => {
   const errors = generationError.value?.params.errors
   return Array.isArray(errors) ? (errors as RuleProblem[]) : []
@@ -76,14 +92,17 @@ async function load() {
   }
 }
 
-async function generate() {
+/** Reads a rule from the stored brief, or from `brief` and then stores it too; true when a rule was stored. */
+async function generate(brief?: string): Promise<boolean> {
   generating.value = true
   generationError.value = null
 
   try {
-    campaign.value = (await campaignApi.generateSegment(props.id)).data
+    campaign.value = (await campaignApi.generateSegment(props.id, brief)).data
+    return true
   } catch (e) {
     generationError.value = toApiError(e)
+    return false
   } finally {
     generating.value = false
   }
@@ -119,6 +138,11 @@ function toContent() {
 function startEditing(rule: SegmentRule) {
   generationError.value = null
   saveError.value = null
+
+  if (!editing.value) {
+    workingBrief.value = campaign.value?.brief ?? ''
+  }
+
   working.value = rule
   changed.value = segment.value?.rule !== rule
   preview.value = segment.value?.rule === rule ? segment.value.audience : null
@@ -197,6 +221,11 @@ async function runPreview() {
 }
 
 async function save() {
+  if (briefChanged.value) {
+    await saveBrief()
+    return
+  }
+
   // Edits replace the rule with a new object, so a different one means it was changed while saving.
   const rule = working.value
 
@@ -225,6 +254,32 @@ async function save() {
     saveError.value = errorMessage(apiError.code, apiError.params)
   } finally {
     saving.value = false
+  }
+}
+
+/** Claude reads a new rule from the changed brief; the brief is stored only with it (D-87). */
+async function saveBrief() {
+  // The new rule replaces whatever was edited by hand, in this session or before.
+  if (changed.value || segment.value?.source === 'manual') {
+    try {
+      await ElMessageBox.confirm(
+        tr.audienceStep.briefRegenerateConfirm,
+        tr.audienceStep.regenerate,
+        {
+          confirmButtonText: tr.common.confirm,
+          cancelButtonText: tr.common.cancel,
+          type: 'warning',
+        },
+      )
+    } catch {
+      return
+    }
+  }
+
+  saveError.value = null
+
+  if (await generate(workingBrief.value.trim())) {
+    stopEditing()
   }
 }
 
@@ -263,7 +318,37 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
         class="audience__alert"
       />
 
-      <div v-if="campaign.name || campaign.brief" class="audience__brief">
+      <ElCard v-if="editing" class="audience__card">
+        <template #header>
+          <label for="audience-brief">{{ tr.audienceStep.briefLabel }}</label>
+        </template>
+        <strong v-if="campaign.name" class="audience__name">{{ campaign.name }}</strong>
+        <ElInput
+          id="audience-brief"
+          v-model="workingBrief"
+          type="textarea"
+          :autosize="{ minRows: 3, maxRows: 10 }"
+          :disabled="generating"
+        />
+        <div
+          class="audience__counter"
+          :class="{ 'audience__counter--over': workingBrief.length > BRIEF_MAX }"
+        >
+          {{ workingBrief.length }} / {{ BRIEF_MAX }}
+        </div>
+        <div v-if="briefChanged && workingBriefError" class="audience__error" role="alert">
+          {{ workingBriefError }}
+        </div>
+        <ElAlert
+          v-else-if="briefChanged"
+          :title="tr.audienceStep.briefChanged"
+          type="info"
+          show-icon
+          :closable="false"
+        />
+      </ElCard>
+
+      <div v-else-if="campaign.name || campaign.brief" class="audience__brief">
         <strong v-if="campaign.name">{{ campaign.name }}</strong>
         <p>{{ campaign.brief }}</p>
       </div>
@@ -294,8 +379,9 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
               </li>
             </ul>
           </template>
-          <div class="audience__buttons">
-            <ElButton v-if="generationError.code === 'llm_unavailable'" @click="generate">
+          <!-- While editing, saving again retries with the changed brief. -->
+          <div v-if="!editing" class="audience__buttons">
+            <ElButton v-if="generationError.code === 'llm_unavailable'" @click="generate()">
               {{ tr.common.retry }}
             </ElButton>
             <ElButton
@@ -358,7 +444,13 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
               {{ assumption }}
             </li>
           </ul>
-          <p v-else class="audience__muted">{{ tr.audienceStep.noAssumptions }}</p>
+          <p v-else class="audience__muted">
+            {{
+              segment.source === 'manual'
+                ? tr.audienceStep.manualAssumptions
+                : tr.audienceStep.noAssumptions
+            }}
+          </p>
         </ElCard>
 
         <div
@@ -390,12 +482,7 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
 
           <div v-if="editing" class="audience__buttons">
             <ElButton @click="stopEditing">{{ tr.common.cancel }}</ElButton>
-            <ElButton
-              type="primary"
-              :disabled="!changed || !previewValid || checking || saving"
-              :loading="saving"
-              @click="save"
-            >
+            <ElButton type="primary" :disabled="!canSave" :loading="saving" @click="save">
               {{ tr.common.save }}
             </ElButton>
           </div>
@@ -426,6 +513,27 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
 .audience__card,
 .audience__alert {
   margin-bottom: 16px;
+}
+
+.audience__name {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.audience__counter {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  text-align: right;
+}
+
+.audience__counter--over,
+.audience__error {
+  color: var(--el-color-danger);
+}
+
+.audience__error {
+  font-size: 13px;
 }
 
 .audience__alert + .audience__alert {

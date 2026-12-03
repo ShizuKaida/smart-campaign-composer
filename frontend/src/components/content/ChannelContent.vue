@@ -56,12 +56,17 @@ const checkProblems = ref<RuleProblem[]>([])
 const checkError = ref<string | null>(null)
 const saving = ref(false)
 const saveError = ref<string | null>(null)
+const busy = computed(() => saving.value || generation.state.running)
+// A pending request can still replace the saved text, even if the editor currently matches it.
+const pendingChanges = computed(() => dirty.value || busy.value)
 
 let timer: ReturnType<typeof setTimeout> | undefined
 let checkRun = 0
 
 const problems = computed(() => problemsByField(checkProblems.value))
-const canSave = computed(() => dirty.value && checkValid.value && !checking.value && !saving.value)
+const canSave = computed(
+  () => dirty.value && checkValid.value && !checking.value && !busy.value && !props.readonly,
+)
 const channelName = computed(() => tr.channels[props.channel])
 const streamedSms = computed(() => toSmsFields(generation.state.partial))
 const streamedEmail = computed(() => toEmailFields(generation.state.partial))
@@ -140,6 +145,10 @@ function adopt(campaign: Campaign, keepEdits = false) {
 }
 
 async function run() {
+  if (busy.value || props.readonly) {
+    return
+  }
+
   const campaign = await generation.start(props.campaign.id, props.channel)
 
   if (campaign !== null) {
@@ -160,6 +169,10 @@ async function run() {
 }
 
 async function regenerate() {
+  if (busy.value || props.readonly) {
+    return
+  }
+
   if (dirty.value || saved.value?.source === 'manual') {
     try {
       await ElMessageBox.confirm(
@@ -183,7 +196,7 @@ async function save() {
   // The working copy is only replaced, never changed in place, so a new object means it was edited meanwhile.
   const fields = working.value
 
-  if (fields === null) {
+  if (fields === null || !canSave.value) {
     return
   }
 
@@ -209,6 +222,10 @@ async function save() {
 }
 
 function discard() {
+  if (busy.value) {
+    return
+  }
+
   working.value = saved.value?.fields ?? null
   checkProblems.value = []
   saveError.value = null
@@ -220,7 +237,7 @@ watch(
   () => props.linkVersion,
   () => schedule(0),
 )
-watch(dirty, (value) => emit('dirty', value), { immediate: true })
+watch(pendingChanges, (value) => emit('dirty', value), { immediate: true })
 
 onMounted(() => {
   if (props.autoStart && saved.value === undefined && !props.readonly) {
@@ -294,6 +311,16 @@ onBeforeUnmount(() => clearTimeout(timer))
         </div>
       </ElAlert>
 
+      <!-- Kept for the marketer to decide on; regenerating or saving an edit clears it (D-87). -->
+      <ElAlert
+        v-if="saved?.brief_changed && !readonly"
+        :title="tr.contentStep.briefChanged"
+        type="warning"
+        show-icon
+        :closable="false"
+        class="channel__alert"
+      />
+
       <template v-if="working">
         <SmsFieldsEditor
           v-if="channel === 'sms'"
@@ -329,9 +356,20 @@ onBeforeUnmount(() => clearTimeout(timer))
 
         <div v-if="!readonly" class="channel__actions">
           <span v-if="dirty" class="channel__muted">{{ tr.contentStep.unsavedChanges }}</span>
+          <span
+            v-else-if="saved && !busy && !generationError && !saveError"
+            role="status"
+            class="channel__muted"
+          >
+            {{ tr.contentStep.saved }}
+          </span>
           <div class="channel__buttons">
-            <ElButton @click="regenerate">{{ tr.contentStep.regenerate }}</ElButton>
-            <ElButton v-if="dirty" @click="discard">{{ tr.common.cancel }}</ElButton>
+            <ElButton :disabled="busy" @click="regenerate">{{
+              tr.contentStep.regenerate
+            }}</ElButton>
+            <ElButton v-if="dirty" :disabled="busy" @click="discard">{{
+              tr.common.cancel
+            }}</ElButton>
             <ElButton type="primary" :disabled="!canSave" :loading="saving" @click="save">
               {{ tr.common.save }}
             </ElButton>

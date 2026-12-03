@@ -239,7 +239,9 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
   - `POST /api/campaigns/{id}/segment/generate` brief'i LLM ile bir kurala çevirir. Yanıt kuralın JSON Schema'sına
     uymak zorundadır (structured outputs) ve elle düzenlenmiş bir kuralla aynı doğrulamadan geçer; geçmezse LLM
     sorunları geri alır ve bir kez daha dener. Yanıtta kural, varsayımlar (Türkçe) ve kitle büyüklüğü bulunur.
-  - `PUT /api/campaigns/{id}/segment` elle düzenlenmiş bir kuralı kaydeder; `GET /api/campaigns/{id}` kampanyayı döndürür;
+    Gövdede değişmiş bir `brief` varsa kural ondan okunur ve brief yalnızca o kuralla birlikte kaydedilir (D-87);
+    değişiklikten önce kaydedilmiş içerik `brief_changed` ile işaretlenir.
+  - `PUT /api/campaigns/{id}/segment` elle düzenlenmiş bir kuralı kaydeder ve Claude'un varsayımlarını temizler (D-87); `GET /api/campaigns/{id}` kampanyayı döndürür;
     `GET /api/campaigns` kampanyaları en yeniden eskiye, sayfa başına 20 tane listeler.
   - Her LLM çağrısı token, süre ve doğrulama hatalarıyla birlikte `llm_calls` tablosuna yazılır.
 - Kampanya linkleri (D-79): metinlerde `{{link}}` bulunur; backend onu her alıcı için doldurur. Claude link hedefini
@@ -274,6 +276,10 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
     kontrol edip kitleyi sayar; sorunlar ait oldukları koşulun yanında gösterilir ve kural geçerli olana kadar
     kaydedilemez. Düzenlerken canlı kitle ve kaydetme düğmeleri ekranın altında görünür kalır. Elle düzenlenmiş bir
     kuralı yeniden üretmeden önce onay istenir. "İçeriğe geç" 3. adımı açar.
+  - "Kuralı düzenle" brief'i de düzenlenebilir yapar (D-87). Değişmiş bir brief kaydedilince Claude ondan yeni kural,
+    varsayımlar ve link okur; elle yapılan değişiklikler kaybolacaksa önce onay istenir. Yalnızca kural değiştiyse kural
+    kaydedilir ve Claude'un varsayımlarının neden kaldırıldığı açıklanır. Brief değişmeden önce yazılmış içerik, yeniden
+    üretilene ya da düzenlenip kaydedilene kadar 3. adımda bir uyarıyla gösterilir.
   - 3. adım, içerik (D-82):
     - 2. adımdan gelince eksik kanallar paralel üretilir ve metin Claude yazdıkça görünür: SMS bir telefon balonunda,
       email alanlarıyla.

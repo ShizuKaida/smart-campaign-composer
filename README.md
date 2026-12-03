@@ -232,7 +232,9 @@ Sanctum's SPA mode with a session cookie (D-61).
   - `POST /api/campaigns/{id}/segment/generate` turns the brief into a rule with the LLM. The answer must match the
     rule's JSON Schema (structured outputs) and goes through the same validation as an edited rule; if it fails, the
     LLM gets the problems back and tries once more. The response has the rule, the assumptions (in Turkish) and the audience.
-  - `PUT /api/campaigns/{id}/segment` stores a manually edited rule; `GET /api/campaigns/{id}` returns the campaign;
+    With a changed `brief` in the body, the rule is read from it and the brief is stored only together with that rule
+    (D-87); content saved before the change is marked with `brief_changed`.
+  - `PUT /api/campaigns/{id}/segment` stores a manually edited rule and clears Claude's assumptions (D-87); `GET /api/campaigns/{id}` returns the campaign;
     `GET /api/campaigns` lists campaigns, newest first, 20 per page.
   - Every LLM call is logged in `llm_calls` with tokens, latency and validation errors.
 - Campaign links (D-79): texts contain `{{link}}`, which the backend fills for each recipient. Claude proposes the
@@ -266,6 +268,10 @@ Sanctum's SPA mode with a session cookie (D-61).
     rule and counts the audience; its problems are shown next to the condition they belong to, and saving waits until
     the rule is valid. While editing, the live count and the save buttons stay visible at the bottom of the screen.
     Regenerating a hand-edited rule asks for confirmation first. "İçeriğe geç" opens step 3.
+  - "Kuralı düzenle" also makes the brief editable (D-87). Saving a changed brief has Claude read a new rule,
+    assumptions and link from it, after a confirmation when hand edits would be lost; saving only a changed rule stores
+    the rule and explains that Claude's assumptions were removed. Content written before a brief change shows a warning
+    in step 3 until it is regenerated or edited and saved.
   - Step 3, content (D-82):
     - Coming from step 2, the missing channels are generated in parallel and the text appears as Claude writes it:
       SMS in a phone bubble, email as its fields.

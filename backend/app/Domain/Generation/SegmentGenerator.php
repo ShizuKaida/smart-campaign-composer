@@ -31,11 +31,13 @@ final class SegmentGenerator
     ) {}
 
     /**
+     * @param  string|null  $brief  a new brief to read instead of the stored one; it is stored only with the rule (D-87)
+     *
      * @throws LlmUnavailable
      */
-    public function generate(Campaign $campaign): SegmentGeneration
+    public function generate(Campaign $campaign, ?string $brief = null): SegmentGeneration
     {
-        $messages = [['role' => 'user', 'content' => $this->prompt->brief($campaign->brief)]];
+        $messages = [['role' => 'user', 'content' => $this->prompt->brief($brief ?? $campaign->brief)]];
 
         for ($attempt = 1; ; $attempt++) {
             $request = new LlmRequest(LlmPurpose::Segment, $this->prompt->system(), $messages, $this->prompt->schema());

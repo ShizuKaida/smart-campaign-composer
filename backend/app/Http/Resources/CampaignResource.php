@@ -40,6 +40,8 @@ class CampaignResource extends JsonResource
                     'generated_by' => $content->generated_by,
                     'template_version' => $content->template_version,
                     'updated_at' => $content->updated_at?->toIso8601String(),
+                    // Saved before the brief last changed, so it was written for the old brief (D-87).
+                    'brief_changed' => $this->brief_updated_at !== null && $content->updated_at?->lt($this->brief_updated_at) === true,
                 ],
             ])->all(),
             // How the campaign was approved and sent (D-84); null before approval.

@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
-    'name', 'brief', 'channels', 'status', 'segment_rule', 'segment_rule_source', 'segment_assumptions',
+    'name', 'brief', 'brief_updated_at', 'channels', 'status', 'segment_rule', 'segment_rule_source', 'segment_assumptions',
     'segment_generated_by', 'link_type', 'link_category', 'link_url', 'send_mode', 'starts_at', 'quiet_start',
     'quiet_end', 'created_by', 'approved_by', 'approved_at', 'cancelled_at', 'completed_at',
 ])]
@@ -31,6 +31,7 @@ class Campaign extends Model
     protected function casts(): array
     {
         return [
+            'brief_updated_at' => 'datetime',
             'channels' => 'array',
             'status' => CampaignStatus::class,
             'segment_rule' => 'array',

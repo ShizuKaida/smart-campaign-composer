@@ -65,6 +65,7 @@ const ready: Campaign = {
       generated_by: 'fake',
       template_version: '1',
       updated_at: '2026-11-29T10:00:00Z',
+      brief_changed: false,
     },
   },
 }
