@@ -63,6 +63,7 @@ function smsContent(text: string): CampaignContent<SmsFields> {
     generated_by: 'fake',
     template_version: '1',
     updated_at: '2026-11-29T10:00:00Z',
+    brief_changed: false,
   }
 }
 
@@ -290,6 +291,144 @@ describe('CampaignContentView', () => {
 
     expect(mocks.update).toHaveBeenCalledWith('c1', 'sms', { text: 'Merhaba Ayşe!' })
     expect(saveButton().attributes('disabled')).toBeDefined()
+  })
+
+  it('shows regenerated content as saved and saves subsequent edits across reopening', async () => {
+    let stored = withContent('İlk mesaj')
+    mocks.generate.mockImplementation(async (_id, _channel, onEvent) => {
+      onEvent({ event: 'attempt', data: { attempt: 1 } })
+      onEvent({ event: 'delta', data: { text: '{"text":"Yeni mesaj"}' } })
+      stored = withContent('Yeni mesaj')
+      onEvent({ event: 'done', data: { campaign: stored } })
+    })
+    mocks.update.mockImplementation(async (_id, _channel, fields) => {
+      stored = withContent((fields as SmsFields).text)
+      return { data: stored }
+    })
+    const { router, wrapper } = await mountView('/campaigns/c1/content', stored)
+    mocks.get.mockImplementation(async () => ({ data: stored }))
+
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === 'Yeniden üret')!
+      .trigger('click')
+    await flushPromises()
+
+    expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('Yeni mesaj')
+    expect(wrapper.find('[role="status"]').text()).toBe('Kaydedildi.')
+    expect(
+      wrapper
+        .findAll('button')
+        .find((item) => item.text() === 'Kaydet')!
+        .attributes('disabled'),
+    ).toBeDefined()
+
+    await wrapper.find('textarea').setValue('Yeni mesaj düzenlendi')
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    await wait(450)
+    await flushPromises()
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === 'Kaydet')!
+      .trigger('click')
+    await flushPromises()
+    expect(mocks.update).toHaveBeenCalledWith('c1', 'sms', { text: 'Yeni mesaj düzenlendi' })
+    expect(wrapper.find('[role="status"]').text()).toBe('Kaydedildi.')
+
+    await router.push('/campaigns/c1/review')
+    await router.push('/campaigns/c1/content')
+    await flushPromises()
+    expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe(
+      'Yeni mesaj düzenlendi',
+    )
+    wrapper.unmount()
+  })
+
+  it('waits for regeneration before review and warns before leaving', async () => {
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+    let finish!: () => void
+    mocks.generate.mockImplementation(async (_id, _channel, onEvent) => {
+      onEvent({ event: 'attempt', data: { attempt: 1 } })
+      onEvent({ event: 'delta', data: { text: '{"text":"Yeni mesaj"}' } })
+      await new Promise<void>((resolve) => (finish = resolve))
+      onEvent({ event: 'done', data: { campaign: withContent('Yeni mesaj') } })
+    })
+    const { router, wrapper } = await mountView('/campaigns/c1/content', withContent('İlk mesaj'))
+    mocks.get.mockResolvedValue({ data: withContent('Yeni mesaj') })
+    const reviewButton = () =>
+      wrapper.findAll('button').find((item) => item.text() === 'Kontrole geç')!
+
+    try {
+      await wrapper
+        .findAll('button')
+        .find((item) => item.text() === 'Yeniden üret')!
+        .trigger('click')
+      await flushPromises()
+      expect(reviewButton().attributes('disabled')).toBeDefined()
+      await router.push('/campaigns/c1/review')
+      await flushPromises()
+      expect(confirm).toHaveBeenCalledOnce()
+      expect(router.currentRoute.value.name).toBe('campaign-content')
+
+      finish()
+      await flushPromises()
+      expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('Yeni mesaj')
+      expect(reviewButton().attributes('disabled')).toBeUndefined()
+    } finally {
+      finish()
+      confirm.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
+  it('keeps an in-flight save pending and prevents regeneration until it finishes', async () => {
+    let answer!: (value: { data: Campaign }) => void
+    mocks.update.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const { wrapper } = await mountView('/campaigns/c1/content', withContent('İlk mesaj'))
+    mocks.get.mockResolvedValue({ data: withContent('Kaydedilen mesaj') })
+
+    await wrapper.find('textarea').setValue('Kaydedilen mesaj')
+    await wait(450)
+    await flushPromises()
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === 'Kaydet')!
+      .trigger('click')
+    await flushPromises()
+    // Returning to the old text does not cancel the new text already being saved.
+    await wrapper.find('textarea').setValue('İlk mesaj')
+
+    try {
+      expect(
+        wrapper
+          .findAll('button')
+          .find((item) => item.text() === 'Kontrole geç')!
+          .attributes('disabled'),
+      ).toBeDefined()
+      expect(
+        wrapper
+          .findAll('button')
+          .find((item) => item.text() === 'Yeniden üret')!
+          .attributes('disabled'),
+      ).toBeDefined()
+      answer({ data: withContent('Kaydedilen mesaj') })
+      await flushPromises()
+      expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('İlk mesaj')
+      expect(
+        wrapper
+          .findAll('button')
+          .find((item) => item.text() === 'Kontrole geç')!
+          .attributes('disabled'),
+      ).toBeDefined()
+      expect(
+        wrapper
+          .findAll('button')
+          .find((item) => item.text() === 'Yeniden üret')!
+          .attributes('disabled'),
+      ).toBeUndefined()
+    } finally {
+      wrapper.unmount()
+    }
   })
 
   it('saves the link target', async () => {

@@ -78,9 +78,16 @@ export const tr = {
     regenerateConfirm:
       'Elle yaptığınız değişiklikler kaybolacak. Kuralı yeniden üretmek istiyor musunuz?',
     edit: 'Kuralı düzenle',
+    briefLabel: 'Brief',
+    briefChanged:
+      "Brief değişti. Kaydettiğinizde kural, varsayımlar ve link yeni brief'ten yeniden üretilir.",
+    briefRegenerateConfirm:
+      "Brief değiştiği için kural yeni brief'ten yeniden üretilecek; kuralda elle yaptığınız değişiklikler kaybolacak. Devam etmek istiyor musunuz?",
     rule: 'Kural',
     assumptions: 'Varsayımlar',
     noAssumptions: 'Belirtilen bir varsayım yok.',
+    manualAssumptions:
+      "Kural elle düzenlendi. Claude'un varsayımları önceki kuralı anlattığı için kaldırıldı.",
     fakeLlm: 'Sahte LLM',
     fakeLlmHint: 'Bu kural API key olmadan çalışan sahte LLM ile üretildi.',
     manual: 'Elle düzenlendi',
@@ -101,6 +108,8 @@ export const tr = {
     regenerateConfirm:
       'Elle yaptığınız değişiklikler kaybolacak. {channel} metnini yeniden üretmek istiyor musunuz?',
     noContent: 'Bu kanal için henüz içerik yok.',
+    briefChanged:
+      "Brief bu metin yazıldıktan sonra değişti. Yeni brief'e göre yazdırmak için “Yeniden üret”e basın ya da metni düzenleyip kaydedin.",
     generationFailed: 'İçerik üretilemedi',
     failedAnswerLoaded:
       "Claude'un son cevabı düzenleyiciye yüklendi; işaretli yerleri düzeltip kaydedin.",

@@ -5,12 +5,11 @@ import { useRouter } from 'vue-router'
 import { campaignApi } from '@/api/endpoints'
 import { toApiError } from '@/api/http'
 import type { Channel } from '@/api/types'
+import { BRIEF_MAX, briefError as briefLengthError } from '@/campaign/brief'
 import CampaignSteps from '@/components/CampaignSteps.vue'
-import { errorMessage, formatText } from '@/locale/messages'
+import { errorMessage } from '@/locale/messages'
 import { tr } from '@/locale/tr'
 
-const BRIEF_MIN = 10
-const BRIEF_MAX = 2000
 const NAME_MAX = 120
 
 const router = useRouter()
@@ -23,17 +22,7 @@ const submitted = ref(false)
 const serverError = ref<string | null>(null)
 const serverFields = ref<string[]>([])
 
-const briefError = computed(() => {
-  const length = brief.value.trim().length
-
-  if (length < BRIEF_MIN) {
-    return formatText(tr.briefStep.errors.briefTooShort, { min: BRIEF_MIN })
-  }
-
-  return length > BRIEF_MAX
-    ? formatText(tr.briefStep.errors.briefTooLong, { max: BRIEF_MAX })
-    : null
-})
+const briefError = computed(() => briefLengthError(brief.value))
 const channelsError = computed(() =>
   channels.value.length === 0 ? tr.briefStep.errors.channelsRequired : null,
 )

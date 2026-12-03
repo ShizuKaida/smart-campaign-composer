@@ -1090,7 +1090,7 @@ başına 4$ / 20$ yerine 2$ / 10$). Model seçimi proje sahibinin kararıdır.
 
 ## D-74: Segment üretimi ve kampanya API'si
 
-**Durum:** Kabul edildi · 2026-11-29 · Güncellendi 2026-11-29 (cevap link hedefini de önerir, D-79)
+**Durum:** Kabul edildi · 2026-11-29 · Güncellendi 2026-11-29 (cevap link hedefini de önerir, D-79) · Güncellendi 2026-12-03 (üretime değişmiş bir brief gönderilebilir; elle düzenleme varsayımları temizler, D-87)
 
 **Karar:**
 - Claude'un segment çıktısı `{rule, assumptions, link}`'tir. `assumptions`, Claude'un brief'i yorumlarken yaptığı
@@ -1421,8 +1421,10 @@ yazmaz (D-32).
     - üst üste beş 500
     - bağlantı yok
 - **Gelen kutusu:** http://localhost:8081, kabul edilen her mesajı en yeniden eskiye listeler. Kanala ve kampanyaya
-  göre süzülebilir; email sandbox'lı bir iframe içinde gösterilir. Yerelde çalışan sahte bir dış servis olduğu için
-  giriş istemez.
+  göre süzülebilir; email sandbox'lı bir iframe içinde gösterilir. Her mesaj kampanyasının adıyla gösterilir. Uygulama
+  bu adı kampanya ID'siyle birlikte mesajın `metadata` alanında gönderir, çünkü sağlayıcı uygulamanın veritabanını hiç
+  okumaz. Adlar gönderilmeye başlamadan önce kabul edilen mesajlarda kampanya ID'si görünür. Yerelde çalışan sahte bir
+  dış servis olduğu için giriş istemez.
 - **Uygulama tarafı (Delivery modülü):**
   - `MessageProvider`'ı uygulayan `HttpMessageProvider`, 5 sn bekleme süresiyle ve mesajın kimliğini idempotency key
     olarak kullanarak gönderir.
@@ -1632,6 +1634,33 @@ yazmaz (D-32).
 **Neden:** Linux ya da macOS'ta değerlendiren `make` kullanır; Windows'ta değerlendiren aynı komutları `make`
 olmadan kullanır. Temiz bir klon, kullanılmış bir geliştirme stack'inin gizlediklerini bulur: git'e girmemiş bir
 dosya, yalnızca eski veriyle çalışan bir migration, ilk açılışta başarısız olan bir adım.
+
+---
+
+## D-87: Brief oluşturulduktan sonra düzenlenebilir; elle kural düzenlemesi varsayımları temizler
+
+**Durum:** Kabul edildi · 2026-12-03
+
+**Karar:**
+- Kitle adımındaki "Kuralı düzenle" brief'i de düzenlenebilir yapar.
+- **Brief değiştiyse:** kaydedince Claude ondan yeni kural, varsayımlar ve link okur. Brief yalnızca o kuralla birlikte
+  kaydedilir, böylece ikisi her zaman birbirini anlatır; üretim başarısız olursa eski brief ve kural kalır.
+  - API: `POST /api/campaigns/{id}/segment/generate` isteğe bağlı bir `brief` alır (oluştururken olduğu gibi 10–2000 karakter).
+  - Kurala şimdi ya da daha önce elle yapılmış değişikliklerin yerini yeni kural alır; arayüz önce onay ister.
+  - Değişikliğin zamanı `campaigns.brief_updated_at` alanında tutulur.
+- **Yalnızca kural değiştiyse:** kural eskisi gibi kaydedilir ve Claude'un varsayımları temizlenir. Arayüz, önceki kuralı
+  anlattıkları için kaldırıldıklarını söyler.
+- **Brief değişmeden önce yazılmış içerik** kalır. Kampanya API'si onu `brief_changed` ile işaretler; içerik adımı,
+  yeniden üretilene ya da düzenlenip kaydedilene kadar üzerinde bir uyarı gösterir. Onaydaki kontrol sınırları eskisi
+  gibi yeniden çalıştırır (D-80).
+- Yalnızca onaya kadar; onaydan sonra brief de değişemez (D-84).
+
+**Neden:**
+- Varsayımlar Claude'un yazdığı kuralı anlatır. Elle düzenlemeden sonra artık var olmayan bir kuralı anlatırlar ve
+  içerik promptu onları Claude'a brief'in onaylanmış yorumu olarak iletirdi (D-80).
+- Kuralı yeni brief'ten okumak brief'i, kuralı ve varsayımları tutarlı tutar.
+- İçeriği otomatik silmek ya da yeniden yazmak pazarlamacının düzenlemelerini kaybettirir ve LLM çağrısına mal olur;
+  uyarı kararı pazarlamacıya bırakır.
 
 ---
 

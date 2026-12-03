@@ -33,7 +33,7 @@ vi.mock('@/api/endpoints', () => ({
   contentApi: { preview: mocks.preview, update: mocks.update },
 }))
 
-function campaignWith(text: string): Campaign {
+function campaignWith(text: string, briefChanged = false): Campaign {
   return {
     ...makeCampaign({
       rule: simpleRule,
@@ -50,6 +50,7 @@ function campaignWith(text: string): Campaign {
         generated_by: null,
         template_version: 'sms-v1',
         updated_at: '2026-11-30T12:00:00Z',
+        brief_changed: briefChanged,
       },
     },
   }
@@ -72,10 +73,10 @@ function pending<T>() {
 
 const wrappers: VueWrapper[] = []
 
-async function mountContent(): Promise<VueWrapper> {
+async function mountContent(briefChanged = false): Promise<VueWrapper> {
   const wrapper = mount(ChannelContent, {
     props: {
-      campaign: campaignWith('Kayıtlı metin'),
+      campaign: campaignWith('Kayıtlı metin', briefChanged),
       channel: 'sms' as const,
       catalog,
       linkVersion: 0,
@@ -142,5 +143,24 @@ describe('ChannelContent', () => {
     })
     const dirty = wrapper.emitted('dirty') ?? []
     expect(dirty[dirty.length - 1]).toEqual([true])
+  })
+
+  it('warns about text written before the brief changed until it is saved again', async () => {
+    mocks.preview.mockResolvedValue(validPreview)
+    mocks.update.mockResolvedValue({ data: campaignWith('Yeni brief için metin') })
+    const wrapper = await mountContent(true)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Brief bu metin yazıldıktan sonra değişti.')
+
+    wrapper
+      .findComponent(SmsFieldsEditor)
+      .vm.$emit('update:fields', { text: 'Yeni brief için metin' })
+    await vi.advanceTimersByTimeAsync(400)
+    await flushPromises()
+    await saveButton(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Brief bu metin yazıldıktan sonra değişti.')
   })
 })

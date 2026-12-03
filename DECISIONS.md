@@ -1092,7 +1092,7 @@ output tokens instead of $4 / $20). The model choice is the project owner's.
 
 ## D-74: Segment generation and the campaign API
 
-**Status:** Accepted · 2026-11-29 · Revised 2026-11-29 (the answer also proposes the link target, D-79)
+**Status:** Accepted · 2026-11-29 · Revised 2026-11-29 (the answer also proposes the link target, D-79) · Revised 2026-12-03 (a changed brief can be sent with generation; a manual edit clears the assumptions, D-87)
 
 **Decision:**
 - Claude's output for a segment is `{rule, assumptions, link}`. `assumptions` are the interpretations Claude made of the
@@ -1423,7 +1423,9 @@ never writes a URL (D-32).
     - five 500s in a row
     - no connection
 - **Inbox:** http://localhost:8081 lists every accepted message, newest first, filtered by channel and campaign, with
-  the email shown in a sandboxed iframe. No login, since it is a local fake of an external service.
+  the email shown in a sandboxed iframe. Each message is shown under its campaign's name, which the application sends in
+  the message's `metadata` with the campaign ID, because the provider never reads the application's database. Messages
+  accepted before names were sent show the campaign ID. No login, since it is a local fake of an external service.
 - **Application side (Delivery module):**
   - `MessageProvider`, implemented by `HttpMessageProvider`, sends with a 5 s timeout, using the message's ID as the
     idempotency key.
@@ -1626,6 +1628,33 @@ never writes a URL (D-32).
 **Why:** A reviewer on Linux or macOS uses `make`; one on Windows uses the same commands without it. A fresh clone
 finds what a used development stack hides: a file missing from git, a migration that only works on old data, a
 first-start step that fails.
+
+---
+
+## D-87: The brief can be edited after creation; a manual rule edit clears the assumptions
+
+**Status:** Accepted · 2026-12-03
+
+**Decision:**
+- "Kuralı düzenle" on the audience step also makes the brief editable.
+- **A changed brief:** saving it has Claude read a new rule, assumptions and link from it. The brief is stored only
+  together with that rule, so the two always describe each other; if generation fails, the old brief and rule stay.
+  - API: `POST /api/campaigns/{id}/segment/generate` takes an optional `brief` (10–2000 characters, as on creation).
+  - Hand edits to the rule, made now or before, are replaced; the UI asks for confirmation first.
+  - The time of the change is kept in `campaigns.brief_updated_at`.
+- **Only the rule changed:** the rule is stored as before, and Claude's assumptions are cleared. The UI says that they
+  were removed because they described the earlier rule.
+- **Content written before a brief change** is kept. The campaign API marks it with `brief_changed`, and the content
+  step shows a warning on it until it is regenerated or edited and saved. The approval check runs the limits again as
+  before (D-80).
+- Until approval only; after approval the brief cannot change either (D-84).
+
+**Why:**
+- The assumptions describe the rule Claude wrote. After a manual edit they would describe a rule that no longer
+  exists, and the content prompt would pass them to Claude as the approved reading of the brief (D-80).
+- Reading the rule from the new brief keeps the brief, the rule and the assumptions consistent.
+- Deleting or rewriting content automatically would lose the marketer's edits and cost LLM calls; a warning leaves the
+  decision with the marketer.
 
 ---
 

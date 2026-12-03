@@ -51,8 +51,12 @@ export const campaignApi = {
   list: (page = 1) => http.get<Paginated<CampaignSummary>>(`/api/campaigns?page=${page}`),
   create: (input: NewCampaign) => http.post<{ data: Campaign }>('/api/campaigns', input),
   get: (id: string) => http.get<{ data: Campaign }>(`/api/campaigns/${id}`),
-  generateSegment: (id: string) =>
-    http.post<{ data: Campaign }>(`/api/campaigns/${id}/segment/generate`),
+  /** With a changed `brief`, the brief is stored together with the rule read from it (D-87). */
+  generateSegment: (id: string, brief?: string) =>
+    http.post<{ data: Campaign }>(
+      `/api/campaigns/${id}/segment/generate`,
+      brief === undefined ? undefined : { brief },
+    ),
   updateSegment: (id: string, rule: SegmentRule) =>
     http.put<{ data: Campaign }>(`/api/campaigns/${id}/segment`, { rule }),
   /** Changes the page {{link}} opens (D-79); `url` only for a custom link, `category` only for a category link. */

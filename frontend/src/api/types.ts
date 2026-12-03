@@ -111,6 +111,8 @@ export interface CampaignContent<Fields = SmsFields | EmailFields> {
   generated_by: 'fake' | 'anthropic' | null
   template_version: string
   updated_at: string
+  /** Saved before the brief last changed, so it was written for the old brief (D-87). */
+  brief_changed: boolean
 }
 
 export interface Campaign {

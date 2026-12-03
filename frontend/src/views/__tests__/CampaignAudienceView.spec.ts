@@ -11,7 +11,7 @@ import { catalog, makeCampaign, simpleRule } from '@/components/segment/__tests_
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn<(id: string) => Promise<{ data: Campaign }>>(),
-  generateSegment: vi.fn<(id: string) => Promise<{ data: Campaign }>>(),
+  generateSegment: vi.fn<(id: string, brief?: string) => Promise<{ data: Campaign }>>(),
   updateSegment: vi.fn<(id: string, rule: SegmentRule) => Promise<{ data: Campaign }>>(),
   preview:
     vi.fn<(rule: SegmentRule) => Promise<{ data: { rule: SegmentRule; audience: Audience } }>>(),
@@ -98,6 +98,7 @@ describe('CampaignAudienceView', () => {
             generated_by: 'fake',
             template_version: '1',
             updated_at: '2026-11-29T10:00:00Z',
+            brief_changed: false,
           },
         },
       },
@@ -249,5 +250,68 @@ describe('CampaignAudienceView', () => {
     expect(wrapper.findComponent(RuleEditor).props('rule')).toEqual(newer)
 
     vi.useRealTimers()
+  })
+
+  it('reads a new rule from a changed brief and stores the brief with it', async () => {
+    mocks.get.mockResolvedValue({ data: generated })
+    const newBrief = "Ankara'daki müşterilere yeni sezonu duyur."
+    const regenerated = {
+      ...makeCampaign({ ...generated.segment!, assumptions: ['Ankara olarak okundu.'] }),
+      brief: newBrief,
+    }
+    mocks.generateSegment.mockResolvedValue({ data: regenerated })
+
+    const { wrapper } = await mountView('/campaigns/c1/audience')
+    const button = (text: string) => wrapper.findAll('button').find((b) => b.text() === text)!
+    await button('Kuralı düzenle').trigger('click')
+    expect(button('Kaydet').attributes('disabled')).toBeDefined()
+
+    await wrapper.find('textarea#audience-brief').setValue('kısa')
+    expect(wrapper.text()).toContain('Brief en az 10 karakter olmalı.')
+    expect(button('Kaydet').attributes('disabled')).toBeDefined()
+
+    await wrapper.find('textarea#audience-brief').setValue(`  ${newBrief}  `)
+    expect(wrapper.text()).toContain("kural, varsayımlar ve link yeni brief'ten yeniden üretilir")
+    await button('Kaydet').trigger('click')
+    await flushPromises()
+
+    expect(mocks.generateSegment).toHaveBeenCalledWith('c1', newBrief)
+    expect(mocks.updateSegment).not.toHaveBeenCalled()
+    expect(wrapper.find('textarea#audience-brief').exists()).toBe(false)
+    expect(wrapper.text()).toContain(newBrief)
+    expect(wrapper.text()).toContain('Ankara olarak okundu.')
+  })
+
+  it('keeps a changed brief open when Claude cannot read a rule from it', async () => {
+    mocks.get.mockResolvedValue({ data: generated })
+    mocks.generateSegment.mockRejectedValue(
+      new ApiError(503, 'llm_unavailable', { reason: 'timeout' }),
+    )
+
+    const { wrapper } = await mountView('/campaigns/c1/audience')
+    const button = (text: string) => wrapper.findAll('button').find((b) => b.text() === text)
+    await button('Kuralı düzenle')!.trigger('click')
+    await wrapper.find('textarea#audience-brief').setValue('Tamamen yeni bir kampanya fikri.')
+    await button('Kaydet')!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('zaman aşımı')
+    expect((wrapper.find('textarea#audience-brief').element as HTMLTextAreaElement).value).toBe(
+      'Tamamen yeni bir kampanya fikri.',
+    )
+    // Saving again retries with the changed brief; a plain retry would read the old one.
+    expect(button('Tekrar dene')).toBeUndefined()
+    expect(button('Kaydet')!.attributes('disabled')).toBeUndefined()
+  })
+
+  it('explains why a rule edited by hand has no assumptions', async () => {
+    mocks.get.mockResolvedValue({
+      data: makeCampaign({ ...generated.segment!, source: 'manual', assumptions: [] }),
+    })
+
+    const { wrapper } = await mountView('/campaigns/c1/audience')
+
+    expect(wrapper.text()).toContain('Kural elle düzenlendi.')
+    expect(wrapper.text()).not.toContain('Belirtilen bir varsayım yok.')
   })
 })

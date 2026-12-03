@@ -38,7 +38,13 @@ final class MessageBuilder
         }
 
         $rendered = $this->renderer->render($channel, $fields, $recipient);
-        $metadata = ['campaign_id' => $delivery->campaign_id, 'delivery_id' => $delivery->id];
+        // The name lets the provider's inbox show the campaign without reading the application's database (D-44); it is
+        // null for an unnamed campaign.
+        $metadata = [
+            'campaign_id' => $delivery->campaign_id,
+            'campaign_name' => $delivery->campaign->name,
+            'delivery_id' => $delivery->id,
+        ];
 
         return PreparedMessage::ready($channel === Channel::Sms
             ? OutgoingMessage::sms($delivery->id, $customer->phone, $rendered['text'], $metadata)
