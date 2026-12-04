@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatTurkeyTime, fromTurkeyIso, isPastTurkeyDay, toTurkeyIso, turkeyToday } from '../time'
+import {
+  formatTurkeyRange,
+  formatTurkeyTime,
+  fromTurkeyIso,
+  isPastTurkeyDay,
+  toTurkeyIso,
+  turkeyToday,
+} from '../time'
 
 describe('send time helpers', () => {
   it('adds the Turkey offset to a picked date-time', () => {
@@ -32,5 +39,15 @@ describe('send time helpers', () => {
 
   it('formats a moment in the given timezone', () => {
     expect(formatTurkeyTime('2026-12-05T06:00:00Z', 'Europe/Istanbul')).toContain('09:00')
+  })
+
+  it('repeats the date of a range end only when it is another day', () => {
+    const tz = 'Europe/Istanbul'
+    expect(formatTurkeyRange('2026-12-04T16:35:00Z', '2026-12-04T16:36:00Z', tz)).toBe(
+      `${formatTurkeyTime('2026-12-04T16:35:00Z', tz)} → 19:36`,
+    )
+    expect(formatTurkeyRange('2026-12-04T16:35:00Z', '2026-12-05T08:00:00Z', tz)).toBe(
+      `${formatTurkeyTime('2026-12-04T16:35:00Z', tz)} → ${formatTurkeyTime('2026-12-05T08:00:00Z', tz)}`,
+    )
   })
 })

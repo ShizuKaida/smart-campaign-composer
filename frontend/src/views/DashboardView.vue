@@ -4,15 +4,23 @@ import { useRouter } from 'vue-router'
 import { ArrowRight } from '@element-plus/icons-vue'
 
 import { monitoringApi } from '@/api/endpoints'
-import type { Channel, Dashboard, DashboardCampaign } from '@/api/types'
+import type { Channel, Dashboard, DashboardCampaign, DeliveryCounts } from '@/api/types'
 import { STATUS_TAG_TYPES } from '@/campaign/status'
 import NotSentDialog from '@/components/send/NotSentDialog.vue'
 import RetryFailedButton from '@/components/send/RetryFailedButton.vue'
 import StatusCounts from '@/components/send/StatusCounts.vue'
 import { formatText } from '@/locale/messages'
 import { tr } from '@/locale/tr'
-import { POLL_INTERVAL_MS, canRetry, finishedCount, percentDone } from '@/send/progress'
-import { formatTurkeyTime } from '@/send/time'
+import {
+  OUTCOMES,
+  POLL_INTERVAL_MS,
+  canRetry,
+  finishedCount,
+  outcomeCounts,
+  percentDone,
+  type Outcome,
+} from '@/send/progress'
+import { formatTurkeyRange, formatTurkeyTime } from '@/send/time'
 import { useCatalogStore } from '@/stores/catalog'
 
 const router = useRouter()
@@ -90,6 +98,29 @@ function reasons(campaign: DashboardCampaign): { code: string; label: string; co
   return Object.entries(campaign.not_sent_reasons)
     .filter(([, count]) => count > 0)
     .map(([code, count]) => ({ code, label: tr.dashboard.reasons[code] ?? code, count }))
+}
+
+/** "Sent" is always shown; the other results only when they happened. */
+function shownOutcomes(campaign: DashboardCampaign): Outcome[] {
+  const counts = outcomeCounts(campaign.deliveries.statuses)
+
+  return OUTCOMES.filter((outcome) => outcome === 'sent' || counts[outcome] > 0)
+}
+
+function channelLabel(channel: Channel, counts: DeliveryCounts): string {
+  const outcomes = outcomeCounts(counts)
+  const parts = OUTCOMES.filter((outcome) => outcomes[outcome] > 0).map(
+    (outcome) => `${numberFormat.format(outcomes[outcome])} ${tr.dashboard.outcomes[outcome]}`,
+  )
+
+  return formatText(tr.dashboard.channelOutcomes, {
+    channel: tr.channels[channel],
+    counts: parts.join(', '),
+  })
+}
+
+function notSentTotal(campaign: DashboardCampaign): number {
+  return reasons(campaign).reduce((sum, reason) => sum + reason.count, 0)
 }
 
 function showNotSent(campaign: DashboardCampaign) {
@@ -226,59 +257,74 @@ onBeforeUnmount(() => {
           </div>
           <p class="dash__muted dash__brief">{{ brief(campaign) }}</p>
 
-          <ElProgress
-            :percentage="percentDone(doneOf(campaign), campaign.deliveries.total)"
-            :status="campaign.status === 'completed' ? 'success' : undefined"
-            :stroke-width="10"
-          />
-          <p class="dash__muted dash__line">
-            {{
-              formatText(tr.sendStep.progress, {
-                done: numberFormat.format(doneOf(campaign)),
-                total: numberFormat.format(campaign.deliveries.total),
-              })
-            }}
-          </p>
+          <!-- The result at a glance; the dot colours are the legend for the channel rows below. -->
+          <dl class="dash__stats">
+            <div v-for="outcome in shownOutcomes(campaign)" :key="outcome" class="dash__stat">
+              <dd class="dash__stat-value">
+                {{ numberFormat.format(outcomeCounts(campaign.deliveries.statuses)[outcome]) }}
+              </dd>
+              <dt class="dash__stat-label">
+                <span class="dash__dot" :class="`dash__dot--${outcome}`" />
+                {{ tr.dashboard.outcomes[outcome] }}
+              </dt>
+            </div>
+          </dl>
+
+          <div class="dash__progress">
+            <ElProgress
+              :percentage="percentDone(doneOf(campaign), campaign.deliveries.total)"
+              :status="campaign.status === 'completed' ? 'success' : undefined"
+              :color="campaign.status === 'cancelled' ? 'var(--el-text-color-placeholder)' : ''"
+              :stroke-width="6"
+              :show-text="false"
+              class="dash__bar"
+            />
+            <span class="dash__muted">
+              {{
+                formatText(tr.sendStep.progress, {
+                  done: numberFormat.format(doneOf(campaign)),
+                  total: numberFormat.format(campaign.deliveries.total),
+                })
+              }}
+            </span>
+          </div>
 
           <ul class="dash__channels">
             <li
               v-for="channel in CHANNELS.filter((c) => campaign.deliveries.channels[c])"
               :key="channel"
+              :aria-label="channelLabel(channel, campaign.deliveries.channels[channel]!)"
             >
-              <strong>{{ tr.channels[channel] }}</strong>
-              <StatusCounts :counts="campaign.deliveries.channels[channel]!" />
+              <span class="dash__channel">{{ tr.channels[channel] }}</span>
+              <span
+                v-for="outcome in OUTCOMES.filter(
+                  (o) => outcomeCounts(campaign.deliveries.channels[channel]!)[o] > 0,
+                )"
+                :key="outcome"
+                class="dash__count"
+                aria-hidden="true"
+              >
+                <span class="dash__dot" :class="`dash__dot--${outcome}`" />
+                {{
+                  numberFormat.format(
+                    outcomeCounts(campaign.deliveries.channels[channel]!)[outcome],
+                  )
+                }}
+              </span>
             </li>
           </ul>
 
-          <dl class="dash__times">
-            <template v-if="campaign.send_at">
-              <dt>{{ tr.dashboard.sendAt }}</dt>
-              <dd>{{ formatTurkeyTime(campaign.send_at, timezone) }}</dd>
-            </template>
-            <template v-if="campaign.completed_at ?? campaign.cancelled_at">
-              <dt>{{ tr.dashboard.completedAt }}</dt>
-              <dd>
-                {{ formatTurkeyTime((campaign.completed_at ?? campaign.cancelled_at)!, timezone) }}
-              </dd>
-            </template>
-          </dl>
-
-          <!-- Red, and opens who did not get the campaign (D-90). -->
-          <button
-            v-if="reasons(campaign).length > 0"
-            type="button"
-            class="dash__reasons"
-            @click="showNotSent(campaign)"
-          >
-            <span class="dash__reasons-title">{{ tr.dashboard.notSentTitle }}</span>
-            <span v-for="reason in reasons(campaign)" :key="reason.code" class="dash__reason">
-              {{ reason.label }}: {{ numberFormat.format(reason.count) }}
-            </span>
-            <span class="dash__reasons-link">
-              {{ tr.dashboard.notSentShow }}
-              <ElIcon><ArrowRight /></ElIcon>
-            </span>
-          </button>
+          <p v-if="campaign.send_at" class="dash__muted dash__time">
+            {{
+              (campaign.completed_at ?? campaign.cancelled_at)
+                ? formatTurkeyRange(
+                    campaign.send_at,
+                    (campaign.completed_at ?? campaign.cancelled_at)!,
+                    timezone,
+                  )
+                : formatTurkeyTime(campaign.send_at, timezone)
+            }}
+          </p>
 
           <RetryFailedButton
             v-if="canRetry(campaign.status, campaign.retryable)"
@@ -287,8 +333,35 @@ onBeforeUnmount(() => {
             :count="campaign.retryable"
           />
 
-          <div class="dash__open">
-            <ElButton type="primary" plain @click="open(campaign)">
+          <!-- Takes the free height (at least a gap), so the footer sits at the card bottom and cards in a row line up. -->
+          <div class="dash__push" />
+          <div class="dash__footer">
+            <!-- Opens who did not get the campaign (D-90). -->
+            <button
+              v-if="reasons(campaign).length > 0"
+              type="button"
+              class="dash__reasons"
+              @click="showNotSent(campaign)"
+            >
+              <span class="dash__reasons-title">
+                <span class="dash__dot dash__dot--notSent" />
+                {{
+                  formatText(tr.dashboard.notSentLink, {
+                    count: numberFormat.format(notSentTotal(campaign)),
+                  })
+                }}
+                <ElIcon><ArrowRight /></ElIcon>
+              </span>
+              <span class="dash__reason">
+                {{
+                  reasons(campaign)
+                    .map((reason) => `${reason.label}: ${numberFormat.format(reason.count)}`)
+                    .join(' · ')
+                }}
+              </span>
+            </button>
+
+            <ElButton type="primary" link class="dash__open" @click="open(campaign)">
               {{ tr.dashboard.openCampaign }}
               <ElIcon class="el-icon--right"><ArrowRight /></ElIcon>
             </ElButton>
@@ -426,34 +499,122 @@ onBeforeUnmount(() => {
   padding: 4px 0;
 }
 
+/* Big numbers carry the result; colour is kept to small dots, so the card stays calm. */
+.dash__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 0 0 10px;
+}
+
+.dash__stat {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.dash__stat-value {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--el-text-color-primary);
+}
+
+.dash__stat-label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.dash__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dash__dot--sent {
+  background: var(--el-color-success);
+}
+
+.dash__dot--notSent {
+  background: var(--el-color-danger);
+}
+
+.dash__dot--cancelled {
+  background: var(--el-text-color-placeholder);
+}
+
+.dash__dot--pending {
+  background: var(--el-color-primary);
+}
+
+.dash__progress {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.dash__bar {
+  flex: 1;
+  min-width: 0;
+}
+
+.dash__progress .dash__muted {
+  flex: none;
+  font-size: 12px;
+}
+
 .dash__channels {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-top: 10px;
+  gap: 4px;
+  margin-top: 12px;
 }
 
 .dash__channels li {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 4px 14px;
   align-items: center;
+  font-size: 14px;
 }
 
-.dash__times {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 2px 12px;
-  margin: 12px 0 0;
-  font-size: 13px;
-}
-
-.dash__times dt {
+.dash__channel {
+  min-width: 48px;
   color: var(--el-text-color-secondary);
 }
 
-.dash__times dd {
-  margin: 0;
+.dash__count {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash__time {
+  margin: 10px 0 0;
+}
+
+.dash__retry {
+  margin-top: 12px;
+}
+
+.dash__push {
+  flex: 1 0 16px;
+}
+
+/* A thin line, then the not-sent link and the open button. */
+.dash__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
 }
 
 .dash__reasons {
@@ -461,48 +622,46 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 2px;
   align-items: flex-start;
-  width: 100%;
-  padding: 10px 12px;
-  margin-top: 12px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 8px;
+  margin-left: -8px;
   font: inherit;
-  font-size: 13px;
-  color: var(--el-color-danger);
+  color: var(--el-text-color-primary);
   text-align: left;
   cursor: pointer;
-  background: var(--el-color-danger-light-9);
-  border: 1px solid var(--el-color-danger-light-7);
+  background: none;
+  border: 0;
   border-radius: var(--app-radius-row);
   transition: background-color 0.15s ease;
 }
 
 .dash__reasons:hover {
-  background: var(--el-color-danger-light-8);
+  background: var(--el-fill-color-light);
 }
 
 .dash__reasons:focus-visible {
-  outline: 2px solid var(--el-color-danger);
+  outline: 2px solid var(--el-color-primary);
   outline-offset: 2px;
 }
 
 .dash__reasons-title {
-  font-weight: 700;
-}
-
-.dash__reasons-link {
   display: inline-flex;
-  gap: 4px;
+  gap: 6px;
   align-items: center;
-  margin-top: 4px;
+  font-size: 14px;
   font-weight: 600;
 }
 
-.dash__retry {
-  margin-top: 12px;
+.dash__reason {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  overflow-wrap: anywhere;
 }
 
 .dash__open {
-  padding-top: 12px;
-  margin-top: auto;
+  min-height: 40px;
+  margin-left: auto;
 }
 
 .dash__empty,
@@ -512,12 +671,5 @@ onBeforeUnmount(() => {
 
 .dash__note {
   margin-top: 24px;
-}
-
-@media (max-width: 767px) {
-  .dash__open .el-button {
-    width: 100%;
-    min-height: 40px;
-  }
 }
 </style>

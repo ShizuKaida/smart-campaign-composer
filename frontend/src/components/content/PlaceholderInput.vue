@@ -13,6 +13,8 @@ const props = defineProps<{
   autosize?: { minRows: number; maxRows: number }
   problems?: RuleProblem[]
   readonly?: boolean
+  /** Claude has not written this field yet: the empty frame shows a soft shimmer. */
+  shimmer?: boolean
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string]; focus: [] }>()
 
@@ -38,7 +40,7 @@ defineExpose({ insert })
 </script>
 
 <template>
-  <div class="field">
+  <div class="field" :class="{ 'field--shimmer': shimmer }">
     <div class="field__head">
       <label class="field__label" :for="inputId">{{ label }}</label>
       <!-- Next to the label, not inside it: a button inside a label would take the label's clicks. -->
@@ -65,6 +67,36 @@ defineExpose({ insert })
 </template>
 
 <style scoped>
+.field--shimmer :deep(.el-input__wrapper),
+.field--shimmer :deep(.el-textarea__inner) {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--el-fill-color-light) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: field-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes field-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field--shimmer :deep(.el-input__wrapper),
+  .field--shimmer :deep(.el-textarea__inner) {
+    background-image: none;
+    animation: none;
+  }
+}
+
 .field__head {
   display: flex;
   gap: 8px;

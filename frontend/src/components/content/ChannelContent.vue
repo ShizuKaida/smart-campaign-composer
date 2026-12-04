@@ -22,7 +22,6 @@ import { errorMessage, formatText } from '@/locale/messages'
 import { tr } from '@/locale/tr'
 
 import EmailFieldsEditor from './EmailFieldsEditor.vue'
-import PhoneBubble from './PhoneBubble.vue'
 import SmsFieldsEditor from './SmsFieldsEditor.vue'
 
 const PREVIEW_DELAY_MS = 400
@@ -82,8 +81,28 @@ const canSave = computed(
 const channelName = computed(() => tr.channels[props.channel])
 // While revealing, the stream is over and the stored fields are what Claude wrote.
 const streamed = computed(() => (revealing.value ? working.value : generation.state.partial))
-const streamedSms = computed(() => toSmsFields(streamed.value))
-const streamedEmail = computed(() => toEmailFields(streamed.value))
+// The editor shows these fields, read-only, while Claude writes; email keeps room for two paragraphs like a finished one.
+const MIN_WRITING_PARAGRAPHS = 2
+const shownSms = computed(
+  () => (writing.value ? toSmsFields(streamed.value) : working.value) as SmsFields,
+)
+const shownEmail = computed(() => {
+  if (!writing.value) {
+    return working.value as EmailFields
+  }
+
+  const fields = toEmailFields(streamed.value)
+  const missing = Math.max(0, MIN_WRITING_PARAGRAPHS - fields.paragraphs.length)
+
+  return { ...fields, paragraphs: [...fields.paragraphs, ...Array<string>(missing).fill('')] }
+})
+const writingStatus = computed(() =>
+  revealing.value
+    ? tr.contentStep.checking
+    : generation.state.attempt === 2
+      ? tr.contentStep.repairing
+      : tr.contentStep.generating,
+)
 // The preview's message shape depends on the channel, which the template cannot express.
 const smsPreview = computed(() => preview.value as ContentPreview<SmsMessage> | null)
 const emailPreview = computed(() => preview.value as ContentPreview<EmailMessage> | null)
@@ -298,138 +317,106 @@ onBeforeUnmount(() => clearTimeout(timer))
       </ElTag>
     </div>
 
-    <div v-if="writing" class="channel__stream">
-      <ElSkeleton v-if="!revealing && generation.state.text === ''" :rows="3" animated />
-      <PhoneBubble v-else-if="channel === 'sms'" :text="streamedSms.text" />
-      <dl v-else class="channel__fields">
-        <template v-for="key in ['subject', 'preheader', 'headline'] as const" :key="key">
-          <template v-if="streamedEmail[key]">
-            <dt>{{ tr.contentStep.fields[key] }}</dt>
-            <dd>{{ streamedEmail[key] }}</dd>
-          </template>
-        </template>
-        <template v-for="(paragraph, index) in streamedEmail.paragraphs" :key="index">
-          <dt>{{ formatText(tr.contentStep.fields.paragraph!, { index: index + 1 }) }}</dt>
-          <dd>{{ paragraph }}</dd>
-        </template>
-        <template v-if="streamedEmail.button_text">
-          <dt>{{ tr.contentStep.fields.button_text }}</dt>
-          <dd>{{ streamedEmail.button_text }}</dd>
-        </template>
-      </dl>
-      <p class="channel__muted">
-        {{
-          revealing
-            ? tr.contentStep.checking
-            : generation.state.attempt === 2
-              ? tr.contentStep.repairing
-              : tr.contentStep.generating
-        }}
-      </p>
-    </div>
+    <ElAlert
+      v-if="generationError && !writing"
+      :title="
+        generationError.code === 'content_generation_failed'
+          ? tr.contentStep.generationFailed
+          : errorMessage(generationError.code, generationError.params)
+      "
+      type="error"
+      show-icon
+      :closable="false"
+      class="channel__alert"
+    >
+      <template v-if="generationError.code === 'content_generation_failed'">
+        <p>{{ errorMessage(generationError.code, generationError.params) }}</p>
+        <p>{{ tr.contentStep.failedAnswerLoaded }}</p>
+      </template>
+      <div v-else class="channel__buttons">
+        <ElButton @click="run">{{ tr.common.retry }}</ElButton>
+      </div>
+    </ElAlert>
 
-    <template v-else>
+    <!-- Kept for the marketer to decide on; regenerating or saving an edit clears it (D-87). -->
+    <ElAlert
+      v-if="saved?.brief_changed && !readonly && !writing"
+      :title="tr.contentStep.briefChanged"
+      type="warning"
+      show-icon
+      :closable="false"
+      class="channel__alert"
+    />
+
+    <template v-if="working || writing">
+      <SmsFieldsEditor
+        v-if="channel === 'sms'"
+        :fields="shownSms"
+        :variables="catalog.variables.sms"
+        :problems="problems"
+        :preview="smsPreview"
+        :all-problems="checkProblems"
+        :checking="checking"
+        :readonly="readonly"
+        :writing="writing"
+        :status="writingStatus"
+        @update:fields="(fields) => (working = fields)"
+      />
+      <EmailFieldsEditor
+        v-else
+        :fields="shownEmail"
+        :variables="catalog.variables.email"
+        :problems="problems"
+        :preview="emailPreview"
+        :all-problems="checkProblems"
+        :checking="checking"
+        :readonly="readonly"
+        :writing="writing"
+        :status="writingStatus"
+        @update:fields="(fields) => (working = fields)"
+      />
+
       <ElAlert
-        v-if="generationError"
-        :title="
-          generationError.code === 'content_generation_failed'
-            ? tr.contentStep.generationFailed
-            : errorMessage(generationError.code, generationError.params)
-        "
+        v-if="(checkError || saveError) && !writing"
+        :title="(checkError ?? saveError) as string"
         type="error"
-        show-icon
-        :closable="false"
-        class="channel__alert"
-      >
-        <template v-if="generationError.code === 'content_generation_failed'">
-          <p>{{ errorMessage(generationError.code, generationError.params) }}</p>
-          <p>{{ tr.contentStep.failedAnswerLoaded }}</p>
-        </template>
-        <div v-else class="channel__buttons">
-          <ElButton @click="run">{{ tr.common.retry }}</ElButton>
-        </div>
-      </ElAlert>
-
-      <!-- Kept for the marketer to decide on; regenerating or saving an edit clears it (D-87). -->
-      <ElAlert
-        v-if="saved?.brief_changed && !readonly"
-        :title="tr.contentStep.briefChanged"
-        type="warning"
         show-icon
         :closable="false"
         class="channel__alert"
       />
 
-      <template v-if="working">
-        <SmsFieldsEditor
-          v-if="channel === 'sms'"
-          :fields="working as SmsFields"
-          :variables="catalog.variables.sms"
-          :problems="problems"
-          :preview="smsPreview"
-          :all-problems="checkProblems"
-          :checking="checking"
-          :readonly="readonly"
-          @update:fields="(fields) => (working = fields)"
-        />
-        <EmailFieldsEditor
-          v-else
-          :fields="working as EmailFields"
-          :variables="catalog.variables.email"
-          :problems="problems"
-          :preview="emailPreview"
-          :all-problems="checkProblems"
-          :checking="checking"
-          :readonly="readonly"
-          @update:fields="(fields) => (working = fields)"
-        />
-
-        <ElAlert
-          v-if="checkError || saveError"
-          :title="(checkError ?? saveError) as string"
-          type="error"
-          show-icon
-          :closable="false"
-          class="channel__alert"
-        />
-
-        <div v-if="!readonly" class="channel__actions">
-          <span v-if="dirty" class="channel__muted">{{ tr.contentStep.unsavedChanges }}</span>
-          <span
-            v-else-if="saved && !busy && !generationError && !saveError"
-            role="status"
-            class="channel__muted"
+      <div v-if="!readonly" class="channel__actions">
+        <span v-if="dirty" class="channel__muted">{{ tr.contentStep.unsavedChanges }}</span>
+        <span
+          v-else-if="saved && !busy && !generationError && !saveError"
+          role="status"
+          class="channel__muted"
+        >
+          {{ tr.contentStep.saved }}
+        </span>
+        <div class="channel__buttons">
+          <ElButton :disabled="busy" @click="regenerate">{{ tr.contentStep.regenerate }}</ElButton>
+          <ElButton v-if="dirty" :disabled="busy" @click="discard">{{ tr.common.cancel }}</ElButton>
+          <ElButton
+            type="primary"
+            size="large"
+            :icon="Check"
+            :disabled="!canSave"
+            :loading="saving"
+            @click="save"
           >
-            {{ tr.contentStep.saved }}
-          </span>
-          <div class="channel__buttons">
-            <ElButton :disabled="busy" @click="regenerate">{{
-              tr.contentStep.regenerate
-            }}</ElButton>
-            <ElButton v-if="dirty" :disabled="busy" @click="discard">{{
-              tr.common.cancel
-            }}</ElButton>
-            <ElButton
-              type="primary"
-              size="large"
-              :icon="Check"
-              :disabled="!canSave"
-              :loading="saving"
-              @click="save"
-            >
-              {{ tr.common.save }}
-            </ElButton>
-          </div>
+            {{ tr.common.save }}
+          </ElButton>
         </div>
-      </template>
-
-      <div v-else class="channel__empty">
-        <p class="channel__muted">{{ tr.contentStep.noContent }}</p>
-        <ElButton v-if="!readonly" type="primary" @click="run">{{
-          tr.contentStep.generate
-        }}</ElButton>
       </div>
     </template>
+
+    <div v-else class="channel__empty">
+      <p class="channel__muted">{{ tr.contentStep.noContent }}</p>
+      <ElButton v-if="!readonly" type="primary" @click="run">{{
+        tr.contentStep.generate
+      }}</ElButton>
+    </div>
   </ElCard>
 </template>
 
@@ -474,20 +461,6 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 .channel__alert {
   margin-bottom: 12px;
-}
-
-.channel__fields {
-  margin: 0 0 8px;
-}
-
-.channel__fields dt {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
-.channel__fields dd {
-  margin: 0 0 8px;
-  overflow-wrap: anywhere;
 }
 
 .channel__actions {

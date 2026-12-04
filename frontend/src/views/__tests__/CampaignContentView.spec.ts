@@ -152,13 +152,21 @@ describe('CampaignContentView', () => {
     expect(mocks.generate).toHaveBeenCalledTimes(2)
     expect(mocks.generate.mock.calls.map((call) => call[1]).sort()).toEqual(['email', 'sms'])
     expect(router.currentRoute.value.query.generate).toBeUndefined()
-    expect(wrapper.find('.bubble').text()).toContain('Merhaba {{first')
+    // The editor's own fields hold the streamed text, read-only, with the status where the preview will be.
+    const streaming = wrapper.find('#pane-sms textarea')
+    expect((streaming.element as HTMLTextAreaElement).value).toContain('Merhaba {{first')
+    expect(streaming.attributes('readonly')).toBeDefined()
+    expect(wrapper.find('#pane-sms .bubble').exists()).toBe(false)
+    expect(wrapper.find('#pane-sms [role="status"]').text()).toBe('Claude metni yazıyor…')
     expect(wrapper.text()).toContain('Claude metni yazıyor…')
 
     finish()
-    await flushPromises()
+    // The editor returns after the first check, which runs on a timer that flushPromises does not reliably outlast.
+    await vi.waitFor(() =>
+      expect(wrapper.find('#pane-sms textarea').attributes('readonly')).toBeUndefined(),
+    )
 
-    expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe(
+    expect((wrapper.find('#pane-sms textarea').element as HTMLTextAreaElement).value).toBe(
       'Merhaba {{first_name}}',
     )
   })
@@ -216,8 +224,11 @@ describe('CampaignContentView', () => {
     finishSms()
     await flushPromises()
 
-    const toReview = wrapper.findAll('button').find((button) => button.text() === 'Kontrole geç')
-    expect(toReview?.attributes('disabled')).toBeUndefined()
+    // Review opens once each channel's first check is back, which runs on a timer.
+    await vi.waitFor(() => {
+      const toReview = wrapper.findAll('button').find((button) => button.text() === 'Kontrole geç')
+      expect(toReview?.attributes('disabled')).toBeUndefined()
+    })
   })
 
   it('does not generate without the generate flag', async () => {
@@ -308,17 +319,33 @@ describe('CampaignContentView', () => {
     })
     const { router, wrapper } = await mountView('/campaigns/c1/content', stored)
     mocks.get.mockImplementation(async () => ({ data: stored }))
+    // The check of the opened text comes first; the check of the regenerated text is held, so the state before it is
+    // back can be seen however the timers interleave.
+    await vi.waitFor(() => expect(mocks.preview).toHaveBeenCalledOnce())
+    let checked!: () => void
+    mocks.preview.mockImplementationOnce(
+      () => new Promise((resolve) => (checked = () => resolve(previewOf('Yeni mesaj')))),
+    )
 
     await wrapper
       .findAll('button')
       .find((item) => item.text() === 'Yeniden üret')!
       .trigger('click')
-    await flushPromises()
+    await vi.waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(2))
 
     // The written text stays on screen until its first check is back; then the editor and its preview come together.
-    expect(wrapper.find('textarea').exists()).toBe(false)
-    expect(wrapper.text()).toContain('Tüm alıcılar kontrol ediliyor…')
-    await vi.waitFor(() => expect(wrapper.find('textarea').exists()).toBe(true))
+    const revealed = wrapper.find('textarea')
+    expect((revealed.element as HTMLTextAreaElement).value).toBe('Yeni mesaj')
+    expect(revealed.attributes('readonly')).toBeDefined()
+    expect(wrapper.find('[role="status"]').text()).toBe('Tüm alıcılar kontrol ediliyor…')
+    expect(
+      wrapper
+        .findAll('button')
+        .find((item) => item.text() === 'Kaydet')!
+        .attributes('disabled'),
+    ).toBeDefined()
+    checked()
+    await vi.waitFor(() => expect(wrapper.find('textarea').attributes('readonly')).toBeUndefined())
 
     expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('Yeni mesaj')
     expect(wrapper.find('[role="status"]').text()).toBe('Kaydedildi.')
@@ -370,6 +397,7 @@ describe('CampaignContentView', () => {
         .find((item) => item.text() === 'Yeniden üret')!
         .trigger('click')
       await flushPromises()
+      expect(wrapper.find('textarea').attributes('readonly')).toBeDefined()
       expect(reviewButton().attributes('disabled')).toBeDefined()
       await router.push('/campaigns/c1/review')
       await flushPromises()
@@ -377,7 +405,10 @@ describe('CampaignContentView', () => {
       expect(router.currentRoute.value.name).toBe('campaign-content')
 
       finish()
-      await flushPromises()
+      // The text becomes editable after the first check, which runs on a timer that flushPromises does not reliably outlast.
+      await vi.waitFor(() =>
+        expect(wrapper.find('textarea').attributes('readonly')).toBeUndefined(),
+      )
       expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('Yeni mesaj')
       expect(reviewButton().attributes('disabled')).toBeUndefined()
     } finally {

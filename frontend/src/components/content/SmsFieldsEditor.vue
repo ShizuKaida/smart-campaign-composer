@@ -23,6 +23,9 @@ defineProps<{
   checking: boolean
   /** An approved campaign's content is shown without editing (D-84). */
   readonly?: boolean
+  /** Claude is writing (or its text is being checked): the fields are read-only and the preview side shows `status`. */
+  writing?: boolean
+  status?: string
 }>()
 const emit = defineEmits<{ 'update:fields': [fields: SmsFields] }>()
 
@@ -39,11 +42,13 @@ const text = ref<InstanceType<typeof PlaceholderInput> | null>(null)
         :model-value="fields.text"
         :label="tr.contentStep.fields.text!"
         :problems="problems.get('text')"
-        :readonly="readonly"
+        :readonly="readonly || writing"
+        :shimmer="writing && fields.text === ''"
         @update:model-value="(value: string) => emit('update:fields', { text: value })"
       />
       <PlaceholderChips
         v-if="!readonly"
+        :disabled="writing"
         :variables="variables"
         @insert="(variable) => text?.insert(variable)"
       />
@@ -55,12 +60,15 @@ const text = ref<InstanceType<typeof PlaceholderInput> | null>(null)
       </div>
     </div>
 
-    <div class="sms__preview">
-      <div v-if="preview?.message">
-        <div class="sms__preview-title">{{ tr.contentStep.preview }}</div>
-        <PhoneBubble :text="preview.message.text" />
+    <div class="sms__preview" :class="{ 'sms__preview--writing': writing }">
+      <p v-if="writing" role="status" class="sms__status">{{ status }}</p>
+      <div v-else class="sms__fade">
+        <div v-if="preview?.message">
+          <div class="sms__preview-title">{{ tr.contentStep.preview }}</div>
+          <PhoneBubble :text="preview.message.text" />
+        </div>
+        <ContentCheckResult :preview="preview" :problems="allProblems" :checking="checking" />
       </div>
-      <ContentCheckResult :preview="preview" :problems="allProblems" :checking="checking" />
     </div>
   </div>
 </template>
@@ -86,6 +94,40 @@ const text = ref<InstanceType<typeof PlaceholderInput> | null>(null)
   flex-direction: column;
   gap: 10px;
   min-width: 0;
+}
+
+/* The preview side keeps its room while Claude writes, so the page does not jump when the preview fades in. */
+.sms__preview--writing {
+  min-height: 140px;
+}
+
+.sms__status {
+  margin: 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.sms__fade {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: sms-fade-in 180ms ease-out;
+}
+
+@keyframes sms-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sms__fade {
+    animation: none;
+  }
 }
 
 .sms__preview-title {
