@@ -14,7 +14,7 @@ final class MessageRenderer
      * Stored with each content, so a message can be traced to the template that produced it (D-41). Change the
      * version whenever the template's output changes.
      */
-    private const TEMPLATE_VERSIONS = ['sms' => 'sms-v1', 'email' => 'email-v2'];
+    private const TEMPLATE_VERSIONS = ['sms' => 'sms-v1', 'email' => 'email-v3'];
 
     public function __construct(private readonly Personalizer $personalizer) {}
 

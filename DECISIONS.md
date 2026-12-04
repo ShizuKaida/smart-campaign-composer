@@ -313,8 +313,8 @@ products in the cart without cluttering the email.
   list. Approval stores up to ten in `campaign_recipients.product_ids` (D-41).
 - The email shows the first three with image, name and price, each opening its product page; the link is built by the
   backend (D-32). The rest are counted on an orange "+N ürün daha" card without an image, as the blurred image is still
-  postponed (D-35). Cards come two per row, so they fit a 600 px email and a phone.
-- The email template is now `email-v2` (D-41).
+  postponed (D-35). Cards are centered: side by side, centered as a group, fitting a 600 px email and a phone.
+- The email template is now `email-v3` (D-41).
 
 ---
 
@@ -1297,9 +1297,10 @@ never writes a URL (D-32).
   0 in tests).
 - `LlmClient` gains `stream()`, which yields text and returns the complete response, so the fake still plugs in at
   the lowest layer (D-38).
-- **On screen (added 2026-12-04):** while Claude writes a channel, only the writing is shown. When it is done, the
-  written text stays until its first check is back; then the editor, its preview, the link row and the step bar appear
-  together, instead of one after the other.
+- **On screen (added 2026-12-04, changed the same day):** while Claude writes a channel, the screen keeps the
+  editor's layout, so nothing jumps. The text flows into the editor's own fields, read-only; empty fields shimmer and
+  the preview side says that Claude is writing, then that the text is being checked. The link row and the step bar stay
+  in place but cannot be used. When the first check is back, the fields become editable and the preview fades in.
 
 **Why:**
 - D-13 asks for SSE.
