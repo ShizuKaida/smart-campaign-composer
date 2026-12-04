@@ -47,11 +47,12 @@ describe('CampaignOfferCard', () => {
 
   it('counts a changed offer as unsaved and keeps "pay" below "buy"', async () => {
     const wrapper = mountCard()
+    const lastDirty = () => wrapper.emitted('dirty')!.slice(-1)[0]
 
-    expect(wrapper.emitted('dirty')!.at(-1)).toEqual([false])
+    expect(lastDirty()).toEqual([false])
     wrapper.findComponent(ElSelect).vm.$emit('update:modelValue', 'buy_x_pay_y')
     await flushPromises()
-    expect(wrapper.emitted('dirty')!.at(-1)).toEqual([true])
+    expect(lastDirty()).toEqual([true])
 
     const [buy, pay] = wrapper.findAllComponents(ElInputNumber)
     pay!.vm.$emit('update:modelValue', 2)
