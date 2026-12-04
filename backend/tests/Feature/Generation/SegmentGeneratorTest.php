@@ -103,7 +103,7 @@ class SegmentGeneratorTest extends TestCase
     public function test_an_invalid_answer_gets_one_repair_attempt(): void
     {
         $this->llm->queue(
-            FakeLlmClient::answer($this->segmentAnswer($this->group('all', $this->attribute('gender', 'in', ['female'])))),
+            FakeLlmClient::answer($this->segmentAnswer($this->group('all', $this->attribute('income', 'in', ['high'])))),
             FakeLlmClient::answer($this->segmentAnswer($this->istanbul(), ['Düzeltildi'])),
         );
 
@@ -126,7 +126,7 @@ class SegmentGeneratorTest extends TestCase
 
     public function test_it_gives_up_after_the_repair_attempt(): void
     {
-        $bad = FakeLlmClient::answer($this->segmentAnswer($this->group('all', $this->attribute('gender', 'in', ['female']))));
+        $bad = FakeLlmClient::answer($this->segmentAnswer($this->group('all', $this->attribute('income', 'in', ['high']))));
         $this->llm->queue($bad, $bad);
 
         $generation = $this->generate();

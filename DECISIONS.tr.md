@@ -689,6 +689,8 @@ istatistik endpoint'i bulunur.
 
 **Neden:** Geliştirme sırasında kurulum hızlı olur. Büyük veri şimdilik gereksiz.
 
+**Not:** 2026-12-04 tarihinde 5.000 müşteriye çıkarıldı (D-91).
+
 ---
 
 ## D-50: Modül yapısı ve geliştirme sırası
@@ -932,11 +934,11 @@ yalnızca kullanıldıklarında oluşturulması kullanılmayan altyapıyı önle
   mock provider'a gider.
 - Şehirler: İstanbul yaklaşık %35, ardından Ankara, İzmir, Bursa, Antalya ve diğerleri.
 - İzinler: SMS yaklaşık %65, email yaklaşık %75.
-- Birkaç kategoride ürünler (yaklaşık 60).
+- Birkaç kategoride ürünler (yaklaşık 60; D-91 ile 184).
 - Son 120 günün davranışları: ürün görüntülemeleri kısmen sepete eklemeye, onlar da kısmen satın almaya dönüşür;
   örnek brief'in kitlesi boş çıkmayacak şekilde ayarlanır.
 - Kullanım profilleri: 4 kalıp (sabahçı, öğlenci, akşamcı, gece kuşu) ve biraz rastgelelik; müşterilerin yaklaşık %5'inin profili yoktur.
-- Müşteri sayısını `SEED_CUSTOMERS` belirler; varsayılan 500 (D-49).
+- Müşteri sayısını `SEED_CUSTOMERS` belirler; varsayılan 500 (D-49), D-91 ile 5.000.
 - `app:seed-if-empty` kullanıcılar yerine müşterilere bakar; böylece mevcut veritabanları silinmeden müşteri verisini alır.
   Seed tek bir transaction içinde çalışır: yarıda kesilen bir seed geride hiçbir şey bırakmaz; bir sonraki başlangıç,
   müşterisi olup davranışı olmayan bir veritabanını atlamak yerine yeniden seed eder.
@@ -1008,6 +1010,7 @@ Claude, editör ve derleyici bir düğüm türünü daha az ele alır.
 **Karar:**
 - Müşteri alanları:
   - `city`: 81 ilden biri; büyük-küçük harf ve Türkçe karakterden bağımsız eşleşir ("istanbul", "İstanbul" olur). Operatörler `in`, `not_in`.
+  - `gender`: `female` veya `male` (D-91 ile eklendi). Operatörler `in`, `not_in`.
   - `age` (doğum tarihinden) ve `days_since_signup` (üyelik tarihinden). Operatörler `eq`, `gt`, `gte`, `lt`, `lte`, `between`.
 - Olaylar: `product_view` ve `cart_add` `customer_events` tablosundan; `purchase` `orders` ve `order_items` tablolarından okunur (D-65).
   Filtreler: kategoriler ve ürün kimlikleri.
@@ -1736,10 +1739,39 @@ değişkenlerde durması sonraki bir değişikliği tek dosyaya indirir.
 - API: `GET /api/campaigns/{id}/deliveries/not-sent`, isteğe bağlı `channel` ve `page` ile. Sebep, arayüzün metne
   çevirdiği bir koddur (D-56).
 - "Kampanyayı aç" düğmesi her kampanya kartının sol altındadır.
+- **Değişti (2026-12-04):** kampanya kartı daha sakin olacak şekilde yeniden tasarlandı. Sonuç büyük sayılar ve küçük
+  renkli noktalarla gösterilir (yeşil gönderildi, kırmızı gidemedi, gri iptal, turuncu bekliyor); kırmızı kutu, kartın
+  altında aynı listeyi açan tek bir satıra dönüştü ("N mesaj gidemedi", altında sebepler). "Kampanyayı aç" sağ altta
+  bir bağlantıdır.
 
 **Neden:** Sayılar kaç mesajın gitmediğini söylüyordu ama kimlere gitmediğini söylemiyordu. Pazarlamacının takip etmek ya
 da adresleri düzeltmek için kişileri görmesi gerekir. Liste istendiğinde okunur; böylece panelin her saniyelik
 güncellemesi eskisi kadar hafif kalır (D-14).
+
+---
+
+## D-91: Daha zengin seed verisi: 5.000 müşteri, 184 ürün, profiller ve cinsiyet
+
+**Durum:** Kabul edildi · 2026-12-04
+
+**Karar:**
+- Seed varsayılan olarak 5.000 müşteri oluşturur (`SEED_CUSTOMERS`, D-49). Testlerde `phpunit.xml` bunu 500'e sabitler.
+- DummyJSON'dan 184 ürün (D-66); hepsinin CDN görseli var ve aynı 7 kategoriye dağılır; otomobil ve motosiklet dahil
+  edilmez. Katalog, Claude'a giden şema ve ekranlar değişmez.
+- Müşterilerin cinsiyeti vardır (`customers.gender`: `female` / `male`) ve adla birlikte seçilir. Katalogda (D-68)
+  `in` / `not_in` ile kullanılan bir özelliktir; böylece "kadın müşteriler" gibi bir brief kurala dönüşür. Prompt,
+  Claude'dan bunu yalnızca brief bir cinsiyet belirtiyorsa eklemesini ister; sahte LLM "kadın" ve "erkek"i tanır.
+  Arayüz Kadın / Erkek gösterir.
+- Her müşteriye bir davranış profili atanır: rastgele gezinme (önceki gibi), hareketsiz, sadece bakan, son 30 günde
+  sepette birden çok ürün bırakan, sepetinin bir kısmını alan, sepetinin hepsini alan, aynı ürünü tekrar tekrar
+  sepete ekleyen, sadık alıcı, son 60 gündür sessiz, tek kategoriye bağlı, pahalı ürünü sepette bırakan.
+- Bir test, seed'in bu vakaları ürettiğini kontrol eder. 5.000 müşteriyle seed yaklaşık 30 saniyede yaklaşık 77.000
+  olay ve 7.200 sipariş yazar.
+- Çalışan bir veritabanını sıfırlarken sağlayıcının kendi veritabanı da temizlenir (D-83):
+  `php artisan migrate:fresh --seed --force` öncesinde `php artisan db:wipe --database=provider --force`.
+
+**Neden:** Pazarlamacı kampanyaları gerçekçi vakalarda denemek istiyor: birden çok ürünlü sepetler, kısmen alınmış
+sepetler, sessizleşen müşteriler, cinsiyete özel teklifler. 500 müşteri ve 65 ürün bunun için yetersizdi.
 
 ---
 

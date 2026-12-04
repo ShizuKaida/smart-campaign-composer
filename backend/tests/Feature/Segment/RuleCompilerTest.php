@@ -54,6 +54,16 @@ class RuleCompilerTest extends TestCase
         $this->assertMatches([$older], $this->group('all', $this->attribute('days_since_signup', 'gte', 365)));
     }
 
+    public function test_gender_selects_customers_by_their_gender(): void
+    {
+        $woman = $this->customer('woman', ['gender' => 'female']);
+        $man = $this->customer('man', ['gender' => 'male']);
+
+        $this->assertMatches([$woman], $this->group('all', $this->attribute('gender', 'in', ['female'])));
+        $this->assertMatches([$woman], $this->group('all', $this->attribute('gender', 'not_in', ['male'])));
+        $this->assertMatches([$woman, $man], $this->group('all', $this->attribute('gender', 'in', ['female', 'male'])));
+    }
+
     public function test_age_on_29_february_does_not_move_birthdays_into_march(): void
     {
         $this->travelTo(CarbonImmutable::parse('2028-02-29 12:00'));

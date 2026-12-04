@@ -27,7 +27,7 @@ return [
     */
 
     'seed' => [
-        'customers' => (int) env('SEED_CUSTOMERS', 500),
+        'customers' => (int) env('SEED_CUSTOMERS', 5000),
         'random_seed' => (int) env('SEED_RANDOM_SEED', 20261129),
     ],
 

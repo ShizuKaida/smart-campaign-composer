@@ -11,6 +11,9 @@ const emit = defineEmits<{ 'update:condition': [condition: AttributeCondition] }
 const definition = computed(() => props.catalog.attributes[props.condition.field])
 const isEnum = computed(() => definition.value?.type === 'enum')
 const isBetween = computed(() => props.condition.op === 'between')
+const enumLabel = computed(() =>
+  props.condition.field === 'city' ? tr.editor.cities : tr.editor.values,
+)
 
 const numbers = computed(() => (Array.isArray(props.condition.value) ? props.condition.value : []))
 const single = computed(() =>
@@ -69,12 +72,12 @@ function setBound(index: 0 | 1, value: number | null | undefined) {
     </label>
 
     <label v-if="isEnum" class="field field--wide">
-      <span class="field__label">{{ tr.editor.cities }}</span>
+      <span class="field__label">{{ enumLabel }}</span>
       <ElSelect
         :model-value="Array.isArray(condition.value) ? condition.value : []"
         multiple
         filterable
-        :aria-label="tr.editor.cities"
+        :aria-label="enumLabel"
         class="field__control"
         @update:model-value="(values: string[]) => setValue(values)"
       >
@@ -82,7 +85,7 @@ function setBound(index: 0 | 1, value: number | null | undefined) {
           v-for="value in definition?.values ?? []"
           :key="value"
           :value="value"
-          :label="value"
+          :label="tr.catalog.attributeValues[condition.field]?.[value] ?? value"
         />
       </ElSelect>
     </label>

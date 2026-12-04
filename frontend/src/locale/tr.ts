@@ -220,6 +220,7 @@ export const tr = {
     min: 'En az',
     max: 'En fazla',
     cities: 'Şehirler',
+    values: 'Değerler',
     event: 'Olay',
     withinDays: 'Son kaç gün',
     aggregate: 'Ölçüm',
@@ -391,7 +392,12 @@ export const tr = {
       city: 'Şehir',
       age: 'Yaş',
       days_since_signup: 'Üyelik süresi (gün)',
+      gender: 'Cinsiyet',
     } as Record<string, string>,
+    // Values of list fields that need a Turkish name; cities are shown as they are.
+    attributeValues: {
+      gender: { female: 'Kadın', male: 'Erkek' },
+    } as Record<string, Record<string, string>>,
     operators: {
       eq: 'eşit',
       gt: 'büyük',

@@ -49,6 +49,7 @@ final class SegmentPrompt
         Use only the names and values in this catalog:
         <catalog>{$catalog}</catalog>
 
+        Add a "gender" condition only when the brief names a gender, for example "kadın müşteriler" or "erkekler".
         City names must be provinces from the catalog, spelled as listed. Categories must come from the catalog. Do not
         use "product_ids" filters: product IDs are not available to you.
         PROMPT;

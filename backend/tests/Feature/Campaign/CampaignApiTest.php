@@ -78,7 +78,7 @@ class CampaignApiTest extends TestCase
 
     public function test_a_failed_generation_reports_the_problems_and_keeps_the_draft(): void
     {
-        $bad = FakeLlmClient::answer($this->segmentAnswer($this->group('all', $this->attribute('gender', 'in', ['female']))));
+        $bad = FakeLlmClient::answer($this->segmentAnswer($this->group('all', $this->attribute('income', 'in', ['high']))));
         $this->app->make(FakeLlmClient::class)->queue($bad, $bad);
         $campaign = Campaign::factory()->create();
 
@@ -153,7 +153,7 @@ class CampaignApiTest extends TestCase
             // Claude's assumptions described its own rule, not this one.
             ->assertJsonPath('data.segment.assumptions', []);
 
-        $this->api('put', "/api/campaigns/{$campaign->id}/segment", ['rule' => $this->group('all', $this->attribute('gender', 'in', ['x']))])
+        $this->api('put', "/api/campaigns/{$campaign->id}/segment", ['rule' => $this->group('all', $this->attribute('income', 'in', ['x']))])
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'invalid_segment_rule');
 

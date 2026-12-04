@@ -21,6 +21,12 @@ describe('describeCondition', () => {
     expect(
       describeCondition({ type: 'attribute', field: 'days_since_signup', op: 'gte', value: 365 }),
     ).toBe('Üyelik süresi (gün): en az 365')
+    expect(
+      describeCondition({ type: 'attribute', field: 'gender', op: 'in', value: ['female'] }),
+    ).toBe('Cinsiyet: Kadın')
+    expect(
+      describeCondition({ type: 'attribute', field: 'gender', op: 'not_in', value: ['male'] }),
+    ).toBe('Cinsiyet: Erkek dışında')
   })
 
   it('describes behaviour counts and amounts', () => {

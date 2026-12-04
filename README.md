@@ -66,7 +66,7 @@ To change it, set `METRICS_TOKEN` in the shell or in a `.env` file next to `comp
 ### Claude or the fake LLM
 
 By default the backend uses a fake LLM (`LLM_DRIVER=fake`), so everything runs without an API key. The fake builds a
-rule from simple patterns in the brief (city names, "sepet", "son N gün", age ranges, category words) and says so in
+rule from simple patterns in the brief (city names, "kadın" / "erkek", "sepet", "son N gün", age ranges, category words) and says so in
 the assumptions. It writes SMS and email texts from a template, using a discount such as "%30" from the brief. It
 streams its answer in small pieces, with a pause between them set by `LLM_FAKE_STREAM_DELAY_MS`.
 
@@ -152,14 +152,20 @@ Every machine gets the same fake data, generated from a fixed random seed:
 
 | Data | Amount |
 |---|---|
-| Customers | 500 (`SEED_CUSTOMERS`): Turkish names, about 5% deliberately long; `@example.com` emails; SMS and email consent flags; a phone usage profile for most customers |
-| Products | 65 in 7 categories, with Turkish names and TRY prices. Images are webp files on an external CDN (DummyJSON) |
-| Behavior | About 120 days of product views and cart additions, plus orders with items; many carts are left without an order |
+| Customers | 5,000 (`SEED_CUSTOMERS`): Turkish names, about 5% deliberately long; gender (female / male); `@example.com` emails; SMS and email consent flags; a phone usage profile for most customers |
+| Products | 184 in 7 categories, with Turkish names and TRY prices. Images are webp files on an external CDN (DummyJSON) |
+| Behavior | About 120 days of product views and cart additions, plus orders with items. Each customer has a persona: random browsing, window shopper, several products left in the cart, cart partly or fully bought, the same product carted again and again, loyal buyer, quiet for 60 days, one-category shopper, expensive product left in the cart |
 
 To change the amount, set `SEED_CUSTOMERS` in `backend/.env` and run `make fresh`. With 5,000 customers the seed
-writes about 69,000 behavior events and 5,200 orders in about 10 seconds. The seed runs in one transaction: if it
+writes about 77,000 behavior events and 7,200 orders in about 30 seconds. The seed runs in one transaction: if it
 stops halfway, nothing is left behind and the next start seeds again. Product images need internet access; without it
 the images are not shown and everything else still works.
+
+To reload only the data while the stack is running (this deletes all campaigns and the mock provider's inbox):
+
+```sh
+docker compose run --rm --no-deps app sh -c "php artisan db:wipe --database=provider --force && php artisan migrate:fresh --seed --force"
+```
 
 ## Architecture overview
 

@@ -56,6 +56,8 @@ class CustomerSeeder extends Seeder
             $rows[] = [
                 'first_name' => $firstName,
                 'last_name' => $lastName,
+                // The name above is drawn for the same gender (D-91).
+                'gender' => $gender,
                 'email' => Str::slug("{$firstName} {$lastName}", '.').".{$i}@example.com",
                 // Unique and random-looking; these numbers only ever reach the mock provider (D-02).
                 'phone' => sprintf('+905%02d%07d', 30 + $i % 30, ($i * 104729) % 10_000_000),
