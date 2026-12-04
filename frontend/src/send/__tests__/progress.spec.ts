@@ -4,6 +4,7 @@ import {
   canRetry,
   finishedCount,
   isRunning,
+  outcomeCounts,
   percentDone,
   shouldPoll,
   visibleStatuses,
@@ -48,5 +49,12 @@ describe('sending progress helpers', () => {
       'retry_wait',
       'sent',
     ])
+  })
+
+  it('groups the statuses into what the marketer reads: sent, did not go, cancelled, on its way', () => {
+    expect(
+      outcomeCounts({ sent: 5, failed: 1, skipped: 2, cancelled: 3, queued: 1, retry_wait: 2 }),
+    ).toEqual({ sent: 5, notSent: 3, cancelled: 3, pending: 3 })
+    expect(outcomeCounts({})).toEqual({ sent: 0, notSent: 0, cancelled: 0, pending: 0 })
   })
 })

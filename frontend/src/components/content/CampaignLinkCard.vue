@@ -8,7 +8,13 @@ import type { Campaign, CampaignLink, Catalog, LinkType } from '@/api/types'
 import { errorMessage } from '@/locale/messages'
 import { tr } from '@/locale/tr'
 
-const props = defineProps<{ campaign: Campaign; catalog: Catalog; readonly?: boolean }>()
+const props = defineProps<{
+  campaign: Campaign
+  catalog: Catalog
+  readonly?: boolean
+  /** Claude is writing a channel: the row stays in place, but cannot be changed or saved until it is done. */
+  disabled?: boolean
+}>()
 const emit = defineEmits<{ 'update:campaign': [campaign: Campaign]; dirty: [dirty: boolean] }>()
 
 const type = ref<LinkType>(props.campaign.link.type)
@@ -89,7 +95,7 @@ watch(dirty, (value) => emit('dirty', value), { immediate: true })
       <ElSelect
         v-model="type"
         :aria-label="tr.contentStep.link.label"
-        :disabled="readonly"
+        :disabled="readonly || disabled"
         class="link__select"
       >
         <ElOption
@@ -105,7 +111,7 @@ watch(dirty, (value) => emit('dirty', value), { immediate: true })
         v-model="category"
         :aria-label="tr.contentStep.link.category"
         :placeholder="tr.contentStep.link.category"
-        :disabled="readonly"
+        :disabled="readonly || disabled"
         class="link__select"
       >
         <ElOption
@@ -121,12 +127,12 @@ watch(dirty, (value) => emit('dirty', value), { immediate: true })
         v-model="url"
         :placeholder="tr.contentStep.link.urlPlaceholder"
         :aria-label="tr.contentStep.link.url"
-        :readonly="readonly"
+        :readonly="readonly || disabled"
         class="link__url"
       />
 
       <template v-if="!readonly">
-        <ElButton :loading="saving" class="link__save" @click="save">
+        <ElButton :loading="saving" :disabled="disabled" class="link__save" @click="save">
           {{ tr.contentStep.link.save }}
         </ElButton>
         <span v-if="saved" class="link__saved">{{ tr.contentStep.saved }}</span>

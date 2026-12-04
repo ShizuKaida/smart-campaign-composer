@@ -57,3 +57,19 @@ export function shouldPoll(status: CampaignStatus, counts: Partial<DeliveryCount
 export function visibleStatuses(counts: Partial<DeliveryCounts>): DeliveryStatus[] {
   return DELIVERY_STATUSES.filter((status) => (counts[status] ?? 0) > 0)
 }
+
+/** The end results a marketer reads at a glance: sent, did not go (failed or skipped), cancelled, still on its way. */
+export type Outcome = 'sent' | 'notSent' | 'cancelled' | 'pending'
+
+export const OUTCOMES: Outcome[] = ['sent', 'notSent', 'cancelled', 'pending']
+
+export function outcomeCounts(counts: Partial<DeliveryCounts>): Record<Outcome, number> {
+  const of = (status: DeliveryStatus) => counts[status] ?? 0
+
+  return {
+    sent: of('sent'),
+    notSent: of('failed') + of('skipped'),
+    cancelled: of('cancelled'),
+    pending: of('scheduled') + of('queued') + of('sending') + of('retry_wait'),
+  }
+}

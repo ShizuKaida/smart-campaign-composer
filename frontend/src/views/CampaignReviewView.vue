@@ -95,117 +95,120 @@ onMounted(load)
       <ElButton @click="backToContent">{{ tr.reviewStep.backToContent }}</ElButton>
     </ElAlert>
 
-    <div v-else-if="campaign" class="layout-split">
-      <div class="review__main">
-        <ElAlert
-          v-if="locked"
-          :title="tr.sendStep.lockedNotice"
-          type="info"
-          show-icon
-          :closable="false"
-          class="review__notice"
-        />
+    <template v-else-if="campaign">
+      <!-- Above both columns, so the summary and the side panel start on the same line. -->
+      <ElAlert
+        v-if="locked"
+        :title="tr.sendStep.lockedNotice"
+        type="info"
+        show-icon
+        :closable="false"
+        class="review__notice"
+      />
 
-        <ElCard class="review__card" shadow="never">
-          <template #header>{{ tr.reviewStep.summary }}</template>
-          <dl class="review__list">
-            <div class="review__item">
-              <dt>{{ tr.campaignList.columns.name }}</dt>
-              <dd>{{ campaign.name || tr.campaignList.untitled }}</dd>
-            </div>
-            <div class="review__item">
-              <dt>{{ tr.campaignList.columns.channels }}</dt>
-              <dd>{{ campaign.channels.map((channel) => tr.channels[channel]).join(', ') }}</dd>
-            </div>
-            <div class="review__item review__item--wide">
-              <dt>{{ tr.briefStep.briefLabel }}</dt>
-              <dd class="review__brief">{{ campaign.brief }}</dd>
-            </div>
-            <!-- After approval the recipients are fixed (D-41); the live audience may have changed since. -->
-            <div v-if="campaign.sending" class="review__item review__item--wide">
-              <dt>{{ tr.reviewStep.audience }}</dt>
-              <dd>
-                {{ tr.reviewStep.frozenRecipients }}:
-                {{ numberFormat.format(campaign.sending.recipients) }}
-                <span v-for="channel in campaign.channels" :key="channel" class="review__count">
-                  {{
-                    formatText(tr.reviewStep.channelMessages, { channel: tr.channels[channel] })
-                  }}:
-                  {{ numberFormat.format(campaign.sending.messages[channel] ?? 0) }}
-                </span>
-              </dd>
-            </div>
-            <div v-else-if="campaign.segment" class="review__item review__item--wide">
-              <dt>{{ tr.reviewStep.audience }}</dt>
-              <dd>
-                {{ tr.audienceStep.total }}:
-                {{ numberFormat.format(campaign.segment.audience.total) }}
-                <span v-for="channel in campaign.channels" :key="channel" class="review__count">
-                  {{ formatText(tr.audienceStep.reachable, { channel: tr.channels[channel] }) }}:
-                  {{ numberFormat.format(campaign.segment.audience[channel]) }}
-                </span>
-              </dd>
-            </div>
-            <div class="review__item review__item--wide">
-              <dt>{{ tr.reviewStep.link }}</dt>
-              <dd>{{ linkText(campaign.link) }}</dd>
-            </div>
-          </dl>
-        </ElCard>
+      <div class="layout-split">
+        <div class="review__main">
+          <ElCard class="review__card" shadow="never">
+            <template #header>{{ tr.reviewStep.summary }}</template>
+            <dl class="review__list">
+              <div class="review__item">
+                <dt>{{ tr.campaignList.columns.name }}</dt>
+                <dd>{{ campaign.name || tr.campaignList.untitled }}</dd>
+              </div>
+              <div class="review__item">
+                <dt>{{ tr.campaignList.columns.channels }}</dt>
+                <dd>{{ campaign.channels.map((channel) => tr.channels[channel]).join(', ') }}</dd>
+              </div>
+              <div class="review__item review__item--wide">
+                <dt>{{ tr.briefStep.briefLabel }}</dt>
+                <dd class="review__brief">{{ campaign.brief }}</dd>
+              </div>
+              <!-- After approval the recipients are fixed (D-41); the live audience may have changed since. -->
+              <div v-if="campaign.sending" class="review__item review__item--wide">
+                <dt>{{ tr.reviewStep.audience }}</dt>
+                <dd>
+                  {{ tr.reviewStep.frozenRecipients }}:
+                  {{ numberFormat.format(campaign.sending.recipients) }}
+                  <span v-for="channel in campaign.channels" :key="channel" class="review__count">
+                    {{
+                      formatText(tr.reviewStep.channelMessages, { channel: tr.channels[channel] })
+                    }}:
+                    {{ numberFormat.format(campaign.sending.messages[channel] ?? 0) }}
+                  </span>
+                </dd>
+              </div>
+              <div v-else-if="campaign.segment" class="review__item review__item--wide">
+                <dt>{{ tr.reviewStep.audience }}</dt>
+                <dd>
+                  {{ tr.audienceStep.total }}:
+                  {{ numberFormat.format(campaign.segment.audience.total) }}
+                  <span v-for="channel in campaign.channels" :key="channel" class="review__count">
+                    {{ formatText(tr.audienceStep.reachable, { channel: tr.channels[channel] }) }}:
+                    {{ numberFormat.format(campaign.segment.audience[channel]) }}
+                  </span>
+                </dd>
+              </div>
+              <div class="review__item review__item--wide">
+                <dt>{{ tr.reviewStep.link }}</dt>
+                <dd>{{ linkText(campaign.link) }}</dd>
+              </div>
+            </dl>
+          </ElCard>
 
-        <ElCard v-if="campaign.segment" class="review__card" shadow="never">
-          <template #header>{{ tr.audienceStep.rule }}</template>
-          <RuleView :group="campaign.segment.rule" />
-        </ElCard>
+          <ElCard v-if="campaign.segment" class="review__card" shadow="never">
+            <template #header>{{ tr.audienceStep.rule }}</template>
+            <RuleView :group="campaign.segment.rule" />
+          </ElCard>
 
-        <h2 class="review__title">{{ tr.reviewStep.content }}</h2>
-        <template v-if="locked">
-          <template v-if="catalogStore.catalog">
-            <ChannelContent
+          <h2 class="review__title">{{ tr.reviewStep.content }}</h2>
+          <template v-if="locked">
+            <template v-if="catalogStore.catalog">
+              <ChannelContent
+                v-for="channel in campaign.channels"
+                :key="channel"
+                :campaign="campaign"
+                :channel="channel"
+                :catalog="catalogStore.catalog"
+                :link-version="0"
+                :auto-start="false"
+                readonly
+              />
+            </template>
+          </template>
+          <div v-else class="review__checks">
+            <ChannelCheck
               v-for="channel in campaign.channels"
               :key="channel"
               :campaign="campaign"
               :channel="channel"
-              :catalog="catalogStore.catalog"
-              :link-version="0"
-              :auto-start="false"
-              readonly
+              @state="(state) => (checks[channel] = state)"
             />
-          </template>
-        </template>
-        <div v-else class="review__checks">
-          <ChannelCheck
-            v-for="channel in campaign.channels"
-            :key="channel"
-            :campaign="campaign"
-            :channel="channel"
-            @state="(state) => (checks[channel] = state)"
-          />
+          </div>
         </div>
-      </div>
 
-      <!-- Approval before sending, the delivery status after it; on a phone the status comes first. -->
-      <aside
-        class="layout-split__aside review__aside"
-        :class="{ 'review__aside--delivery': locked }"
-      >
-        <DeliveryProgress
-          v-if="locked"
-          :campaign-id="campaign.id"
-          :status="campaign.status"
-          :timezone="catalogStore.catalog?.sending.timezone ?? 'Europe/Istanbul'"
-          @update:status="statusChanged"
-        />
-        <ApprovalPanel
-          v-else-if="catalogStore.catalog"
-          :campaign="campaign"
-          :sending="catalogStore.catalog.sending"
-          :checks-passed="checksPassed"
-          @approved="(approved) => (campaign = approved)"
-          @back="backToContent"
-        />
-      </aside>
-    </div>
+        <!-- Approval before sending, the delivery status after it; on a phone the status comes first. -->
+        <aside
+          class="layout-split__aside review__aside"
+          :class="{ 'review__aside--delivery': locked }"
+        >
+          <DeliveryProgress
+            v-if="locked"
+            :campaign-id="campaign.id"
+            :status="campaign.status"
+            :timezone="catalogStore.catalog?.sending.timezone ?? 'Europe/Istanbul'"
+            @update:status="statusChanged"
+          />
+          <ApprovalPanel
+            v-else-if="catalogStore.catalog"
+            :campaign="campaign"
+            :sending="catalogStore.catalog.sending"
+            :checks-passed="checksPassed"
+            @approved="(approved) => (campaign = approved)"
+            @back="backToContent"
+          />
+        </aside>
+      </div>
+    </template>
   </section>
 </template>
 

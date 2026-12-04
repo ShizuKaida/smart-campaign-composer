@@ -43,3 +43,15 @@ export function formatTurkeyTime(iso: string, timeZone: string): string {
     timeZone,
   }).format(new Date(iso))
 }
+
+/** "4 Ara 2026 19:35 → 19:36"; the end repeats the date only when it falls on another day. */
+export function formatTurkeyRange(startIso: string, endIso: string, timeZone: string): string {
+  const day = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeZone })
+  const time = new Intl.DateTimeFormat('tr-TR', { timeStyle: 'short', timeZone })
+  const start = new Date(startIso)
+  const end = new Date(endIso)
+  const endText =
+    day.format(start) === day.format(end) ? time.format(end) : formatTurkeyTime(endIso, timeZone)
+
+  return `${formatTurkeyTime(startIso, timeZone)} → ${endText}`
+}

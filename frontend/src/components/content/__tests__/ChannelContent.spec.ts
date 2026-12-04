@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 
+import type { ServerEvent } from '@/api/http'
 import type {
   Campaign,
   Channel,
@@ -13,6 +14,7 @@ import type {
 import { catalog, makeCampaign, simpleRule } from '@/components/segment/__tests__/fixtures'
 
 import ChannelContent from '../ChannelContent.vue'
+import EmailFieldsEditor from '../EmailFieldsEditor.vue'
 import SmsFieldsEditor from '../SmsFieldsEditor.vue'
 
 type Fields = SmsFields | EmailFields
@@ -27,10 +29,12 @@ const mocks = vi.hoisted(() => ({
       ) => Promise<{ data: ContentPreview<SmsMessage> }>
     >(),
   update: vi.fn<(id: string, channel: Channel, fields: Fields) => Promise<{ data: Campaign }>>(),
+  generate:
+    vi.fn<(id: string, channel: Channel, onEvent: (event: ServerEvent) => void) => Promise<void>>(),
 }))
 
 vi.mock('@/api/endpoints', () => ({
-  contentApi: { preview: mocks.preview, update: mocks.update },
+  contentApi: { preview: mocks.preview, update: mocks.update, generate: mocks.generate },
 }))
 
 function campaignWith(text: string, briefChanged = false): Campaign {
@@ -73,6 +77,23 @@ function pending<T>() {
 
 const wrappers: VueWrapper[] = []
 
+async function mountGenerating(channel: Channel): Promise<VueWrapper> {
+  const wrapper = mount(ChannelContent, {
+    props: {
+      campaign: { ...campaignWith('x'), contents: {} },
+      channel,
+      catalog,
+      linkVersion: 0,
+      autoStart: true,
+    },
+    global: { plugins: [ElementPlus] },
+  })
+  wrappers.push(wrapper)
+  await vi.advanceTimersByTimeAsync(0)
+
+  return wrapper
+}
+
 async function mountContent(briefChanged = false): Promise<VueWrapper> {
   const wrapper = mount(ChannelContent, {
     props: {
@@ -100,6 +121,7 @@ describe('ChannelContent', () => {
     vi.useFakeTimers()
     mocks.preview.mockReset()
     mocks.update.mockReset()
+    mocks.generate.mockReset()
   })
 
   afterEach(() => {
@@ -162,5 +184,52 @@ describe('ChannelContent', () => {
     await flushPromises()
 
     expect(wrapper.text()).not.toContain('Brief bu metin yazıldıktan sonra değişti.')
+  })
+
+  it('fills the read-only sms field with the streamed text and shows the status instead of the preview', async () => {
+    const held = pending<void>()
+    mocks.generate.mockImplementation(async (_id, _channel, onEvent) => {
+      onEvent({ event: 'attempt', data: { attempt: 1 } })
+      onEvent({ event: 'delta', data: { text: '{"text":"Merhaba {{first' } })
+      await held.promise
+    })
+    const wrapper = await mountGenerating('sms')
+
+    const field = wrapper.find('textarea')
+    expect((field.element as HTMLTextAreaElement).value).toBe('Merhaba {{first')
+    expect(field.attributes('readonly')).toBeDefined()
+    expect(wrapper.find('.bubble').exists()).toBe(false)
+    expect(wrapper.find('[role="status"]').text()).toBe('Claude metni yazıyor…')
+    expect(wrapper.findComponent(SmsFieldsEditor).props('writing')).toBe(true)
+    expect(wrapper.emitted('writing')?.slice(-1)[0]).toEqual([true])
+    expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+
+    held.resolve()
+  })
+
+  it('shows the email editor fields read-only while Claude writes', async () => {
+    const held = pending<void>()
+    mocks.generate.mockImplementation(async (_id, _channel, onEvent) => {
+      onEvent({ event: 'attempt', data: { attempt: 1 } })
+      onEvent({
+        event: 'delta',
+        data: { text: '{"subject":"Merhaba","headline":"Yeni","paragraphs":["İlk paragraf"' },
+      })
+      await held.promise
+    })
+    const wrapper = await mountGenerating('email')
+
+    const editor = wrapper.findComponent(EmailFieldsEditor)
+    expect(editor.props('writing')).toBe(true)
+    const inputs = wrapper.findAll('input[type="text"], textarea')
+    const values = inputs.map((input) => (input.element as HTMLInputElement).value)
+    expect(values).toContain('Merhaba')
+    expect(values).toContain('İlk paragraf')
+    expect(inputs.length).toBeGreaterThanOrEqual(5)
+    expect(inputs.every((input) => input.attributes('readonly') !== undefined)).toBe(true)
+    expect(wrapper.find('iframe').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Claude metni yazıyor…')
+
+    held.resolve()
   })
 })

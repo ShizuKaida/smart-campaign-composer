@@ -360,6 +360,14 @@ export const tr = {
     notSentAttempts: '{count} deneme',
     notSentLoadFailed: 'Liste yüklenemedi.',
     openCampaign: 'Kampanyayı aç',
+    outcomes: {
+      sent: 'gönderildi',
+      notSent: 'gidemedi',
+      cancelled: 'iptal edildi',
+      pending: 'bekliyor',
+    },
+    notSentLink: '{count} mesaj gidemedi',
+    channelOutcomes: '{channel}: {counts}',
     performanceSoon: 'Tıklama, dönüşüm ve gelir takibi henüz yok; sonraki aşamada eklenecek.',
     reasons: {
       invalid_recipient: 'Geçersiz alıcı',

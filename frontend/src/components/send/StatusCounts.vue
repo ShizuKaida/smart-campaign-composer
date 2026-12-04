@@ -18,7 +18,10 @@ const statuses = computed(() => visibleStatuses(props.counts))
       v-for="status in statuses"
       :key="status"
       class="counts__chip"
-      :class="{ 'counts__chip--failed': status === 'failed' }"
+      :class="{
+        'counts__chip--failed': status === 'failed',
+        'counts__chip--sent': status === 'sent',
+      }"
     >
       {{ tr.sendStep.deliveryStatus[status] }}: {{ numberFormat.format(counts[status] ?? 0) }}
     </span>
@@ -45,6 +48,13 @@ const statuses = computed(() => visibleStatuses(props.counts))
   font-weight: 600;
   color: var(--el-color-danger);
   background: var(--el-color-danger-light-9);
+}
+
+/* Sent messages are green. */
+.counts__chip--sent {
+  font-weight: 600;
+  color: var(--el-color-success);
+  background: var(--el-color-success-light-9);
 }
 
 .counts__empty {
