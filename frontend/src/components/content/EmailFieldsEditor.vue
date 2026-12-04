@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { Delete } from '@element-plus/icons-vue'
 
 import type { ContentPreview, EmailFields, EmailMessage, RuleProblem } from '@/api/types'
 import { MAX_PARAGRAPHS } from '@/content/fields'
@@ -25,6 +26,9 @@ const props = defineProps<{
   checking: boolean
   /** An approved campaign's content is shown without editing (D-84). */
   readonly?: boolean
+  /** Claude is writing (or its text is being checked): the fields are read-only and the preview side shows `status`. */
+  writing?: boolean
+  status?: string
 }>()
 const emit = defineEmits<{ 'update:fields': [fields: EmailFields] }>()
 
@@ -58,26 +62,34 @@ function removeParagraph(index: number) {
   update({ paragraphs: props.fields.paragraphs.filter((_, i) => i !== index) })
 }
 
+const locked = computed(() => props.readonly || props.writing)
 const problemsOf = (path: string) => props.problems.get(path)
 </script>
 
 <template>
   <div class="email">
-    <ElRadioGroup v-model="tab" class="email__tabs">
+    <ElRadioGroup v-model="tab" class="email__tabs" :disabled="writing">
       <ElRadioButton value="edit">{{ tr.contentStep.edit }}</ElRadioButton>
       <ElRadioButton value="preview">{{ tr.contentStep.preview }}</ElRadioButton>
     </ElRadioGroup>
 
     <div class="email__panes">
-      <div class="email__form" :class="{ 'email__pane--hidden': tab !== 'edit' }">
-        <PlaceholderChips v-if="!readonly" :variables="variables" @insert="insert" />
+      <div class="email__form" :class="{ 'email__pane--hidden': tab !== 'edit' && !writing }">
+        <p v-if="writing" role="status" class="email__status email__status--phone">{{ status }}</p>
+        <PlaceholderChips
+          v-if="!readonly"
+          :disabled="writing"
+          :variables="variables"
+          @insert="insert"
+        />
 
         <PlaceholderInput
           :ref="(el) => register('subject', el)"
           :model-value="fields.subject"
+          :shimmer="writing && fields.subject === ''"
           :label="tr.contentStep.fields.subject!"
           :problems="problemsOf('subject')"
-          :readonly="readonly"
+          :readonly="locked"
           @update:model-value="(value: string) => update({ subject: value })"
           @focus="lastFocused = 'subject'"
         />
@@ -86,18 +98,20 @@ const problemsOf = (path: string) => props.problems.get(path)
         <PlaceholderInput
           :ref="(el) => register('preheader', el)"
           :model-value="fields.preheader"
+          :shimmer="writing && fields.preheader === ''"
           :label="tr.contentStep.fields.preheader!"
           :problems="problemsOf('preheader')"
-          :readonly="readonly"
+          :readonly="locked"
           @update:model-value="(value: string) => update({ preheader: value })"
           @focus="lastFocused = 'preheader'"
         />
         <PlaceholderInput
           :ref="(el) => register('headline', el)"
           :model-value="fields.headline"
+          :shimmer="writing && fields.headline === ''"
           :label="tr.contentStep.fields.headline!"
           :problems="problemsOf('headline')"
-          :readonly="readonly"
+          :readonly="locked"
           @update:model-value="(value: string) => update({ headline: value })"
           @focus="lastFocused = 'headline'"
         />
@@ -106,20 +120,29 @@ const problemsOf = (path: string) => props.problems.get(path)
           <PlaceholderInput
             :ref="(el) => register(`p${index}`, el)"
             textarea
+            :autosize="{ minRows: 2, maxRows: 8 }"
             :model-value="paragraph"
+            :shimmer="writing && paragraph === ''"
             :label="formatText(tr.contentStep.fields.paragraph!, { index: index + 1 })"
             :problems="problemsOf(`paragraphs[${index}]`)"
-            :readonly="readonly"
+            :readonly="locked"
             @update:model-value="(value: string) => setParagraph(index, value)"
             @focus="lastFocused = `p${index}`"
-          />
-          <ElButton
-            v-if="!readonly && fields.paragraphs.length > 1"
-            plain
-            @click="removeParagraph(index)"
           >
-            {{ tr.contentStep.removeParagraph }}
-          </ElButton>
+            <template v-if="!readonly && fields.paragraphs.length > 1" #actions>
+              <ElTooltip :content="tr.contentStep.removeParagraph">
+                <ElButton
+                  text
+                  type="danger"
+                  size="small"
+                  :icon="Delete"
+                  :aria-label="tr.contentStep.removeParagraph"
+                  :disabled="writing"
+                  @click="removeParagraph(index)"
+                />
+              </ElTooltip>
+            </template>
+          </PlaceholderInput>
         </div>
         <ul v-if="problemsOf('paragraphs')?.length" class="email__problems">
           <li v-for="(problem, index) in problemsOf('paragraphs')" :key="index">
@@ -128,6 +151,7 @@ const problemsOf = (path: string) => props.problems.get(path)
         </ul>
         <ElButton
           v-if="!readonly && fields.paragraphs.length < MAX_PARAGRAPHS"
+          :disabled="writing"
           @click="update({ paragraphs: [...fields.paragraphs, ''] })"
         >
           {{ tr.contentStep.addParagraph }}
@@ -136,17 +160,27 @@ const problemsOf = (path: string) => props.problems.get(path)
         <PlaceholderInput
           :ref="(el) => register('button_text', el)"
           :model-value="fields.button_text"
+          :shimmer="writing && fields.button_text === ''"
           :label="tr.contentStep.fields.button_text!"
           :problems="problemsOf('button_text')"
-          :readonly="readonly"
+          :readonly="locked"
           @update:model-value="(value: string) => update({ button_text: value })"
           @focus="lastFocused = 'button_text'"
         />
       </div>
 
-      <div class="email__preview" :class="{ 'email__pane--hidden': tab !== 'preview' }">
-        <EmailPreview v-if="preview?.message" :html="preview.message.html" />
-        <ContentCheckResult :preview="preview" :problems="allProblems" :checking="checking" />
+      <div
+        class="email__preview"
+        :class="{
+          'email__pane--hidden': tab !== 'preview' || writing,
+          'email__preview--writing': writing,
+        }"
+      >
+        <p v-if="writing" role="status" class="email__status">{{ status }}</p>
+        <div v-else class="email__fade">
+          <EmailPreview v-if="preview?.message" :html="preview.message.html" />
+          <ContentCheckResult :preview="preview" :problems="allProblems" :checking="checking" />
+        </div>
       </div>
     </div>
   </div>
@@ -173,14 +207,47 @@ const problemsOf = (path: string) => props.problems.get(path)
   min-width: 0;
 }
 
-.email__paragraph {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+/* The preview side keeps its room while Claude writes, so the page does not jump when the preview fades in. */
+.email__preview--writing {
+  min-height: 160px;
 }
 
-.email__paragraph .el-button {
-  align-self: flex-start;
+.email__status {
+  margin: 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+/* On a phone the preview pane is a tab that stays hidden while writing, so the status sits above the fields. */
+.email__status--phone {
+  display: none;
+}
+
+.email__fade {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: email-fade-in 180ms ease-out;
+}
+
+@keyframes email-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .email__fade {
+    animation: none;
+  }
+}
+
+.email__paragraph {
+  min-width: 0;
 }
 
 .email__problems {
@@ -192,6 +259,10 @@ const problemsOf = (path: string) => props.problems.get(path)
 }
 
 @media (max-width: 767px) {
+  .email__status--phone {
+    display: block;
+  }
+
   .email__tabs {
     display: inline-flex;
   }

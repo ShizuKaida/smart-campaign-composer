@@ -46,6 +46,7 @@ export function makeCampaign(segment: Campaign['segment']): Campaign {
     status: segment === null ? 'draft' : 'audience_ready',
     segment,
     link: { type: 'product', category: null, url: null },
+    offer: { type: 'none', percent: null, buy: null, pay: null },
     contents: {},
     sending: null,
     created_at: '2026-11-29T10:00:00Z',

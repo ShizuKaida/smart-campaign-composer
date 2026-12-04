@@ -2,12 +2,15 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
+import { ArrowRight, Check, WarningFilled } from '@element-plus/icons-vue'
 
 import { campaignApi } from '@/api/endpoints'
 import { toApiError } from '@/api/http'
 import type { Campaign, Channel } from '@/api/types'
 import CampaignSteps from '@/components/CampaignSteps.vue'
+import StepActionBar from '@/components/StepActionBar.vue'
 import CampaignLinkCard from '@/components/content/CampaignLinkCard.vue'
+import CampaignOfferCard from '@/components/content/CampaignOfferCard.vue'
 import ChannelContent from '@/components/content/ChannelContent.vue'
 import { isLocked } from '@/campaign/steps'
 import { errorMessage } from '@/locale/messages'
@@ -26,9 +29,27 @@ const loadError = ref<string | null>(null)
 const autoStart = ref(false)
 const linkVersion = ref(0)
 const unsaved = reactive<Record<Channel, boolean>>({ sms: false, email: false })
+// While Claude writes a channel, the link row and the way on stay in place but cannot be used until it is done.
+const writing = reactive<Record<Channel, boolean>>({ sms: false, email: false })
 const linkUnsaved = ref(false)
+const offerUnsaved = ref(false)
+// Which channel's tab is open. Every channel's editor stays mounted while its tab is hidden.
+const activeChannel = ref<Channel>('sms')
+// A campaign without SMS opens on its first channel.
+const openTab = computed({
+  get: () =>
+    campaign.value?.channels.includes(activeChannel.value)
+      ? activeChannel.value
+      : (campaign.value?.channels[0] ?? activeChannel.value),
+  set: (channel: Channel) => {
+    activeChannel.value = channel
+  },
+})
 
-const anyUnsaved = computed(() => unsaved.sms || unsaved.email || linkUnsaved.value)
+const anyUnsaved = computed(
+  () => unsaved.sms || unsaved.email || linkUnsaved.value || offerUnsaved.value,
+)
+const anyWriting = computed(() => writing.sms || writing.email)
 const locked = computed(() => campaign.value !== null && isLocked(campaign.value.status))
 const canReview = computed(
   () => (campaign.value?.status === 'content_ready' || locked.value) && !anyUnsaved.value,
@@ -78,7 +99,8 @@ async function channelUpdated(updated: Campaign) {
   }
 }
 
-function saveLink(updated: Campaign) {
+/** A saved link or offer changes what the previews render, so they are checked again. */
+function saveSetting(updated: Campaign) {
   campaign.value = updated
   linkVersion.value++
 }
@@ -109,9 +131,12 @@ onMounted(load)
 watch(
   () => props.id,
   () => {
+    writing.sms = false
+    writing.email = false
     unsaved.sms = false
     unsaved.email = false
     linkUnsaved.value = false
+    offerUnsaved.value = false
     void load()
   },
 )
@@ -150,74 +175,132 @@ watch(
         class="content__notice"
       />
 
-      <ChannelContent
-        v-for="channel in campaign.channels"
-        :key="`${campaign.id}-${channel}`"
-        :campaign="campaign"
-        :channel="channel"
-        :catalog="catalogStore.catalog"
-        :link-version="linkVersion"
-        :auto-start="autoStart"
-        :readonly="locked"
-        @update:campaign="channelUpdated"
-        @dirty="(value: boolean) => (unsaved[channel] = value)"
-      />
-
       <CampaignLinkCard
         :key="campaign.id"
         :campaign="campaign"
         :catalog="catalogStore.catalog"
         :readonly="locked"
-        @update:campaign="saveLink"
+        :disabled="anyWriting"
+        @update:campaign="saveSetting"
         @dirty="(value: boolean) => (linkUnsaved = value)"
       />
 
-      <div class="content__bar">
-        <span v-if="!canReview" class="content__hint">{{ tr.contentStep.toReviewHint }}</span>
-        <ElButton
-          type="primary"
-          :disabled="!canReview"
-          @click="router.push({ name: 'campaign-review', params: { id } })"
+      <CampaignOfferCard
+        v-if="campaign.channels.includes('email')"
+        :key="campaign.id"
+        :campaign="campaign"
+        :readonly="locked"
+        :disabled="anyWriting"
+        @update:campaign="saveSetting"
+        @dirty="(value: boolean) => (offerUnsaved = value)"
+      />
+
+      <!-- Not lazy: hidden tabs stay mounted, so unsaved edits, a running generation and the dirty events survive switching. -->
+      <ElTabs
+        v-model="openTab"
+        type="border-card"
+        class="content__tabs"
+        :aria-label="tr.contentStep.tabsLabel"
+      >
+        <ElTabPane
+          v-for="channel in campaign.channels"
+          :key="`${campaign.id}-${channel}`"
+          :name="channel"
         >
-          {{ tr.contentStep.toReview }}
-        </ElButton>
-      </div>
+          <template #label>
+            <span class="content__tab">
+              {{ tr.channels[channel] }}
+              <ElTooltip v-if="unsaved[channel]" :content="tr.contentStep.unsavedChanges">
+                <span
+                  class="content__mark content__mark--unsaved"
+                  role="img"
+                  :aria-label="tr.contentStep.unsavedChanges"
+                  >●</span
+                >
+              </ElTooltip>
+              <ElIcon
+                v-else-if="!campaign.contents[channel]"
+                class="content__mark content__mark--missing"
+                role="img"
+                :aria-label="tr.contentStep.tabMissing"
+              >
+                <WarningFilled />
+              </ElIcon>
+              <ElIcon
+                v-else
+                class="content__mark content__mark--saved"
+                role="img"
+                :aria-label="tr.contentStep.saved"
+              >
+                <Check />
+              </ElIcon>
+            </span>
+          </template>
+
+          <ChannelContent
+            embedded
+            :campaign="campaign"
+            :channel="channel"
+            :catalog="catalogStore.catalog"
+            :link-version="linkVersion"
+            :auto-start="autoStart"
+            :readonly="locked"
+            @update:campaign="channelUpdated"
+            @dirty="(value: boolean) => (unsaved[channel] = value)"
+            @writing="(value: boolean) => (writing[channel] = value)"
+          />
+        </ElTabPane>
+      </ElTabs>
+
+      <StepActionBar>
+        <span v-if="!canReview" class="content__hint">{{ tr.contentStep.toReviewHint }}</span>
+        <template #actions>
+          <ElButton
+            type="primary"
+            size="large"
+            :disabled="!canReview"
+            @click="router.push({ name: 'campaign-review', params: { id } })"
+          >
+            {{ tr.contentStep.toReview }}
+            <ElIcon class="el-icon--right"><ArrowRight /></ElIcon>
+          </ElButton>
+        </template>
+      </StepActionBar>
     </template>
   </section>
 </template>
 
 <style scoped>
 .content__notice {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
-/* The way on stays at the bottom of the screen while the content is long. */
-.content__bar {
-  position: sticky;
-  bottom: 0;
-  z-index: 10;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color);
+.content__tabs {
   border-radius: var(--el-border-radius-base);
-  box-shadow: 0 -4px 12px rgb(0 0 0 / 8%);
+}
+
+.content__tab {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.content__mark--unsaved {
+  font-size: 12px;
+  line-height: 1;
+  color: var(--el-color-warning);
+}
+
+.content__mark--missing {
+  color: var(--el-color-warning);
+}
+
+.content__mark--saved {
+  color: var(--el-color-success);
 }
 
 .content__hint {
-  flex: 1;
-  min-width: 200px;
   font-size: 13px;
   color: var(--el-text-color-secondary);
-}
-
-@media (max-width: 767px) {
-  .content__bar .el-button {
-    width: 100%;
-  }
 }
 </style>

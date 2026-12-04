@@ -18,6 +18,7 @@ import type {
   SmsMessage,
 } from '@/api/types'
 import CampaignLinkCard from '@/components/content/CampaignLinkCard.vue'
+import ChannelContent from '@/components/content/ChannelContent.vue'
 import { catalog, makeCampaign, simpleRule } from '@/components/segment/__tests__/fixtures'
 
 type Preview = ContentPreview<SmsMessage | EmailMessage>
@@ -63,6 +64,7 @@ function smsContent(text: string): CampaignContent<SmsFields> {
     generated_by: 'fake',
     template_version: '1',
     updated_at: '2026-11-29T10:00:00Z',
+    brief_changed: false,
   }
 }
 
@@ -150,13 +152,21 @@ describe('CampaignContentView', () => {
     expect(mocks.generate).toHaveBeenCalledTimes(2)
     expect(mocks.generate.mock.calls.map((call) => call[1]).sort()).toEqual(['email', 'sms'])
     expect(router.currentRoute.value.query.generate).toBeUndefined()
-    expect(wrapper.find('.bubble').text()).toContain('Merhaba {{first')
+    // The editor's own fields hold the streamed text, read-only, with the status where the preview will be.
+    const streaming = wrapper.find('#pane-sms textarea')
+    expect((streaming.element as HTMLTextAreaElement).value).toContain('Merhaba {{first')
+    expect(streaming.attributes('readonly')).toBeDefined()
+    expect(wrapper.find('#pane-sms .bubble').exists()).toBe(false)
+    expect(wrapper.find('#pane-sms [role="status"]').text()).toBe('Claude metni yazıyor…')
     expect(wrapper.text()).toContain('Claude metni yazıyor…')
 
     finish()
-    await flushPromises()
+    // The editor returns after the first check, which runs on a timer that flushPromises does not reliably outlast.
+    await vi.waitFor(() =>
+      expect(wrapper.find('#pane-sms textarea').attributes('readonly')).toBeUndefined(),
+    )
 
-    expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe(
+    expect((wrapper.find('#pane-sms textarea').element as HTMLTextAreaElement).value).toBe(
       'Merhaba {{first_name}}',
     )
   })
@@ -214,8 +224,11 @@ describe('CampaignContentView', () => {
     finishSms()
     await flushPromises()
 
-    const toReview = wrapper.findAll('button').find((button) => button.text() === 'Kontrole geç')
-    expect(toReview?.attributes('disabled')).toBeUndefined()
+    // Review opens once each channel's first check is back, which runs on a timer.
+    await vi.waitFor(() => {
+      const toReview = wrapper.findAll('button').find((button) => button.text() === 'Kontrole geç')
+      expect(toReview?.attributes('disabled')).toBeUndefined()
+    })
   })
 
   it('does not generate without the generate flag', async () => {
@@ -290,6 +303,169 @@ describe('CampaignContentView', () => {
 
     expect(mocks.update).toHaveBeenCalledWith('c1', 'sms', { text: 'Merhaba Ayşe!' })
     expect(saveButton().attributes('disabled')).toBeDefined()
+  })
+
+  it('shows regenerated content as saved and saves subsequent edits across reopening', async () => {
+    let stored = withContent('İlk mesaj')
+    mocks.generate.mockImplementation(async (_id, _channel, onEvent) => {
+      onEvent({ event: 'attempt', data: { attempt: 1 } })
+      onEvent({ event: 'delta', data: { text: '{"text":"Yeni mesaj"}' } })
+      stored = withContent('Yeni mesaj')
+      onEvent({ event: 'done', data: { campaign: stored } })
+    })
+    mocks.update.mockImplementation(async (_id, _channel, fields) => {
+      stored = withContent((fields as SmsFields).text)
+      return { data: stored }
+    })
+    const { router, wrapper } = await mountView('/campaigns/c1/content', stored)
+    mocks.get.mockImplementation(async () => ({ data: stored }))
+    // The check of the opened text comes first; the check of the regenerated text is held, so the state before it is
+    // back can be seen however the timers interleave.
+    await vi.waitFor(() => expect(mocks.preview).toHaveBeenCalledOnce())
+    let checked!: () => void
+    mocks.preview.mockImplementationOnce(
+      () => new Promise((resolve) => (checked = () => resolve(previewOf('Yeni mesaj')))),
+    )
+
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === 'Yeniden üret')!
+      .trigger('click')
+    await vi.waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(2))
+
+    // The written text stays on screen until its first check is back; then the editor and its preview come together.
+    const revealed = wrapper.find('textarea')
+    expect((revealed.element as HTMLTextAreaElement).value).toBe('Yeni mesaj')
+    expect(revealed.attributes('readonly')).toBeDefined()
+    expect(wrapper.find('[role="status"]').text()).toBe('Tüm alıcılar kontrol ediliyor…')
+    expect(
+      wrapper
+        .findAll('button')
+        .find((item) => item.text() === 'Kaydet')!
+        .attributes('disabled'),
+    ).toBeDefined()
+    checked()
+    await vi.waitFor(() => expect(wrapper.find('textarea').attributes('readonly')).toBeUndefined())
+
+    expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('Yeni mesaj')
+    expect(wrapper.find('[role="status"]').text()).toBe('Kaydedildi.')
+    expect(
+      wrapper
+        .findAll('button')
+        .find((item) => item.text() === 'Kaydet')!
+        .attributes('disabled'),
+    ).toBeDefined()
+
+    await wrapper.find('textarea').setValue('Yeni mesaj düzenlendi')
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    await wait(450)
+    await flushPromises()
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === 'Kaydet')!
+      .trigger('click')
+    await flushPromises()
+    expect(mocks.update).toHaveBeenCalledWith('c1', 'sms', { text: 'Yeni mesaj düzenlendi' })
+    expect(wrapper.find('[role="status"]').text()).toBe('Kaydedildi.')
+
+    await router.push('/campaigns/c1/review')
+    await router.push('/campaigns/c1/content')
+    await flushPromises()
+    expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe(
+      'Yeni mesaj düzenlendi',
+    )
+    wrapper.unmount()
+  })
+
+  it('waits for regeneration before review and warns before leaving', async () => {
+    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+    let finish!: () => void
+    mocks.generate.mockImplementation(async (_id, _channel, onEvent) => {
+      onEvent({ event: 'attempt', data: { attempt: 1 } })
+      onEvent({ event: 'delta', data: { text: '{"text":"Yeni mesaj"}' } })
+      await new Promise<void>((resolve) => (finish = resolve))
+      onEvent({ event: 'done', data: { campaign: withContent('Yeni mesaj') } })
+    })
+    const { router, wrapper } = await mountView('/campaigns/c1/content', withContent('İlk mesaj'))
+    mocks.get.mockResolvedValue({ data: withContent('Yeni mesaj') })
+    const reviewButton = () =>
+      wrapper.findAll('button').find((item) => item.text() === 'Kontrole geç')!
+
+    try {
+      await wrapper
+        .findAll('button')
+        .find((item) => item.text() === 'Yeniden üret')!
+        .trigger('click')
+      await flushPromises()
+      expect(wrapper.find('textarea').attributes('readonly')).toBeDefined()
+      expect(reviewButton().attributes('disabled')).toBeDefined()
+      await router.push('/campaigns/c1/review')
+      await flushPromises()
+      expect(confirm).toHaveBeenCalledOnce()
+      expect(router.currentRoute.value.name).toBe('campaign-content')
+
+      finish()
+      // The text becomes editable after the first check, which runs on a timer that flushPromises does not reliably outlast.
+      await vi.waitFor(() =>
+        expect(wrapper.find('textarea').attributes('readonly')).toBeUndefined(),
+      )
+      expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('Yeni mesaj')
+      expect(reviewButton().attributes('disabled')).toBeUndefined()
+    } finally {
+      finish()
+      confirm.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
+  it('keeps an in-flight save pending and prevents regeneration until it finishes', async () => {
+    let answer!: (value: { data: Campaign }) => void
+    mocks.update.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const { wrapper } = await mountView('/campaigns/c1/content', withContent('İlk mesaj'))
+    mocks.get.mockResolvedValue({ data: withContent('Kaydedilen mesaj') })
+
+    await wrapper.find('textarea').setValue('Kaydedilen mesaj')
+    await wait(450)
+    await flushPromises()
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === 'Kaydet')!
+      .trigger('click')
+    await flushPromises()
+    // Returning to the old text does not cancel the new text already being saved.
+    await wrapper.find('textarea').setValue('İlk mesaj')
+
+    try {
+      expect(
+        wrapper
+          .findAll('button')
+          .find((item) => item.text() === 'Kontrole geç')!
+          .attributes('disabled'),
+      ).toBeDefined()
+      expect(
+        wrapper
+          .findAll('button')
+          .find((item) => item.text() === 'Yeniden üret')!
+          .attributes('disabled'),
+      ).toBeDefined()
+      answer({ data: withContent('Kaydedilen mesaj') })
+      await flushPromises()
+      expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('İlk mesaj')
+      expect(
+        wrapper
+          .findAll('button')
+          .find((item) => item.text() === 'Kontrole geç')!
+          .attributes('disabled'),
+      ).toBeDefined()
+      expect(
+        wrapper
+          .findAll('button')
+          .find((item) => item.text() === 'Yeniden üret')!
+          .attributes('disabled'),
+      ).toBeUndefined()
+    } finally {
+      wrapper.unmount()
+    }
   })
 
   it('saves the link target', async () => {
@@ -406,5 +582,65 @@ describe('CampaignContentView', () => {
 
     expect(mocks.get).toHaveBeenLastCalledWith('c2')
     expect(wrapper.findComponent(CampaignLinkCard).props('campaign').id).toBe('c2')
+  })
+
+  it('keeps every channel mounted behind its tab, with unsaved edits and the dirty mark', async () => {
+    const email: CampaignContent<EmailFields> = {
+      ...smsContent(''),
+      fields: {
+        subject: 'Konu',
+        preheader: 'Ön metin',
+        headline: 'Başlık',
+        paragraphs: ['Paragraf'],
+        button_text: 'Git',
+      },
+    }
+    const both: Campaign = {
+      ...makeCampaign(segment),
+      channels: ['sms', 'email'],
+      status: 'content_ready',
+      contents: { sms: smsContent('Merhaba'), email },
+    }
+    mocks.preview.mockImplementation(async (_id, channel): Promise<{ data: Preview }> =>
+      channel === 'email'
+        ? {
+            data: {
+              ...previewOf('').data,
+              limits: {},
+              message: { subject: 'Konu', html: '<p>Merhaba</p>' },
+            } as Preview,
+          }
+        : previewOf('Merhaba Ayşe'),
+    )
+    const { wrapper } = await mountView('/campaigns/c1/content', both)
+    const pane = (name: string) => wrapper.find(`#pane-${name}`)
+    const smsText = () => wrapper.find('#pane-sms textarea').element as HTMLTextAreaElement
+    const reviewButton = () =>
+      wrapper.findAll('button').find((item) => item.text() === 'Kontrole geç')!
+
+    // Both editors exist from the start; only the first tab is shown.
+    expect(wrapper.findAllComponents(ChannelContent)).toHaveLength(2)
+    expect(pane('sms').attributes('style') ?? '').not.toContain('display: none')
+    expect(pane('email').attributes('style')).toContain('display: none')
+
+    await wrapper.find('#pane-sms textarea').setValue('Merhaba, değişti')
+    expect(wrapper.find('[aria-label="Kaydedilmemiş değişiklikler var."]').exists()).toBe(true)
+
+    await wrapper.find('#tab-email').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findAllComponents(ChannelContent)).toHaveLength(2)
+    expect(pane('sms').attributes('style')).toContain('display: none')
+    expect(pane('email').attributes('style') ?? '').not.toContain('display: none')
+    // The hidden editor keeps what was typed, and the page still knows about it.
+    expect(smsText().value).toBe('Merhaba, değişti')
+    expect(reviewButton().attributes('disabled')).toBeDefined()
+
+    await wrapper.find('#tab-sms').trigger('click')
+    await flushPromises()
+
+    expect(smsText().value).toBe('Merhaba, değişti')
+    expect(pane('email').attributes('style')).toContain('display: none')
+    wrapper.unmount()
   })
 })

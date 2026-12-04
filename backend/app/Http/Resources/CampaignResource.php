@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Domain\Content\Links\LinkTarget;
+use App\Domain\Content\Offers\Offer;
 use App\Domain\Segment\AudienceCounter;
 use App\Models\Campaign;
 use App\Models\CampaignContent;
@@ -33,6 +34,7 @@ class CampaignResource extends JsonResource
                 'audience' => app(AudienceCounter::class)->count($this->segment_rule),
             ],
             'link' => LinkTarget::of($this->resource)->toArray(),
+            'offer' => Offer::of($this->resource)->toArray(),
             'contents' => (object) $this->contents()->get()->mapWithKeys(fn (CampaignContent $content) => [
                 $content->channel->value => [
                     'fields' => $content->fields,
@@ -40,6 +42,8 @@ class CampaignResource extends JsonResource
                     'generated_by' => $content->generated_by,
                     'template_version' => $content->template_version,
                     'updated_at' => $content->updated_at?->toIso8601String(),
+                    // Saved before the brief last changed, so it was written for the old brief (D-87).
+                    'brief_changed' => $this->brief_updated_at !== null && $content->updated_at?->lt($this->brief_updated_at) === true,
                 ],
             ])->all(),
             // How the campaign was approved and sent (D-84); null before approval.

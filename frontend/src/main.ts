@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import ElementPlus from 'element-plus'
 import elementTurkish from 'element-plus/es/locale/lang/tr'
 import 'element-plus/dist/index.css'
+import './assets/theme.css'
 import './assets/main.css'
 
 import App from './App.vue'

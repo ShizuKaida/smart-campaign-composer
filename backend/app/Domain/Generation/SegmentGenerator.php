@@ -4,6 +4,7 @@ namespace App\Domain\Generation;
 
 use App\Domain\Catalog\Catalog;
 use App\Domain\Content\Links\LinkTarget;
+use App\Domain\Content\Offers\Offer;
 use App\Domain\Llm\LlmCallLog;
 use App\Domain\Llm\LlmClient;
 use App\Domain\Llm\LlmRequest;
@@ -12,6 +13,7 @@ use App\Domain\Segment\RuleErrors;
 use App\Domain\Segment\SegmentRuleValidator;
 use App\Enums\LinkType;
 use App\Enums\LlmPurpose;
+use App\Enums\OfferType;
 use App\Models\Campaign;
 
 /**
@@ -31,11 +33,13 @@ final class SegmentGenerator
     ) {}
 
     /**
+     * @param  string|null  $brief  a new brief to read instead of the stored one; it is stored only with the rule (D-87)
+     *
      * @throws LlmUnavailable
      */
-    public function generate(Campaign $campaign): SegmentGeneration
+    public function generate(Campaign $campaign, ?string $brief = null): SegmentGeneration
     {
-        $messages = [['role' => 'user', 'content' => $this->prompt->brief($campaign->brief)]];
+        $messages = [['role' => 'user', 'content' => $this->prompt->brief($brief ?? $campaign->brief)]];
 
         for ($attempt = 1; ; $attempt++) {
             $request = new LlmRequest(LlmPurpose::Segment, $this->prompt->system(), $messages, $this->prompt->schema());
@@ -63,7 +67,7 @@ final class SegmentGenerator
             $this->log->record($campaign, $request, $this->llm->driver(), $attempt, $startedAt, $response, $errors === [], $errors);
 
             if ($errors === []) {
-                return SegmentGeneration::succeeded($answer['rule'], $answer['assumptions'], $answer['link'], $this->llm->driver());
+                return SegmentGeneration::succeeded($answer['rule'], $answer['assumptions'], $answer['link'], $answer['offer'], $this->llm->driver());
             }
 
             if ($attempt === self::MAX_ATTEMPTS) {
@@ -76,7 +80,7 @@ final class SegmentGenerator
     }
 
     /**
-     * @return array{0: array{rule: array<string, mixed>, assumptions: list<string>, link: LinkTarget}|null, 1: list<array{path: string, code: string, params: array<string, mixed>}>}
+     * @return array{0: array{rule: array<string, mixed>, assumptions: list<string>, link: LinkTarget, offer: Offer}|null, 1: list<array{path: string, code: string, params: array<string, mixed>}>}
      */
     private function read(string $text): array
     {
@@ -94,6 +98,7 @@ final class SegmentGenerator
         }
 
         $link = $this->link($answer->link ?? null, $errors);
+        $offer = $this->offer($answer->offer ?? null, $errors);
 
         if (! isset($answer->rule) || ! is_object($answer->rule)) {
             return [null, [...$errors, ['path' => 'rule', 'code' => 'missing_rule', 'params' => []]]];
@@ -106,7 +111,7 @@ final class SegmentGenerator
         }
 
         return $errors === []
-            ? [['rule' => $result->rule(), 'assumptions' => array_values($assumptions), 'link' => $link], []]
+            ? [['rule' => $result->rule(), 'assumptions' => array_values($assumptions), 'link' => $link, 'offer' => $offer], []]
             : [null, $errors];
     }
 
@@ -150,5 +155,41 @@ final class SegmentGenerator
         }
 
         return new LinkTarget($type, $category);
+    }
+
+    /**
+     * The offer on the products, read from the brief (D-92). Only the numbers that belong to the type are kept.
+     *
+     * @param  list<array{path: string, code: string, params: array<string, mixed>}>  $errors
+     */
+    private function offer(mixed $offer, array &$errors): ?Offer
+    {
+        if (! is_object($offer)) {
+            $errors[] = ['path' => 'offer', 'code' => 'missing_offer', 'params' => []];
+
+            return null;
+        }
+
+        $type = OfferType::tryFrom(is_string($offer->type ?? null) ? $offer->type : '');
+
+        if ($type === null) {
+            $errors[] = ['path' => 'offer.type', 'code' => 'invalid_value', 'params' => ['allowed' => OfferType::values()]];
+
+            return null;
+        }
+
+        $problems = Offer::check($type, $offer->percent ?? null, $offer->buy ?? null, $offer->pay ?? null);
+
+        if ($problems !== []) {
+            array_push($errors, ...$problems);
+
+            return null;
+        }
+
+        return match ($type) {
+            OfferType::Percent => Offer::percent($offer->percent),
+            OfferType::BuyXPayY => Offer::buyXPayY($offer->buy, $offer->pay),
+            OfferType::None => Offer::none(),
+        };
     }
 }

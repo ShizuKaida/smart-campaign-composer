@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { Check } from '@element-plus/icons-vue'
 
 import type { CampaignStatus } from '@/api/types'
 import { STEP_ROUTES, WIZARD_STEPS, reachableSteps, type WizardStep } from '@/campaign/steps'
@@ -60,31 +61,135 @@ function open(step: WizardStep) {
     <span v-else class="steps-compact__title">{{ tr.wizard.steps[active] }}</span>
   </div>
 
-  <ElSteps :active="activeIndex" finish-status="success" align-center class="steps">
-    <ElStep v-for="step in WIZARD_STEPS" :key="step">
-      <template #title>
-        <button v-if="canOpen(step)" type="button" class="step-link" @click="open(step)">
-          {{ tr.wizard.steps[step] }}
-        </button>
-        <span v-else>{{ tr.wizard.steps[step] }}</span>
-      </template>
-    </ElStep>
-  </ElSteps>
+  <!-- Done steps are filled, the current one is ringed; a step the campaign can open is a button (D-89). -->
+  <ol class="steps" :aria-label="tr.wizard.label">
+    <li
+      v-for="(step, index) in WIZARD_STEPS"
+      :key="step"
+      class="steps__item"
+      :class="{ 'is-done': index < activeIndex, 'is-active': index === activeIndex }"
+    >
+      <button
+        v-if="canOpen(step)"
+        type="button"
+        class="steps__step steps__step--link"
+        @click="open(step)"
+      >
+        <span class="steps__dot">
+          <ElIcon v-if="index < activeIndex"><Check /></ElIcon>
+          <template v-else>{{ index + 1 }}</template>
+        </span>
+        <span class="steps__label">{{ tr.wizard.steps[step] }}</span>
+      </button>
+      <span v-else class="steps__step" :aria-current="index === activeIndex ? 'step' : undefined">
+        <span class="steps__dot">
+          <ElIcon v-if="index < activeIndex"><Check /></ElIcon>
+          <template v-else>{{ index + 1 }}</template>
+        </span>
+        <span class="steps__label">{{ tr.wizard.steps[step] }}</span>
+      </span>
+    </li>
+  </ol>
 </template>
 
 <style scoped>
 .steps {
-  margin-bottom: 24px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
 }
 
-.step-link {
-  padding: 0;
+.steps__item {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+/* The line from the previous step, orange once this step is reached. */
+.steps__item + .steps__item::before {
+  position: absolute;
+  top: 21px;
+  right: calc(50% + 24px);
+  left: calc(-50% + 24px);
+  height: 2px;
+  content: '';
+  background: var(--el-border-color);
+  border-radius: 1px;
+}
+
+.steps__item.is-done::before,
+.steps__item.is-active::before {
+  background: var(--el-color-primary);
+}
+
+.steps__step {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 14px;
   font: inherit;
-  color: var(--el-color-primary);
-  cursor: pointer;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
   background: none;
   border: 0;
-  text-decoration: underline;
+  border-radius: 12px;
+}
+
+.steps__step--link {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.steps__step--link:hover {
+  background: var(--el-color-primary-light-9);
+}
+
+.steps__step--link:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+}
+
+.steps__dot {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--el-text-color-secondary);
+  background: var(--el-bg-color);
+  border: 2px solid var(--el-border-color);
+  border-radius: 50%;
+}
+
+.is-done .steps__dot {
+  color: #fff;
+  background: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+}
+
+.is-active .steps__dot {
+  color: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+  box-shadow: 0 0 0 4px var(--el-color-primary-light-8);
+}
+
+.is-done .steps__label {
+  color: var(--el-text-color-regular);
+}
+
+.is-active .steps__label {
+  font-weight: 700;
+  color: var(--el-text-color-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .steps__step--link {
+    transition: none;
+  }
 }
 
 .steps-compact {
@@ -112,6 +217,8 @@ function open(step: WizardStep) {
   }
 
   .steps-compact__title {
+    display: inline-flex;
+    align-items: center;
     min-height: 40px;
     padding: 0;
     font: inherit;

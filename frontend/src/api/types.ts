@@ -92,6 +92,16 @@ export interface CampaignLink {
   url: string | null
 }
 
+/** The offer the email's product cards show (D-92); only the numbers of its type are set. */
+export type OfferType = 'none' | 'percent' | 'buy_x_pay_y'
+
+export interface CampaignOffer {
+  type: OfferType
+  percent: number | null
+  buy: number | null
+  pay: number | null
+}
+
 export interface SmsFields {
   text: string
 }
@@ -111,6 +121,8 @@ export interface CampaignContent<Fields = SmsFields | EmailFields> {
   generated_by: 'fake' | 'anthropic' | null
   template_version: string
   updated_at: string
+  /** Saved before the brief last changed, so it was written for the old brief (D-87). */
+  brief_changed: boolean
 }
 
 export interface Campaign {
@@ -121,6 +133,7 @@ export interface Campaign {
   status: CampaignStatus
   segment: CampaignSegment | null
   link: CampaignLink
+  offer: CampaignOffer
   contents: { sms?: CampaignContent<SmsFields>; email?: CampaignContent<EmailFields> }
   /** How the campaign was approved and sent; null before approval. */
   sending: CampaignSending | null
@@ -228,6 +241,17 @@ export interface CampaignSummary {
   channels: Channel[]
   status: CampaignStatus
   created_at: string
+}
+
+/** A message that did not reach its recipient (D-90); `reason` is a code the UI turns into text (D-56). */
+export interface NotSentMessage {
+  id: string
+  channel: Channel
+  status: 'failed' | 'skipped'
+  reason: string
+  attempts: number
+  at: string | null
+  recipient: { first_name: string; last_name: string; address: string }
 }
 
 export interface Paginated<T> {

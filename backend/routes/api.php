@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CampaignContentController;
 use App\Http\Controllers\CampaignController;
 use App\Http\Controllers\CampaignLinkController;
+use App\Http\Controllers\CampaignOfferController;
 use App\Http\Controllers\CampaignSegmentController;
 use App\Http\Controllers\CampaignSendController;
 use App\Http\Controllers\CatalogController;
@@ -26,11 +27,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/campaigns', [CampaignController::class, 'store']);
     Route::get('/campaigns/{campaign}', [CampaignController::class, 'show']);
 
-    // The rule, content and link change only until approval (D-84).
+    // The rule, content, link and offer change only until approval (D-84, D-92).
     Route::middleware(EnsureCampaignIsEditable::class)->group(function () {
         Route::post('/campaigns/{campaign}/segment/generate', [CampaignSegmentController::class, 'generate']);
         Route::put('/campaigns/{campaign}/segment', [CampaignSegmentController::class, 'update']);
         Route::put('/campaigns/{campaign}/link', [CampaignLinkController::class, 'update']);
+        Route::put('/campaigns/{campaign}/offer', [CampaignOfferController::class, 'update']);
         Route::post('/campaigns/{campaign}/contents/{channel}/generate', [CampaignContentController::class, 'generate'])->whereIn('channel', ['sms', 'email']);
         Route::put('/campaigns/{campaign}/contents/{channel}', [CampaignContentController::class, 'update'])->whereIn('channel', ['sms', 'email']);
     });
@@ -43,6 +45,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/campaigns/{campaign}/cancel', [CampaignSendController::class, 'cancel']);
     Route::post('/campaigns/{campaign}/retry-failed', [CampaignSendController::class, 'retryFailed']);
     Route::get('/campaigns/{campaign}/deliveries/summary', [CampaignSendController::class, 'summary']);
+    Route::get('/campaigns/{campaign}/deliveries/not-sent', [CampaignSendController::class, 'notSent']);
 
     Route::get('/dashboard', [MonitoringController::class, 'dashboard']);
 });

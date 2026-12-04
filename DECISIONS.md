@@ -307,6 +307,16 @@ products in the cart without cluttering the email.
 
 **Note:** For now a sample image is used for the "+N products" card (D-35).
 
+**Built (2026-12-04):**
+- The products are those added to the cart and not bought afterwards, within the segment's interest window and product
+  filters (the same reading as the link, D-79), the latest first. When the link opens a product, that product leads the
+  list. Approval stores up to ten in `campaign_recipients.product_ids` (D-41).
+- The email shows the first three with image, name and price, each opening its product page; the link is built by the
+  backend (D-32). The rest are counted on an orange "+N ürün daha" card without an image, as the blurred image is still
+  postponed (D-35). Cards are centered: side by side, centered as a group, fitting a 600 px email and a phone.
+- The email template is now `email-v3` (D-41).
+- **Changed (2026-12-04):** the cards show the campaign's offer (D-92); the template is now `email-v4`.
+
 ---
 
 ## D-24: Clicks are counted; campaign performance is tracked on the dashboard
@@ -684,6 +694,8 @@ Element Plus is MIT, actively maintained and ships a Turkish locale (D-55).
 
 **Why:** Fast setup during development. Large data is not needed yet.
 
+**Note:** Raised to 5,000 customers on 2026-12-04 (D-91).
+
 ---
 
 ## D-50: Module structure and development order
@@ -927,11 +939,11 @@ used avoids unused infrastructure (rule 3).
 - Emails use the reserved `@example.com` domain. Phone numbers are random `+90 5xx` numbers and only ever reach the mock provider.
 - Cities: İstanbul about 35%, then Ankara, İzmir, Bursa, Antalya and others.
 - Consent: about 65% for SMS, about 75% for email.
-- Products in several categories (about 60).
+- Products in several categories (about 60; 184 since D-91).
 - Behavior over the last 120 days: product views partly turn into cart additions and those partly into purchases,
   tuned so that the sample brief's audience is not empty.
 - Activity profiles: 4 patterns (morning, midday, evening, night owl) with some randomness; about 5% of customers have none.
-- `SEED_CUSTOMERS` sets the customer count; the default is 500 (D-49).
+- `SEED_CUSTOMERS` sets the customer count; the default is 500 (D-49), 5,000 since D-91.
 - `app:seed-if-empty` checks for customers instead of users, so existing databases receive the customer data without being wiped.
   It seeds in one transaction: an interrupted seed leaves nothing behind, so the next start seeds again instead of
   skipping a database that has customers but no behavior.
@@ -1002,6 +1014,7 @@ gives Claude, the editor and the compiler one less node type to handle.
 **Decision:**
 - Customer attributes:
   - `city`: one of the 81 provinces; matched without regard to case or Turkish characters ("istanbul" becomes "İstanbul"). Operators `in`, `not_in`.
+  - `gender`: `female` or `male` (added by D-91). Operators `in`, `not_in`.
   - `age` (from the birth date) and `days_since_signup` (from the signup date). Operators `eq`, `gt`, `gte`, `lt`, `lte`, `between`.
 - Events: `product_view` and `cart_add` are read from `customer_events`; `purchase` from `orders` and `order_items` (D-65).
   Filters: categories and product IDs.
@@ -1092,7 +1105,7 @@ output tokens instead of $4 / $20). The model choice is the project owner's.
 
 ## D-74: Segment generation and the campaign API
 
-**Status:** Accepted · 2026-11-29 · Revised 2026-11-29 (the answer also proposes the link target, D-79)
+**Status:** Accepted · 2026-11-29 · Revised 2026-11-29 (the answer also proposes the link target, D-79) · Revised 2026-12-03 (a changed brief can be sent with generation; a manual edit clears the assumptions, D-87)
 
 **Decision:**
 - Claude's output for a segment is `{rule, assumptions, link}`. `assumptions` are the interpretations Claude made of the
@@ -1288,6 +1301,10 @@ never writes a URL (D-32).
   0 in tests).
 - `LlmClient` gains `stream()`, which yields text and returns the complete response, so the fake still plugs in at
   the lowest layer (D-38).
+- **On screen (added 2026-12-04, changed the same day):** while Claude writes a channel, the screen keeps the
+  editor's layout, so nothing jumps. The text flows into the editor's own fields, read-only; empty fields shimmer and
+  the preview side says that Claude is writing, then that the text is being checked. The link row and the step bar stay
+  in place but cannot be used. When the first check is back, the fields become editable and the preview fades in.
 
 **Why:**
 - D-13 asks for SSE.
@@ -1423,7 +1440,11 @@ never writes a URL (D-32).
     - five 500s in a row
     - no connection
 - **Inbox:** http://localhost:8081 lists every accepted message, newest first, filtered by channel and campaign, with
-  the email shown in a sandboxed iframe. No login, since it is a local fake of an external service.
+  the email shown in a sandboxed iframe. Each message is shown under its campaign's name, which the application sends in
+  the message's `metadata` with the campaign ID, because the provider never reads the application's database. Messages
+  accepted before names were sent show the campaign ID. The recipient's name is sent the same way (`recipient_name`)
+  and shown next to the address; only the address of the message's own channel is sent. No login, since it is a local
+  fake of an external service.
 - **Application side (Delivery module):**
   - `MessageProvider`, implemented by `HttpMessageProvider`, sends with a 5 s timeout, using the message's ID as the
     idempotency key.
@@ -1626,6 +1647,156 @@ never writes a URL (D-32).
 **Why:** A reviewer on Linux or macOS uses `make`; one on Windows uses the same commands without it. A fresh clone
 finds what a used development stack hides: a file missing from git, a migration that only works on old data, a
 first-start step that fails.
+
+---
+
+## D-87: The brief can be edited after creation; a manual rule edit clears the assumptions
+
+**Status:** Accepted · 2026-12-03
+
+**Decision:**
+- "Kuralı düzenle" on the audience step also makes the brief editable.
+- **A changed brief:** saving it has Claude read a new rule, assumptions and link from it. The brief is stored only
+  together with that rule, so the two always describe each other; if generation fails, the old brief and rule stay.
+  - API: `POST /api/campaigns/{id}/segment/generate` takes an optional `brief` (10–2000 characters, as on creation).
+  - Hand edits to the rule, made now or before, are replaced; the UI asks for confirmation first.
+  - The time of the change is kept in `campaigns.brief_updated_at`.
+- **Only the rule changed:** the rule is stored as before, and Claude's assumptions are cleared. The UI says that they
+  were removed because they described the earlier rule.
+- **Content written before a brief change** is kept. The campaign API marks it with `brief_changed`, and the content
+  step shows a warning on it until it is regenerated or edited and saved. The approval check runs the limits again as
+  before (D-80).
+- Until approval only; after approval the brief cannot change either (D-84).
+
+**Why:**
+- The assumptions describe the rule Claude wrote. After a manual edit they would describe a rule that no longer
+  exists, and the content prompt would pass them to Claude as the approved reading of the brief (D-80).
+- Reading the rule from the new brief keeps the brief, the rule and the assumptions consistent.
+- Deleting or rewriting content automatically would lose the marketer's edits and cost LLM calls; a warning leaves the
+  decision with the marketer.
+
+---
+
+## D-88: Screen layout: a side panel, tabs for channels and a bottom action bar
+
+**Status:** Accepted · 2026-12-03
+
+**Decision:**
+- The page is up to 1280 px wide (was 960 px), so a step can show two columns on a desktop.
+- From 1024 px a step has a main column and a 360 px side panel that stays in view while the page scrolls: the audience
+  size in step 2, the approval or the sending status in step 4. Below 1024 px the panel follows the main column.
+- Every wizard step puts its buttons in one bar at the bottom of the screen (`StepActionBar`). The way on is the large
+  main button with an icon; the other buttons are secondary.
+- Step 3 shows one tab per channel instead of stacked cards. Each tab is marked as saved, unsaved or missing. Hidden
+  tabs stay mounted, so their edits, a running generation and the unsaved-change warnings survive switching. The link
+  target is a single row above the tabs.
+- Icons come from `@element-plus/icons-vue`, which was already a dependency.
+
+**Why:** The marketer had to scroll two to three screens on the content and review steps, and the approval button was
+below the first screen. Measured on a 1536×770 screen: content 1862 px → 770 px, review 1473 px → 970 px, and the approval
+is visible on load.
+
+---
+
+## D-89: Theme: one lively orange accent
+
+**Status:** Accepted · 2026-12-03
+
+**Decision:**
+- The look takes its cue from Trendyol's design language without copying it: no Trendyol name, logo or layout.
+- One accent colour, `#f27a1a`, marks what needs attention: main buttons, the selected channel, the active tab, links
+  and key numbers. Everything else is neutral: a light grey page (`#f4f5f7`), white cards without a frame and with a soft,
+  wide shadow, 16 px corners on cards and 8 px on controls, card titles without a dividing line, statuses as pills.
+  Rule conditions are soft grey rows with an orange marker instead of framed boxes.
+- The step bar is the app's own: done steps are filled orange with a check, the current one has an orange ring, and a
+  step the campaign can open is a button that highlights on hover, without an underline.
+- Warnings use amber (`#e0a100`) instead of Element Plus's orange-yellow, so a warning never looks like the accent.
+  Channel tags are neutral grey.
+- The mock provider's inbox uses the same colours, cards and buttons. It copies the values into its own page, because
+  the provider uses nothing of the application (D-44); there the email badge is blue so it stays apart from the accent.
+- Everything is set through Element Plus's CSS variables in one file, `frontend/src/assets/theme.css`; the screens have
+  no colours of their own.
+- Button text on the orange stays white. Its contrast is 2.8:1, below the 4.5:1 of WCAG AA; a deeper orange (`#c2410c`,
+  5.2:1) and dark text on the orange (about 6.5:1) were offered, and the project owner chose the lively orange with white
+  text for its look.
+
+**Why:** The marketer should find the main action at a glance: with a single accent it is the one orange thing on the
+screen. Keeping the theme in variables makes a later change one file.
+
+---
+
+## D-90: Who did not get a campaign is listed on the sending dashboard
+
+**Status:** Accepted · 2026-12-04
+
+**Decision:**
+- On the dashboard, failed counts are red and a campaign's "Gönderilemeyenler" box is a red button. It opens a list of
+  the messages that failed after their attempts or were skipped (D-85): the recipient's name, the address of that
+  channel, the channel, the reason, the number of attempts and the time, the latest first, 20 per page, filterable by
+  channel. On a phone the list fills the screen.
+- API: `GET /api/campaigns/{id}/deliveries/not-sent` with optional `channel` and `page`. The reason is a code the UI
+  turns into text (D-56).
+- The "Kampanyayı aç" button sits at the bottom left of every campaign card.
+- **Changed (2026-12-04):** the campaign card was redesigned to be calmer. The result is shown as large numbers with
+  small coloured dots (green sent, red not sent, grey cancelled, orange pending), and the red box became a single line
+  at the card bottom ("N mesaj gidemedi", with the reasons below it) that opens the same list. "Kampanyayı aç" is a
+  link at the bottom right.
+- **Changed (2026-12-04):** the SMS and Email cards at the top show a ring of the channel's results (sent, not sent,
+  cancelled, pending, in the same colours) with the share of settled messages that were sent in its middle. The
+  audience card of the audience screen shows, for each channel, a ring of the share of the audience that allows it.
+  The sending card of the review screen shows the same ring per channel, and each campaign card on the dashboard one
+  ring of the whole campaign in place of the progress bar. The rings are plain SVG; no chart library was added.
+
+**Why:** The counts said how many messages did not go out, but not to whom. The marketer needs the people to follow up
+or to fix their addresses. The list is read on demand, so the dashboard's polling stays as light as before (D-14).
+
+---
+
+## D-91: Richer seed data: 5,000 customers, 184 products, personas and gender
+
+**Status:** Accepted · 2026-12-04
+
+**Decision:**
+- The seed creates 5,000 customers by default (`SEED_CUSTOMERS`, D-49). Tests pin it to 500 in `phpunit.xml`.
+- 184 products from DummyJSON (D-66), every one with a CDN image, spread over the same 7 categories; cars and
+  motorcycles are left out. The catalog, the schema sent to Claude and the screens do not change.
+- Customers get a gender (`customers.gender`: `female` / `male`), drawn together with the first name. It is a catalog
+  attribute (D-68) with `in` / `not_in`, so a brief like "kadın müşteriler" becomes a rule. The prompt asks Claude to
+  add it only when the brief names a gender; the fake LLM recognizes "kadın" and "erkek". The UI shows Kadın / Erkek.
+- Every customer gets a behavior persona: random browsing (as before), inactive, window shopper, several products left
+  in the cart in the last 30 days, cart partly bought, cart fully bought, the same product carted again and again,
+  loyal buyer, quiet for the last 60 days, one-category shopper, expensive product left in the cart.
+- A test checks that the seed produces these cases. With 5,000 customers the seed writes about 77,000 events and
+  7,200 orders in about 30 seconds.
+- Resetting a running database also wipes the provider's own database (D-83):
+  `php artisan db:wipe --database=provider --force` before `php artisan migrate:fresh --seed --force`.
+
+**Why:** The marketer wants to try campaigns on realistic cases: carts with several products, partly bought carts,
+customers who went quiet, gender-specific offers. 500 customers and 65 products were too thin for that.
+
+---
+
+## D-92: The campaign's offer is shown on the email's product cards
+
+**Status:** Accepted · 2026-12-04
+
+**Decision:**
+- A campaign has an offer on its products: none, a percentage off (`percent`, 1-90) or "buy X, pay for Y"
+  (`buy_x_pay_y`, X at most 10, Y smaller than X). It is stored on the campaign (`offer_type`, `offer_percent`,
+  `offer_buy`, `offer_pay`), next to the link target (D-79), not in the content fields, which are texts only.
+- Claude reads it from the brief together with the rule and the link: the segment answer gets a fourth field, `offer`
+  (D-74). The prompt asks for an offer only when the brief cuts product prices; free shipping or an amount off the
+  order is no offer. An invalid offer is repaired like the rule (D-40). The fake LLM recognizes "%N" and "N al M öde".
+- The marketer changes it on the content screen in an "İndirim" row under the link (`PUT /api/campaigns/{id}/offer`).
+  Like the link, it is locked at approval (D-84) and the texts are not rewritten; they say the offer in their own words.
+- The email's product cards show it (template `email-v4`, D-41): a percentage shows the old price struck through, the
+  discounted price and a "%N" badge on the image; "buy X, pay for Y" shows a diagonal ribbon ("3 AL 2 ÖDE") on the
+  image's top right corner and the normal price. A mail client that ignores positioning shows the badge above the image.
+- Preview, approval check and sending use the same renderer with the campaign's offer (D-31).
+
+**Why:** The marketer wants the recipient to see the saving on the products themselves, not only in the text. A
+structured offer is needed for that; reading it from the brief keeps the flow automatic, and the row on the content
+screen lets the marketer correct it.
 
 ---
 

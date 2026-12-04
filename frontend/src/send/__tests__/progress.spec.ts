@@ -4,8 +4,10 @@ import {
   canRetry,
   finishedCount,
   isRunning,
+  outcomeCounts,
   percentDone,
   shouldPoll,
+  successRate,
   visibleStatuses,
 } from '../progress'
 
@@ -48,5 +50,18 @@ describe('sending progress helpers', () => {
       'retry_wait',
       'sent',
     ])
+  })
+
+  it('groups the statuses into what the marketer reads: sent, did not go, cancelled, on its way', () => {
+    expect(
+      outcomeCounts({ sent: 5, failed: 1, skipped: 2, cancelled: 3, queued: 1, retry_wait: 2 }),
+    ).toEqual({ sent: 5, notSent: 3, cancelled: 3, pending: 3 })
+    expect(outcomeCounts({})).toEqual({ sent: 0, notSent: 0, cancelled: 0, pending: 0 })
+  })
+
+  it('rates the settled messages that were sent, rounding down so a failure never shows 100', () => {
+    expect(successRate({ sent: 999, failed: 1 })).toBe(99)
+    expect(successRate({ sent: 3, skipped: 1, queued: 50, cancelled: 9 })).toBe(75)
+    expect(successRate({ queued: 4 })).toBeNull()
   })
 })

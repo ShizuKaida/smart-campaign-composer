@@ -15,6 +15,15 @@ const emit = defineEmits<{ 'update:modelValue': [settings: SendSettings] }>()
 
 /** The picker works with the Turkey wall-clock time as `YYYY-MM-DDTHH:mm:00`; the offset is added on the way out. */
 const startsAt = computed(() => fromTurkeyIso(props.modelValue.starts_at))
+/**
+ * Equal start and end means no quiet hours; without both the defaults apply. The tag next to the title says which.
+ */
+const quietActive = computed(
+  () =>
+    props.modelValue.quiet_start === undefined ||
+    props.modelValue.quiet_end === undefined ||
+    props.modelValue.quiet_start !== props.modelValue.quiet_end,
+)
 
 function withoutStart(): SendSettings {
   const copy = { ...props.modelValue }
@@ -81,7 +90,15 @@ const isPastDay = (day: Date) => isPastTurkeyDay(day, new Date())
     </ElFormItem>
 
     <div class="settings__quiet">
-      <div class="settings__quiet-title">{{ tr.sendStep.quietHours }}</div>
+      <div class="settings__quiet-title">
+        <span>{{ tr.sendStep.quietHours }}</span>
+        <ElTag size="small" :type="quietActive ? 'primary' : 'info'">
+          {{ quietActive ? tr.sendStep.quietOn : tr.sendStep.quietOff }}
+        </ElTag>
+      </div>
+      <p class="settings__hint settings__hint--top">
+        {{ tr.sendStep.quietHoursHint }} {{ tr.sendStep.noQuietHours }}
+      </p>
       <div class="field-row">
         <ElFormItem :label="tr.sendStep.quietStart" :error="errors?.quiet_start" class="field">
           <ElTimeSelect
@@ -110,7 +127,6 @@ const isPastDay = (day: Date) => isPastTurkeyDay(day, new Date())
           />
         </ElFormItem>
       </div>
-      <p class="settings__hint">{{ tr.sendStep.quietHoursHint }} {{ tr.sendStep.noQuietHours }}</p>
     </div>
   </ElForm>
 </template>
@@ -128,9 +144,27 @@ const isPastDay = (day: Date) => isPastTurkeyDay(day, new Date())
 }
 
 .settings__quiet-title {
-  margin-bottom: 8px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 4px;
   font-size: 14px;
   color: var(--el-text-color-regular);
+}
+
+.settings__hint.settings__hint--top {
+  margin-bottom: 10px;
+}
+
+/* Start and end side by side, also in the narrow side column. */
+.settings__quiet .field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+
+.settings__quiet .field {
+  min-width: 0;
 }
 
 .settings__hint {

@@ -14,7 +14,15 @@ const statuses = computed(() => visibleStatuses(props.counts))
 <template>
   <span class="counts">
     <span v-if="statuses.length === 0" class="counts__empty">0</span>
-    <span v-for="status in statuses" :key="status" class="counts__chip">
+    <span
+      v-for="status in statuses"
+      :key="status"
+      class="counts__chip"
+      :class="{
+        'counts__chip--failed': status === 'failed',
+        'counts__chip--sent': status === 'sent',
+      }"
+    >
       {{ tr.sendStep.deliveryStatus[status] }}: {{ numberFormat.format(counts[status] ?? 0) }}
     </span>
   </span>
@@ -33,6 +41,20 @@ const statuses = computed(() => visibleStatuses(props.counts))
   font-size: 13px;
   background: var(--el-fill-color-light);
   border-radius: 10px;
+}
+
+/* Failed messages stand out in red. */
+.counts__chip--failed {
+  font-weight: 600;
+  color: var(--el-color-danger);
+  background: var(--el-color-danger-light-9);
+}
+
+/* Sent messages are green. */
+.counts__chip--sent {
+  font-weight: 600;
+  color: var(--el-color-success);
+  background: var(--el-color-success-light-9);
 }
 
 .counts__empty {

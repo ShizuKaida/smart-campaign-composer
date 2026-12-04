@@ -1,0 +1,99 @@
+/*
+ * The app's theme on top of Element Plus (D-89): one lively orange as the only accent, neutral grey and white around it.
+ * Element Plus reads every colour, radius and shadow from these variables, so buttons, tabs, tags, links and alerts follow
+ * without per-screen styles. The light and dark steps are the primary mixed with white (light-N: N×10 %) or black
+ * (dark-2: 20 %), the same steps Element Plus derives itself.
+ *
+ * White text on #f27a1a has a contrast of 2.8:1, below the 4.5:1 of WCAG AA; the project owner chose it knowingly (D-89).
+ */
+:root {
+  --el-color-primary: #f27a1a;
+  --el-color-primary-light-3: #f6a25f;
+  --el-color-primary-light-5: #f9bd8d;
+  --el-color-primary-light-7: #fbd7ba;
+  --el-color-primary-light-8: #fce4d1;
+  --el-color-primary-light-9: #fef2e8;
+  --el-color-primary-dark-2: #c26215;
+
+  /* Amber instead of Element Plus's orange-yellow, so a warning never looks like the primary orange. */
+  --el-color-warning: #e0a100;
+  --el-color-warning-light-3: #e9bd4d;
+  --el-color-warning-light-5: #f0d080;
+  --el-color-warning-light-7: #f6e3b3;
+  --el-color-warning-light-8: #f9eccc;
+  --el-color-warning-light-9: #fcf6e6;
+  --el-color-warning-dark-2: #b38100;
+
+  --el-bg-color-page: #f4f5f7;
+  --el-text-color-primary: #1f2329;
+  --el-border-color-lighter: #e8eaee;
+
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-border-radius-round: 999px;
+  --el-card-border-radius: 16px;
+  --el-box-shadow-light: 0 1px 2px rgb(16 24 40 / 4%), 0 6px 20px rgb(16 24 40 / 6%);
+  /* Rows inside a card, such as rule conditions: a soft fill instead of a frame. */
+  --app-soft-fill: #f6f7f9;
+  --app-radius-row: 10px;
+}
+
+/* The main action reads as one: bold text on the filled orange. */
+.el-button {
+  font-weight: 600;
+}
+
+/* Statuses are pills. */
+.el-tag {
+  --el-tag-border-radius: 999px;
+  font-weight: 600;
+}
+
+/*
+ * Cards are white objects on the grey page: no frame, a soft wide shadow, round corners, also where a card asks for no
+ * shadow. The title sits on the card without a dividing line.
+ */
+.el-card,
+.el-card.is-never-shadow {
+  --el-card-border-color: transparent;
+  --el-card-padding: 20px;
+  box-shadow: var(--el-box-shadow-light);
+}
+
+.el-card__header {
+  padding-bottom: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  border-bottom: 0;
+}
+
+.el-card__header + .el-card__body {
+  padding-top: 12px;
+}
+
+/* Channel tabs read as one card. */
+.el-tabs--border-card {
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--el-card-border-radius);
+  box-shadow: var(--el-box-shadow-light);
+}
+
+.el-tabs--border-card > .el-tabs__header {
+  background: var(--app-soft-fill);
+  border-bottom-color: var(--el-border-color-lighter);
+}
+
+.el-alert {
+  border-radius: var(--app-radius-row);
+}
+
+/* A checkbox stays square: the rounder small radius made the 14 px box look like a radio button. */
+.el-checkbox__inner {
+  border-radius: 4px;
+}
+
+/* The active channel tab is marked with the accent, like the selected channel tile. */
+.el-tabs--border-card > .el-tabs__header .el-tabs__item.is-active {
+  box-shadow: inset 0 3px 0 var(--el-color-primary);
+}

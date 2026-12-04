@@ -57,3 +57,34 @@ export function shouldPoll(status: CampaignStatus, counts: Partial<DeliveryCount
 export function visibleStatuses(counts: Partial<DeliveryCounts>): DeliveryStatus[] {
   return DELIVERY_STATUSES.filter((status) => (counts[status] ?? 0) > 0)
 }
+
+/** The end results a marketer reads at a glance: sent, did not go (failed or skipped), cancelled, still on its way. */
+export type Outcome = 'sent' | 'notSent' | 'cancelled' | 'pending'
+
+export const OUTCOMES: Outcome[] = ['sent', 'notSent', 'cancelled', 'pending']
+
+export function outcomeCounts(counts: Partial<DeliveryCounts>): Record<Outcome, number> {
+  const of = (status: DeliveryStatus) => counts[status] ?? 0
+
+  return {
+    sent: of('sent'),
+    notSent: of('failed') + of('skipped'),
+    cancelled: of('cancelled'),
+    pending: of('scheduled') + of('queued') + of('sending') + of('retry_wait'),
+  }
+}
+
+/** The colour of each outcome, the same in dots, bars and rings. */
+export const OUTCOME_COLORS: Record<Outcome, string> = {
+  sent: 'var(--el-color-success)',
+  notSent: 'var(--el-color-danger)',
+  cancelled: 'var(--el-text-color-placeholder)',
+  pending: 'var(--el-color-primary)',
+}
+
+/** Whole-number share of the settled messages (sent or did not go) that were sent; null before any settled. */
+export function successRate(counts: Partial<DeliveryCounts>): number | null {
+  const { sent, notSent } = outcomeCounts(counts)
+
+  return sent + notSent > 0 ? Math.floor((sent / (sent + notSent)) * 100) : null
+}

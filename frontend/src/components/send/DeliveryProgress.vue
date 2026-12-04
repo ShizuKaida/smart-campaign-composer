@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
+import OutcomeDonut from '@/components/send/OutcomeDonut.vue'
 import StatusCounts from '@/components/send/StatusCounts.vue'
 import RetryFailedButton from '@/components/send/RetryFailedButton.vue'
 import { sendApi } from '@/api/endpoints'
@@ -146,7 +147,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <ElCard class="progress">
+  <ElCard class="progress" shadow="never">
     <template #header>
       <div class="progress__header">
         <span>{{ tr.sendStep.progressTitle }}</span>
@@ -183,8 +184,9 @@ onBeforeUnmount(() => {
 
       <ul class="progress__channels">
         <li v-for="item in channels" :key="item.channel">
+          <OutcomeDonut :counts="item.counts" :title="tr.channels[item.channel]" :size="96" />
           <strong>{{ tr.channels[item.channel] }}</strong>
-          <StatusCounts :counts="item.counts" />
+          <StatusCounts :counts="item.counts" class="progress__counts" />
         </li>
       </ul>
 
@@ -258,26 +260,34 @@ onBeforeUnmount(() => {
   font-size: 14px;
 }
 
+/* One ring per channel, side by side; the status chips under each ring name the counts. */
 .progress__channels {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 16px 12px;
   padding: 0;
-  margin: 0 0 12px;
+  margin: 4px 0 16px;
   list-style: none;
 }
 
 .progress__channels li {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
+  flex-direction: column;
+  gap: 6px;
   align-items: center;
+  min-width: 0;
+  text-align: center;
 }
 
+.progress__counts {
+  justify-content: center;
+}
+
+/* Label above value: the card is narrow in the side column. */
 .progress__list {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 4px 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   margin: 0 0 8px;
 }
 
@@ -287,7 +297,7 @@ onBeforeUnmount(() => {
 }
 
 .progress__list dd {
-  margin: 0;
+  margin: 0 0 6px;
 }
 
 .progress__muted {
@@ -302,22 +312,10 @@ onBeforeUnmount(() => {
 
 .progress__actions {
   display: flex;
-  justify-content: flex-end;
   margin-top: 16px;
 }
 
-@media (max-width: 767px) {
-  .progress__list {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-
-  .progress__list dd {
-    margin-bottom: 6px;
-  }
-
-  .progress__actions .el-button {
-    width: 100%;
-  }
+.progress__actions .el-button {
+  width: 100%;
 }
 </style>

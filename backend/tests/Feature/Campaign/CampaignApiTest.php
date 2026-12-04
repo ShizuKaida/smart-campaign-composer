@@ -72,13 +72,14 @@ class CampaignApiTest extends TestCase
             ->assertJsonPath('data.segment.generated_by', 'fake')
             ->assertJsonPath('data.segment.rule.children.0.value', ['İstanbul'])
             ->assertJsonPath('data.link', ['type' => 'product', 'category' => null, 'url' => null])
+            ->assertJsonPath('data.offer', ['type' => 'percent', 'percent' => 30, 'buy' => null, 'pay' => null])
             ->assertJsonPath('data.contents', [])
             ->assertJsonStructure(['data' => ['segment' => ['assumptions', 'audience' => ['total', 'sms', 'email']]]]);
     }
 
     public function test_a_failed_generation_reports_the_problems_and_keeps_the_draft(): void
     {
-        $bad = FakeLlmClient::answer($this->segmentAnswer($this->group('all', $this->attribute('gender', 'in', ['female']))));
+        $bad = FakeLlmClient::answer($this->segmentAnswer($this->group('all', $this->attribute('income', 'in', ['high']))));
         $this->app->make(FakeLlmClient::class)->queue($bad, $bad);
         $campaign = Campaign::factory()->create();
 
@@ -105,17 +106,55 @@ class CampaignApiTest extends TestCase
             ->assertExactJson(['error' => ['code' => 'llm_unavailable', 'params' => ['reason' => 'timeout']]]);
     }
 
+    public function test_a_changed_brief_is_stored_only_with_the_rule_read_from_it(): void
+    {
+        $fake = $this->app->make(FakeLlmClient::class);
+        $campaign = Campaign::factory()->create(['brief' => self::BRIEF]);
+        $this->api('post', "/api/campaigns/{$campaign->id}/segment/generate")->assertOk();
+        $this->api('put', "/api/campaigns/{$campaign->id}/contents/sms", ['fields' => ['text' => 'Sepetin seni bekliyor: {{link}}']])->assertOk()
+            ->assertJsonPath('data.contents.sms.brief_changed', false);
+        $this->travel(1)->minutes();
+
+        $newBrief = "Ankara'daki müşterilere yeni sezon ürünlerini duyur.";
+        $fake->queue(FakeLlmClient::answer($this->segmentAnswer($this->group('all', $this->attribute('city', 'in', ['Ankara'])), ['Ankara olarak okundu.'])));
+
+        $this->api('post', "/api/campaigns/{$campaign->id}/segment/generate", ['brief' => $newBrief])
+            ->assertOk()
+            ->assertJsonPath('data.brief', $newBrief)
+            ->assertJsonPath('data.segment.source', 'llm')
+            ->assertJsonPath('data.segment.rule.children.0.value', ['Ankara'])
+            ->assertJsonPath('data.segment.assumptions', ['Ankara olarak okundu.'])
+            ->assertJsonPath('data.contents.sms.fields.text', 'Sepetin seni bekliyor: {{link}}')
+            ->assertJsonPath('data.contents.sms.brief_changed', true);
+        $this->assertStringContainsString($newBrief, $fake->requests()[1]->messages[0]['content'], 'Claude reads the new brief');
+
+        // A failed generation keeps the old brief, so the brief and the rule never disagree.
+        $fake->queue(new LlmUnavailable('timeout'));
+        $this->api('post', "/api/campaigns/{$campaign->id}/segment/generate", ['brief' => 'Tamamen farklı bir kampanya fikri.'])->assertStatus(503);
+        $this->assertSame($newBrief, $campaign->refresh()->brief);
+
+        $this->api('post', "/api/campaigns/{$campaign->id}/segment/generate", ['brief' => 'kısa'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['brief']);
+
+        // Content saved after the change was written for the new brief.
+        $this->api('put', "/api/campaigns/{$campaign->id}/contents/sms", ['fields' => ['text' => 'Yeni sezon geldi: {{link}}']])->assertOk()
+            ->assertJsonPath('data.contents.sms.brief_changed', false);
+    }
+
     public function test_a_manually_edited_rule_is_validated_and_stored(): void
     {
-        $campaign = Campaign::factory()->create();
+        $campaign = Campaign::factory()->create(['segment_assumptions' => ['Claude bunu böyle okudu.']]);
 
         $this->api('put', "/api/campaigns/{$campaign->id}/segment", ['rule' => $this->group('all', $this->attribute('city', 'in', ['ankara']))])
             ->assertOk()
             ->assertJsonPath('data.status', 'audience_ready')
             ->assertJsonPath('data.segment.source', 'manual')
-            ->assertJsonPath('data.segment.rule.children.0.value', ['Ankara']);
+            ->assertJsonPath('data.segment.rule.children.0.value', ['Ankara'])
+            // Claude's assumptions described its own rule, not this one.
+            ->assertJsonPath('data.segment.assumptions', []);
 
-        $this->api('put', "/api/campaigns/{$campaign->id}/segment", ['rule' => $this->group('all', $this->attribute('gender', 'in', ['x']))])
+        $this->api('put', "/api/campaigns/{$campaign->id}/segment", ['rule' => $this->group('all', $this->attribute('income', 'in', ['x']))])
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'invalid_segment_rule');
 

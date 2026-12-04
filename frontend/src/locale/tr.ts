@@ -22,6 +22,9 @@ export const tr = {
     title: 'Giriş yap',
     email: 'Email',
     password: 'Parola',
+    emailRequired: 'Email adresinizi girin.',
+    emailInvalid: 'Geçerli bir email adresi girin.',
+    passwordRequired: 'Parolanızı girin.',
     submit: 'Giriş yap',
     logout: 'Çıkış yap',
   },
@@ -45,6 +48,7 @@ export const tr = {
   },
 
   wizard: {
+    label: 'Kampanya adımları',
     goTo: 'Adıma git',
     progress: 'Adım {current}/{total}',
     steps: {
@@ -63,6 +67,17 @@ export const tr = {
       "Örnek: Son 30 günde sepetine ürün ekleyip alışveriş yapmayan İstanbul'daki kullanıcılara %30 indirim hatırlatması gönder. Samimi ama kısa olsun.",
     channelsLabel: 'Kanallar',
     channelsHint: 'İçerik yalnızca seçtiğiniz kanallar için üretilir.',
+    channelDescriptions: {
+      sms: 'Kısa ve doğrudan mesaj; en fazla 160 karakter.',
+      email: 'Konu, başlık, paragraflar ve düğmeli mesaj.',
+    },
+    tipsTitle: 'İyi bir brief',
+    tips: [
+      'Kime: hangi müşterilere ulaşmak istediğinizi yazın.',
+      'Ne zaman: davranışın hangi dönemde olduğunu belirtin.',
+      'Teklif: indirim ya da duyuru gibi mesajın konusunu söyleyin.',
+      'Ton: samimi, resmi ya da kısa gibi bir yön verin.',
+    ],
     submit: 'Kaydet ve kitleyi oluştur',
     errors: {
       briefTooShort: 'Brief en az {min} karakter olmalı.',
@@ -74,19 +89,29 @@ export const tr = {
   audienceStep: {
     title: 'Kitle',
     generating: 'Kitle kuralı oluşturuluyor…',
+    generatingHint:
+      "Claude brief'i okuyor ve müşteri kataloğuna göre bir kural hazırlıyor. Bu birkaç saniye sürebilir.",
     regenerate: 'Yeniden üret',
     regenerateConfirm:
       'Elle yaptığınız değişiklikler kaybolacak. Kuralı yeniden üretmek istiyor musunuz?',
     edit: 'Kuralı düzenle',
+    briefLabel: 'Brief',
+    briefChanged:
+      "Brief değişti. Kaydettiğinizde kural, varsayımlar ve link yeni brief'ten yeniden üretilir.",
+    briefRegenerateConfirm:
+      "Brief değiştiği için kural yeni brief'ten yeniden üretilecek; kuralda elle yaptığınız değişiklikler kaybolacak. Devam etmek istiyor musunuz?",
     rule: 'Kural',
     assumptions: 'Varsayımlar',
     noAssumptions: 'Belirtilen bir varsayım yok.',
+    manualAssumptions:
+      "Kural elle düzenlendi. Claude'un varsayımları önceki kuralı anlattığı için kaldırıldı.",
     fakeLlm: 'Sahte LLM',
     fakeLlmHint: 'Bu kural API key olmadan çalışan sahte LLM ile üretildi.',
     manual: 'Elle düzenlendi',
     audience: 'Kitle büyüklüğü',
     total: 'Kurala uyan müşteri',
     reachable: '{channel} izni olan',
+    reachShare: '{channel} izni olan: {total} müşterinin {count} tanesi',
     startEmpty: 'Kuralı elle oluştur',
     generationFailed: 'Kural oluşturulamadı',
     toContent: 'İçeriğe geç',
@@ -101,6 +126,8 @@ export const tr = {
     regenerateConfirm:
       'Elle yaptığınız değişiklikler kaybolacak. {channel} metnini yeniden üretmek istiyor musunuz?',
     noContent: 'Bu kanal için henüz içerik yok.',
+    briefChanged:
+      "Brief bu metin yazıldıktan sonra değişti. Yeni brief'e göre yazdırmak için “Yeniden üret”e basın ya da metni düzenleyip kaydedin.",
     generationFailed: 'İçerik üretilemedi',
     failedAnswerLoaded:
       "Claude'un son cevabı düzenleyiciye yüklendi; işaretli yerleri düzeltip kaydedin.",
@@ -120,9 +147,11 @@ export const tr = {
     needAudience: 'İçerik için önce kampanyanın kitlesini oluşturun.',
     leaveConfirm: 'Kaydedilmemiş değişiklikler kaybolacak. Sayfadan ayrılmak istiyor musunuz?',
     removeParagraphShort: 'Kaldır',
+    tabMissing: 'İçerik yok',
+    tabsLabel: 'Kanallar',
     toReview: 'Kontrole geç',
     toReviewHint:
-      'Kontrole geçmek için seçili her kanalın içeriğini ve link değişikliğini kaydedin.',
+      'Kontrole geçmek için seçili her kanalın içeriğini, link ve indirim değişikliklerini kaydedin.',
     fields: {
       text: 'SMS metni',
       subject: 'Konu',
@@ -136,6 +165,8 @@ export const tr = {
     removeParagraph: 'Paragrafı kaldır',
     link: {
       title: 'Link',
+      inline: 'Link:',
+      hints: 'Linkin kullanımı',
       label: 'Link nereyi açsın?',
       category: 'Kategori',
       url: 'Adres',
@@ -143,6 +174,16 @@ export const tr = {
       save: 'Linki kaydet',
       smsHint: "SMS'teki {{link}} her alıcı için bu sayfaya göre doldurulur.",
       emailHint: "Email'deki düğme bu sayfayı açar.",
+    },
+    offer: {
+      inline: 'İndirim:',
+      label: 'Ürün kartlarında hangi indirim görünsün?',
+      hint: 'Email\'deki ürün kartlarında gösterilir: yüzde indirimde eski ve indirimli fiyat, "3 al 2 öde" gibi kampanyalarda köşede bir etiket. Metinler indirimi kendi cümleleriyle anlatır.',
+      percent: 'Yüzde',
+      percentSuffix: '% indirim',
+      buy: 'Al',
+      pay: 'Öde',
+      save: 'İndirimi kaydet',
     },
   },
 
@@ -155,6 +196,17 @@ export const tr = {
   } as Record<string, string>,
 
   /** What a campaign's link opens (D-79). */
+  offerSummary: {
+    percent: '%{percent} indirim',
+    buyXPayY: '{buy} al {pay} öde',
+  },
+
+  offerTypes: {
+    none: 'İndirim yok',
+    percent: 'Yüzde indirim',
+    buy_x_pay_y: 'X al Y öde',
+  },
+
   linkTypes: {
     product: 'İlgilendiği ürünün sayfası',
     cart: 'Sepet',
@@ -170,6 +222,7 @@ export const tr = {
     frozenRecipients: 'Onayda sabitlenen alıcı',
     channelMessages: '{channel} mesajı',
     link: 'Link',
+    offer: 'İndirim',
     content: 'İçerik',
     checking: 'Tüm alıcılar kontrol ediliyor…',
     checkPassed: 'Tüm alıcılar için sınırlar uygun.',
@@ -195,6 +248,7 @@ export const tr = {
     min: 'En az',
     max: 'En fazla',
     cities: 'Şehirler',
+    values: 'Değerler',
     event: 'Olay',
     withinDays: 'Son kaç gün',
     aggregate: 'Ölçüm',
@@ -242,6 +296,8 @@ export const tr = {
     quietStart: 'Başlangıç',
     quietEnd: 'Bitiş',
     noQuietHours: 'Başlangıç ve bitiş aynıysa sessiz saat uygulanmaz.',
+    quietOn: 'Açık',
+    quietOff: 'Kapalı',
     planTitle: 'Gönderim planı',
     planSendAt: 'Mesajlar {time} itibarıyla gönderilmeye başlar.',
     planShifted: 'Seçilen zaman sessiz saatlere denk geliyor; gönderim {time} saatine kaydırıldı.',
@@ -251,9 +307,9 @@ export const tr = {
     approving: 'Onaylanıyor…',
     approveConfirmTitle: 'Kampanyayı onayla',
     approveConfirm:
-      'Onaydan sonra kitle, içerik ve link değiştirilemez. Alıcı listesi bu anda sabitlenir. Devam edilsin mi?',
+      'Onaydan sonra kitle, içerik, link ve indirim değiştirilemez. Alıcı listesi bu anda sabitlenir. Devam edilsin mi?',
     approved: 'Kampanya onaylandı.',
-    lockedNotice: 'Bu kampanya onaylandı; kitle, içerik ve link artık değiştirilemez.',
+    lockedNotice: 'Bu kampanya onaylandı; kitle, içerik, link ve indirim artık değiştirilemez.',
     progressTitle: 'Gönderim durumu',
     total: 'Toplam mesaj',
     startsAtLabel: 'Gönderim başlangıcı',
@@ -326,7 +382,24 @@ export const tr = {
     sendAt: 'Başlangıç',
     completedAt: 'Bitiş',
     notSentTitle: 'Gönderilemeyenler',
+    notSentShow: 'Kimlere gitmedi?',
+    notSentDialog: '{campaign}: gönderilemeyen mesajlar',
+    notSentAll: 'Tümü',
+    notSentEmpty: 'Gönderilemeyen mesaj yok.',
+    notSentCount: '{count} mesaj',
+    notSentSkipped: 'Atlandı',
+    notSentAttempts: '{count} deneme',
+    notSentLoadFailed: 'Liste yüklenemedi.',
     openCampaign: 'Kampanyayı aç',
+    successRate: 'başarılı',
+    outcomes: {
+      sent: 'gönderildi',
+      notSent: 'gidemedi',
+      cancelled: 'iptal edildi',
+      pending: 'bekliyor',
+    },
+    notSentLink: '{count} mesaj gidemedi',
+    channelOutcomes: '{channel}: {counts}',
     performanceSoon: 'Tıklama, dönüşüm ve gelir takibi henüz yok; sonraki aşamada eklenecek.',
     reasons: {
       invalid_recipient: 'Geçersiz alıcı',
@@ -350,7 +423,12 @@ export const tr = {
       city: 'Şehir',
       age: 'Yaş',
       days_since_signup: 'Üyelik süresi (gün)',
+      gender: 'Cinsiyet',
     } as Record<string, string>,
+    // Values of list fields that need a Turkish name; cities are shown as they are.
+    attributeValues: {
+      gender: { female: 'Kadın', male: 'Erkek' },
+    } as Record<string, Record<string, string>>,
     operators: {
       eq: 'eşit',
       gt: 'büyük',

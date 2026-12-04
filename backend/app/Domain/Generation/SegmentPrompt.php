@@ -3,8 +3,10 @@
 namespace App\Domain\Generation;
 
 use App\Domain\Catalog\Catalog;
+use App\Domain\Content\Offers\Offer;
 use App\Domain\Segment\SegmentRuleSchema;
 use App\Enums\LinkType;
+use App\Enums\OfferType;
 
 /**
  * The prompt and answer schema for turning a brief into a segment rule. Prompts are in English and ask for Turkish
@@ -18,14 +20,18 @@ final class SegmentPrompt
     public function system(): string
     {
         $catalog = json_encode($this->catalog->toArray(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $minPercent = Offer::MIN_PERCENT;
+        $maxPercent = Offer::MAX_PERCENT;
+        $maxBuy = Offer::MAX_BUY;
 
         return <<<PROMPT
         You turn a marketer's campaign brief into an audience rule for a Turkish e-commerce store.
 
-        Return JSON with three fields:
+        Return JSON with four fields:
         - "rule": the audience rule, following the response schema.
         - "assumptions": the interpretations you made of the brief, as short sentences in Turkish. Mention every choice
-          the brief left open, for example how a time window or "did not buy" was read, and which page the link opens.
+          the brief left open, for example how a time window or "did not buy" was read, which page the link opens and
+          how the offer was read.
           Return an empty list only if nothing was open to interpretation.
         - "link": the page the campaign's messages link to. The system builds the address for each customer; you only
           choose the kind of page in "type":
@@ -35,6 +41,15 @@ final class SegmentPrompt
           - "category": a category page, for a campaign about one category. Set "category" to a catalog category.
           - "home": the shop's home page, for general campaigns.
           Set "category" to null unless "type" is "category".
+        - "offer": the offer on the products, which the email shows on each product card. Take it only from the brief;
+          never invent one.
+          - "percent": a percentage off the products, for example "sepetteki ürünlere %15 indirim". Set "percent" to
+            the number ({$minPercent}-{$maxPercent}).
+          - "buy_x_pay_y": buy some products and pay for fewer, for example "3 al 2 öde". Set "buy" and "pay"
+            ("pay" is smaller than "buy", "buy" is at most {$maxBuy}).
+          - "none": the brief names no such offer, or the offer is not a cut in product prices (for example free
+            shipping or a fixed amount off the order).
+          Set the numbers that do not belong to the type to null.
 
         How rules work:
         - A rule is a tree. The root is a group with "match": "all" (every child matches), "any" (at least one child
@@ -49,6 +64,7 @@ final class SegmentPrompt
         Use only the names and values in this catalog:
         <catalog>{$catalog}</catalog>
 
+        Add a "gender" condition only when the brief names a gender, for example "kadın müşteriler" or "erkekler".
         City names must be provinces from the catalog, spelled as listed. Categories must come from the catalog. Do not
         use "product_ids" filters: product IDs are not available to you.
         PROMPT;
@@ -70,7 +86,7 @@ final class SegmentPrompt
     }
 
     /**
-     * `{rule, assumptions, link}`, with the rule part taken from the one segment rule schema file (D-39, D-71).
+     * `{rule, assumptions, link, offer}`, with the rule part taken from the one segment rule schema file (D-39, D-71).
      *
      * @return array<string, mixed>
      */
@@ -79,7 +95,7 @@ final class SegmentPrompt
         return [
             'type' => 'object',
             'additionalProperties' => false,
-            'required' => ['rule', 'assumptions', 'link'],
+            'required' => ['rule', 'assumptions', 'link', 'offer'],
             'properties' => [
                 'rule' => ['$ref' => '#/$defs/group_level_1'],
                 'assumptions' => [
@@ -98,6 +114,18 @@ final class SegmentPrompt
                             ['type' => 'string', 'enum' => $this->catalog->categories()],
                             ['type' => 'null'],
                         ]],
+                    ],
+                ],
+                'offer' => [
+                    'description' => 'The offer on the products, shown on the email\'s product cards (D-92).',
+                    'type' => 'object',
+                    'additionalProperties' => false,
+                    'required' => ['type', 'percent', 'buy', 'pay'],
+                    'properties' => [
+                        'type' => ['type' => 'string', 'enum' => OfferType::values()],
+                        'percent' => ['anyOf' => [['type' => 'integer'], ['type' => 'null']]],
+                        'buy' => ['anyOf' => [['type' => 'integer'], ['type' => 'null']]],
+                        'pay' => ['anyOf' => [['type' => 'integer'], ['type' => 'null']]],
                     ],
                 ],
             ],

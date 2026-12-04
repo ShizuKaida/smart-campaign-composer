@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\Gender;
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -17,8 +18,11 @@ class CustomerFactory extends Factory
      */
     public function definition(): array
     {
+        $gender = fake()->randomElement(Gender::cases());
+
         return [
-            'first_name' => fake()->firstName(),
+            'first_name' => fake()->firstName($gender->value),
+            'gender' => $gender,
             'last_name' => fake()->lastName(),
             'email' => fake()->unique()->userName().'@example.com',
             'phone' => fake()->unique()->numerify('+905#########'),

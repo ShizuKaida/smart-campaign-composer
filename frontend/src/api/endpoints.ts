@@ -5,6 +5,7 @@ import type {
   Audience,
   Campaign,
   CampaignLink,
+  CampaignOffer,
   CampaignSummary,
   Catalog,
   Channel,
@@ -13,6 +14,7 @@ import type {
   DeliverySummary,
   EmailFields,
   EmailMessage,
+  NotSentMessage,
   Paginated,
   SegmentRule,
   SendPlan,
@@ -51,13 +53,20 @@ export const campaignApi = {
   list: (page = 1) => http.get<Paginated<CampaignSummary>>(`/api/campaigns?page=${page}`),
   create: (input: NewCampaign) => http.post<{ data: Campaign }>('/api/campaigns', input),
   get: (id: string) => http.get<{ data: Campaign }>(`/api/campaigns/${id}`),
-  generateSegment: (id: string) =>
-    http.post<{ data: Campaign }>(`/api/campaigns/${id}/segment/generate`),
+  /** With a changed `brief`, the brief is stored together with the rule read from it (D-87). */
+  generateSegment: (id: string, brief?: string) =>
+    http.post<{ data: Campaign }>(
+      `/api/campaigns/${id}/segment/generate`,
+      brief === undefined ? undefined : { brief },
+    ),
   updateSegment: (id: string, rule: SegmentRule) =>
     http.put<{ data: Campaign }>(`/api/campaigns/${id}/segment`, { rule }),
   /** Changes the page {{link}} opens (D-79); `url` only for a custom link, `category` only for a category link. */
   updateLink: (id: string, link: CampaignLink) =>
     http.put<{ data: Campaign }>(`/api/campaigns/${id}/link`, link),
+  /** Changes the offer the email's product cards show (D-92). */
+  updateOffer: (id: string, offer: CampaignOffer) =>
+    http.put<{ data: Campaign }>(`/api/campaigns/${id}/offer`, offer),
 }
 
 /** Approval and sending (D-84). */
@@ -78,6 +87,11 @@ export const sendApi = {
     http.post<{ data: { retried: number } }>(`/api/campaigns/${id}/retry-failed`),
   summary: (id: string) =>
     http.get<{ data: DeliverySummary }>(`/api/campaigns/${id}/deliveries/summary`),
+  /** Who did not get the campaign and why, latest first, 20 per page (D-90). */
+  notSent: (id: string, page = 1, channel: Channel | null = null) =>
+    http.get<Paginated<NotSentMessage>>(
+      `/api/campaigns/${id}/deliveries/not-sent?page=${page}${channel === null ? '' : `&channel=${channel}`}`,
+    ),
 }
 
 /** Monitoring (D-85). */

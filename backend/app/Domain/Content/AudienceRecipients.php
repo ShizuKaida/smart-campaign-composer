@@ -16,7 +16,7 @@ use Illuminate\Support\Collection;
 /**
  * The customers a campaign's channel reaches. Before approval: those its segment rule matches who accept the channel;
  * consent is not part of the rule (D-29), it is applied here and checked again right before sending (rule 5). After
- * approval: the recipients fixed then, each with the product fixed for them (D-41), so a preview or a check shows
+ * approval: the recipients fixed then, each with the products fixed for them (D-41), so a preview or a check shows
  * exactly what is sent, whatever the rule or the customers' behavior did since.
  */
 final class AudienceRecipients
@@ -26,6 +26,7 @@ final class AudienceRecipients
     public function __construct(
         private readonly RuleCompiler $compiler,
         private readonly LinkBuilder $links,
+        private readonly RecipientProducts $products,
     ) {}
 
     /**
@@ -60,21 +61,22 @@ final class AudienceRecipients
     }
 
     /**
-     * The recipient of one approved message: the product fixed at approval and the customer's current name (D-41).
+     * The recipient of one approved message: the products fixed at approval and the customer's current name (D-41).
      * Sending and the preview of an approved campaign both build it here (D-31).
      */
     public function forDelivery(Delivery $delivery): Recipient
     {
         $customer = $delivery->customer;
-        $productId = $delivery->recipient->linkProductId();
+        $productIds = array_map('intval', $delivery->recipient->product_ids);
 
         return new Recipient(
             $customer->id,
             $customer->first_name,
             $customer->last_name,
             $customer->city,
-            $this->links->url(LinkTarget::of($delivery->campaign), $productId),
-            $productId,
+            $this->links->url(LinkTarget::of($delivery->campaign), $delivery->recipient->linkProductId()),
+            $productIds,
+            $this->products->cards($productIds),
         );
     }
 
@@ -114,15 +116,18 @@ final class AudienceRecipients
     private function recipients(Campaign $campaign, Collection $customers): array
     {
         $target = LinkTarget::of($campaign);
-        $products = $this->links->productsFor($campaign, $customers->pluck('id')->all());
+        $customerIds = $customers->pluck('id')->all();
+        $linkProducts = $this->links->productsFor($campaign, $customerIds);
+        $productIds = $this->products->forCustomers($campaign, $customerIds, $linkProducts);
 
         return $customers->map(fn (Customer $customer) => new Recipient(
             $customer->id,
             $customer->first_name,
             $customer->last_name,
             $customer->city,
-            $this->links->url($target, $products[$customer->id]),
-            $products[$customer->id],
+            $this->links->url($target, $linkProducts[$customer->id]),
+            $productIds[$customer->id],
+            $this->products->cards($productIds[$customer->id]),
         ))->all();
     }
 }

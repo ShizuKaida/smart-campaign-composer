@@ -77,6 +77,14 @@ class DeliveryFlowTest extends TestCase
         $sms = ProviderMessage::query()->where('to', '+905551110001')->sole();
         $this->assertSame('Ayşe, sepetin seni bekliyor: https://shop.example.com', $sms->text);
         $this->assertSame(Delivery::query()->where('customer_id', $this->ayse->id)->where('channel', 'sms')->value('id'), $sms->idempotency_key);
+        $metadata = $sms->metadata;
+        ksort($metadata);
+        $this->assertSame([
+            'campaign_id' => $campaign->id,
+            'campaign_name' => null,
+            'delivery_id' => $sms->idempotency_key,
+            'recipient_name' => "{$this->ayse->first_name} {$this->ayse->last_name}",
+        ], $metadata, 'the inbox can name the campaign and the recipient');
         $this->assertTrue(Delivery::query()->get()->every(fn (Delivery $delivery) => $delivery->attempts === 1 && $delivery->provider_message_id !== null));
     }
 

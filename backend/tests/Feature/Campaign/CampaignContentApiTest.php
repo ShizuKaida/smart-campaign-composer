@@ -51,6 +51,7 @@ class CampaignContentApiTest extends TestCase
         $this->postJson("{$base}/contents/sms/preview", [], $this->spaHeaders())->assertUnauthorized();
         $this->putJson("{$base}/contents/sms", [], $this->spaHeaders())->assertUnauthorized();
         $this->putJson("{$base}/link", [], $this->spaHeaders())->assertUnauthorized();
+        $this->putJson("{$base}/offer", [], $this->spaHeaders())->assertUnauthorized();
         $this->getJson("{$base}/contents/email/preview", $this->spaHeaders())->assertUnauthorized();
     }
 
@@ -90,6 +91,32 @@ class CampaignContentApiTest extends TestCase
             ->assertUnprocessable()
             ->assertExactJson(['error' => ['code' => 'channel_not_selected', 'params' => ['channel' => 'email']]]);
         $this->api('post', "/api/campaigns/{$smsOnly->id}/contents/push/generate")->assertNotFound();
+    }
+
+    public function test_regenerated_content_replaces_the_saved_fields_and_can_be_edited_again(): void
+    {
+        foreach (['sms', 'email'] as $channel) {
+            $uri = "/api/campaigns/{$this->campaign->id}/contents/{$channel}";
+            $original = $channel === 'sms' ? $this->smsContent('İlk mesaj') : $this->emailContent(['subject' => 'İlk konu']);
+            $generated = $channel === 'sms' ? $this->smsContent('Yeni mesaj') : $this->emailContent(['subject' => 'Yeni konu']);
+            $edited = $channel === 'sms' ? $this->smsContent('Düzenlenmiş mesaj') : $this->emailContent(['subject' => 'Düzenlenmiş konu']);
+
+            $this->api('put', $uri, ['fields' => $original])->assertOk();
+            $this->app->make(FakeLlmClient::class)->queue(FakeLlmClient::answer($generated));
+
+            $events = $this->events($this->api('post', "{$uri}/generate")->assertOk());
+            $this->assertSame('done', end($events)['event']);
+            $this->assertEquals($generated, end($events)['data']['campaign']['contents'][$channel]['fields']);
+            $this->api('get', "/api/campaigns/{$this->campaign->id}")
+                ->assertJsonPath("data.contents.{$channel}.source", 'llm')
+                ->assertJsonPath("data.contents.{$channel}.fields", fn (array $fields) => $fields == $generated);
+
+            $this->api('put', $uri, ['fields' => $edited])->assertOk();
+            $this->api('get', "/api/campaigns/{$this->campaign->id}")
+                ->assertJsonPath("data.contents.{$channel}.source", 'manual')
+                ->assertJsonPath("data.contents.{$channel}.fields", fn (array $fields) => $fields == $edited);
+            $this->assertSame(1, $this->campaign->contents()->where('channel', $channel)->count());
+        }
     }
 
     public function test_generation_problems_arrive_as_error_events(): void
@@ -198,6 +225,30 @@ class CampaignContentApiTest extends TestCase
 
         $this->api('post', "/api/campaigns/{$this->campaign->id}/contents/sms/preview", ['fields' => $this->smsContent('Bak: {{link}}')])
             ->assertJsonPath('data.message.text', 'Bak: https://kampanya.shop.example.com/kis');
+    }
+
+    public function test_the_offer_can_be_changed(): void
+    {
+        $uri = "/api/campaigns/{$this->campaign->id}/offer";
+
+        $this->api('get', "/api/campaigns/{$this->campaign->id}")
+            ->assertJsonPath('data.offer', ['type' => 'none', 'percent' => null, 'buy' => null, 'pay' => null]);
+
+        $this->api('put', $uri, ['type' => 'percent', 'percent' => 15, 'buy' => 3])
+            ->assertOk()
+            ->assertJsonPath('data.offer', ['type' => 'percent', 'percent' => 15, 'buy' => null, 'pay' => null]);
+
+        $this->api('put', $uri, ['type' => 'buy_x_pay_y', 'buy' => 3, 'pay' => 2])
+            ->assertOk()
+            ->assertJsonPath('data.offer', ['type' => 'buy_x_pay_y', 'percent' => null, 'buy' => 3, 'pay' => 2]);
+
+        $this->api('put', $uri, ['type' => 'percent', 'percent' => 95])->assertUnprocessable()->assertJsonValidationErrors(['percent']);
+        $this->api('put', $uri, ['type' => 'buy_x_pay_y', 'buy' => 2, 'pay' => 2])->assertUnprocessable()->assertJsonValidationErrors(['pay']);
+        $this->api('put', $uri, ['type' => 'free_shipping'])->assertUnprocessable()->assertJsonValidationErrors(['type']);
+
+        $this->api('put', $uri, ['type' => 'none'])
+            ->assertOk()
+            ->assertJsonPath('data.offer', ['type' => 'none', 'percent' => null, 'buy' => null, 'pay' => null]);
     }
 
     public function test_the_catalog_lists_placeholders_and_link_types(): void

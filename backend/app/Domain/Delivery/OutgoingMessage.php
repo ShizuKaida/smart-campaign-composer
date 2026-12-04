@@ -12,7 +12,7 @@ final readonly class OutgoingMessage
 {
     /**
      * @param  array<string, string>  $content  `text` for SMS; `subject`, `preheader` and `html` for email
-     * @param  array<string, scalar>  $metadata  passed through to the provider, for example the campaign
+     * @param  array<string, scalar|null>  $metadata  passed through to the provider, for example the campaign
      */
     private function __construct(
         public string $key,
@@ -23,7 +23,7 @@ final readonly class OutgoingMessage
     ) {}
 
     /**
-     * @param  array<string, scalar>  $metadata
+     * @param  array<string, scalar|null>  $metadata
      */
     public static function sms(string $key, string $phone, string $text, array $metadata = []): self
     {
@@ -31,7 +31,7 @@ final readonly class OutgoingMessage
     }
 
     /**
-     * @param  array<string, scalar>  $metadata
+     * @param  array<string, scalar|null>  $metadata
      */
     public static function email(string $key, string $address, string $subject, string $preheader, string $html, array $metadata = []): self
     {

@@ -5,10 +5,11 @@ namespace App\Domain\Llm\Fake;
 use App\Domain\Catalog\Cities;
 use App\Enums\CustomerEventType;
 use App\Enums\LinkType;
+use App\Enums\OfferType;
 
 /**
  * Writes a plausible segment answer from simple patterns in a Turkish brief, so the app works without an API key
- * (D-75). It recognizes city names, "son N gün", age ranges, carts and purchases; anything else falls back to
+ * (D-75). It recognizes city names, "son N gün", age ranges, carts, purchases and offers; anything else falls back to
  * "viewed a product recently". The assumptions say the rule came from the fake.
  */
 final class FakeSegmentWriter
@@ -27,7 +28,7 @@ final class FakeSegmentWriter
     ];
 
     /**
-     * @return array{rule: array<string, mixed>, assumptions: list<string>, link: array{type: string, category: ?string}}
+     * @return array{rule: array<string, mixed>, assumptions: list<string>, link: array{type: string, category: ?string}, offer: array{type: string, percent: ?int, buy: ?int, pay: ?int}}
      */
     public function write(string $brief): array
     {
@@ -41,6 +42,13 @@ final class FakeSegmentWriter
 
         if ($cities !== []) {
             $children[] = ['type' => 'attribute', 'field' => 'city', 'op' => 'in', 'value' => $cities];
+        }
+
+        $women = preg_match('/kadın/u', $text) === 1;
+        $men = preg_match('/erkek/u', $text) === 1;
+
+        if ($women !== $men) {
+            $children[] = ['type' => 'attribute', 'field' => 'gender', 'op' => 'in', 'value' => [$women ? 'female' : 'male']];
         }
 
         if (preg_match('/(\d{2})\s*[-–]\s*(\d{2})\s*yaş/u', $text, $age) === 1) {
@@ -64,10 +72,16 @@ final class FakeSegmentWriter
         [$link, $linkAssumption] = $this->link($text);
         $assumptions[] = $linkAssumption;
 
+        $offer = FakeOffer::read($brief);
+        $assumptions[] = $offer->type === OfferType::None
+            ? "Brief'te ürün fiyatlarına uygulanan bir indirim bulunmadı."
+            : "İndirim \"{$offer->label()}\" olarak okundu; email'deki ürün kartlarında gösterilir.";
+
         return [
             'rule' => ['type' => 'group', 'match' => 'all', 'children' => $children],
             'assumptions' => $assumptions,
             'link' => $link,
+            'offer' => $offer->toArray(),
         ];
     }
 

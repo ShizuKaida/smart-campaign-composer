@@ -66,9 +66,9 @@ Değiştirmek için `METRICS_TOKEN`'ı kabukta ya da `compose.yaml`'ın yanında
 ### Claude ya da sahte LLM
 
 Backend varsayılan olarak sahte bir LLM kullanır (`LLM_DRIVER=fake`); böylece her şey API key olmadan çalışır. Sahte
-LLM, brief'teki basit kalıplardan (şehir adları, "sepet", "son N gün", yaş aralıkları, kategori kelimeleri) bir kural
-üretir ve bunu varsayımlarda belirtir. SMS ve email metinlerini, brief'teki "%30" gibi bir indirimi kullanarak bir
-şablondan yazar. Cevabını küçük parçalar halinde akıtır; parçalar arasındaki bekleme `LLM_FAKE_STREAM_DELAY_MS` ile
+LLM, brief'teki basit kalıplardan (şehir adları, "kadın" / "erkek", "sepet", "son N gün", yaş aralıkları, kategori kelimeleri) bir kural
+üretir, "%15" ya da "3 al 2 öde" gibi bir indirimi okur ve bunu varsayımlarda belirtir. SMS ve email metinlerini aynı
+indirimi anan bir şablondan yazar. Cevabını küçük parçalar halinde akıtır; parçalar arasındaki bekleme `LLM_FAKE_STREAM_DELAY_MS` ile
 ayarlanır.
 
 Claude'u kullanmak için `backend/.env` içinde şunları ayarlayın:
@@ -159,14 +159,20 @@ Her makine, sabit bir rastgelelik tohumuyla üretilen aynı sahte veriyi alır:
 
 | Veri | Miktar |
 |---|---|
-| Müşteriler | 500 (`SEED_CUSTOMERS`): Türkçe isimler, yaklaşık %5'i bilerek uzun; `@example.com` email adresleri; SMS ve email izinleri; müşterilerin çoğunda telefon kullanım profili |
-| Ürünler | 7 kategoride 65 ürün, Türkçe adlar ve TL fiyatları. Görseller harici bir CDN'deki (DummyJSON) webp dosyaları |
-| Davranış | Yaklaşık 120 günlük ürün görüntüleme ve sepete ekleme olayları, ayrıca kalemleriyle siparişler; sepetlerin çoğu siparişe dönüşmeden bırakılmış |
+| Müşteriler | 5.000 (`SEED_CUSTOMERS`): Türkçe isimler, yaklaşık %5'i bilerek uzun; cinsiyet (kadın / erkek); `@example.com` email adresleri; SMS ve email izinleri; müşterilerin çoğunda telefon kullanım profili |
+| Ürünler | 7 kategoride 184 ürün, Türkçe adlar ve TL fiyatları. Görseller harici bir CDN'deki (DummyJSON) webp dosyaları |
+| Davranış | Yaklaşık 120 günlük ürün görüntüleme ve sepete ekleme olayları, ayrıca kalemleriyle siparişler. Her müşterinin bir profili var: rastgele gezinen, sadece bakan, sepette birden çok ürün bırakan, sepetinin bir kısmını ya da hepsini alan, aynı ürünü tekrar tekrar sepete ekleyen, sadık alıcı, 60 gündür sessiz, tek kategoriye bağlı, pahalı ürünü sepette bırakan |
 
 Miktarı değiştirmek için `backend/.env` içinde `SEED_CUSTOMERS` değerini değiştirip `make fresh` çalıştırın. 5.000
-müşteriyle seed yaklaşık 10 saniyede yaklaşık 69.000 davranış olayı ve 5.200 sipariş yazar. Seed tek bir transaction
+müşteriyle seed yaklaşık 30 saniyede yaklaşık 77.000 davranış olayı ve 7.200 sipariş yazar. Seed tek bir transaction
 içinde çalışır: yarıda durursa geride hiçbir şey kalmaz ve bir sonraki açılış yeniden seed eder. Ürün görselleri için
 internet gerekir; internet yoksa görseller görünmez, geri kalan her şey çalışır.
+
+Stack çalışırken yalnızca veriyi yeniden yüklemek için (bu, bütün kampanyaları ve mock sağlayıcının gelen kutusunu siler):
+
+```sh
+docker compose run --rm --no-deps app sh -c "php artisan db:wipe --database=provider --force && php artisan migrate:fresh --seed --force"
+```
 
 ## Mimari özeti
 
@@ -239,7 +245,9 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
   - `POST /api/campaigns/{id}/segment/generate` brief'i LLM ile bir kurala çevirir. Yanıt kuralın JSON Schema'sına
     uymak zorundadır (structured outputs) ve elle düzenlenmiş bir kuralla aynı doğrulamadan geçer; geçmezse LLM
     sorunları geri alır ve bir kez daha dener. Yanıtta kural, varsayımlar (Türkçe) ve kitle büyüklüğü bulunur.
-  - `PUT /api/campaigns/{id}/segment` elle düzenlenmiş bir kuralı kaydeder; `GET /api/campaigns/{id}` kampanyayı döndürür;
+    Gövdede değişmiş bir `brief` varsa kural ondan okunur ve brief yalnızca o kuralla birlikte kaydedilir (D-87);
+    değişiklikten önce kaydedilmiş içerik `brief_changed` ile işaretlenir.
+  - `PUT /api/campaigns/{id}/segment` elle düzenlenmiş bir kuralı kaydeder ve Claude'un varsayımlarını temizler (D-87); `GET /api/campaigns/{id}` kampanyayı döndürür;
     `GET /api/campaigns` kampanyaları en yeniden eskiye, sayfa başına 20 tane listeler.
   - Her LLM çağrısı token, süre ve doğrulama hatalarıyla birlikte `llm_calls` tablosuna yazılır.
 - Kampanya linkleri (D-79): metinlerde `{{link}}` bulunur; backend onu her alıcı için doldurur. Claude link hedefini
@@ -249,6 +257,9 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
   - `custom`: pazarlamacının girdiği, mağazanın adresinde ya da `CAMPAIGN_LINK_HOSTS` içinde olması gereken bir adres
 
   `PUT /api/campaigns/{id}/link` hedefi değiştirir. Linkler `SHOP_URL`'deki sahte mağazayı gösterir.
+- Kampanya indirimi (D-92): Claude ürünlerdeki indirimi de brief'ten okur: yok, yüzde indirim (1-90) ya da "X al Y öde"
+  (X en fazla 10). `PUT /api/campaigns/{id}/offer` onaya kadar bunu değiştirir. Email'deki ürün kartları indirimi
+  gösterir: üstü çizili eski fiyat ve "%N" rozetiyle indirimli fiyat ya da çapraz bir "3 AL 2 ÖDE" şeridi.
 - İçerik üretimi (D-80, D-81):
   - `POST /api/campaigns/{id}/contents/{sms|email}/generate` kanalın metinlerini LLM ile yazar ve Server-Sent Events
     olarak akıtır: `attempt`, `delta` parçaları, ardından `done` ya da `error`.
@@ -266,43 +277,63 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
     yalnızca frontend'den gelen isteklerde geçerlidir.
   - Seçilen her kanalın içeriği olunca kampanya `content_ready` olur.
 - Türkçe pazarlamacı ekranları (Element Plus ile Vue 3); 360 px genişlikten itibaren telefonda ve masaüstünde kullanılabilir (D-78):
+  - Yerleşim (D-88): 1024 px'ten itibaren bir adımda bir ana sütun ve görünür kalan bir yan panel bulunur (2. adımda
+    kitle büyüklüğü, 4. adımda onay ya da gönderim durumu). Her adımın düğmeleri ekranın altındaki bir çubuktadır;
+    ilerleten düğme büyük ana düğmedir. 1024 px'in altında panel ana sütunun ardından gelir.
+  - Tema (D-89): açık gri sayfa ve beyaz kartlar üzerinde tek vurgu rengi olarak turuncu (`#f27a1a`): ana düğmeler,
+    seçili kanal, aktif sekme ve önemli rakamlar. Durumlar hap şeklindedir. Tema `frontend/src/assets/theme.css`'tedir.
   - Giriş ve kampanya listesi: ad, kanallar, durum ve oluşturulma tarihi (masaüstünde tablo, telefonda kartlar).
   - 1. adım: brief, isteğe bağlı ad ve kanallar. Kaydedince kampanya oluşur ve kural üretimi başlar.
-  - 2. adım: Türkçe cümlelerle kural, LLM'in varsayımları, kuralı sahte LLM yazdıysa bir etiket ve seçilen kanallar
-    için kitle büyüklüğü. LLM hataları, tekrar deneme ya da kuralı elle kurma seçeneğiyle gösterilir.
+  - 2. adım: Türkçe cümlelerle kural, LLM'in varsayımları, kuralı sahte LLM yazdıysa bir etiket ve kitle
+    büyüklüğü; seçilen her kanal için kitlenin ne kadarının o kanala izin verdiğini gösteren bir halka. LLM hataları, tekrar deneme ya da kuralı elle kurma seçeneğiyle gösterilir.
   - Kural düzenleyici: 3 seviyeye kadar grup ve kataloğun koşulları. Her değişiklikten 400 ms sonra backend kuralı
     kontrol edip kitleyi sayar; sorunlar ait oldukları koşulun yanında gösterilir ve kural geçerli olana kadar
-    kaydedilemez. Düzenlerken canlı kitle ve kaydetme düğmeleri ekranın altında görünür kalır. Elle düzenlenmiş bir
+    kaydedilemez. Düzenlerken canlı kitle yan panelde, kaydetme düğmeleri ekranın altında görünür kalır. Elle düzenlenmiş bir
     kuralı yeniden üretmeden önce onay istenir. "İçeriğe geç" 3. adımı açar.
-  - 3. adım, içerik (D-82):
+    Varsayımlar kuralın altında, kitle büyüklüğü yan panelde gösterilir.
+  - "Kuralı düzenle" brief'i de düzenlenebilir yapar (D-87). Değişmiş bir brief kaydedilince Claude ondan yeni kural,
+    varsayımlar ve link okur; elle yapılan değişiklikler kaybolacaksa önce onay istenir. Yalnızca kural değiştiyse kural
+    kaydedilir ve Claude'un varsayımlarının neden kaldırıldığı açıklanır. Brief değişmeden önce yazılmış içerik, yeniden
+    üretilene ya da düzenlenip kaydedilene kadar 3. adımda bir uyarıyla gösterilir.
+  - 3. adım, içerik (D-82, D-88):
+    - Her kanalın kaydedildi, kaydedilmedi ya da eksik diye işaretlenen kendi sekmesi vardır; link hedefi sekmelerin
+      üstünde tek satırdır. Gizli bir sekme düzenlemelerini ve süren üretimi korur.
     - 2. adımdan gelince eksik kanallar paralel üretilir ve metin Claude yazdıkça görünür: SMS bir telefon balonunda,
-      email alanlarıyla.
+      email alanlarıyla. Claude yazarken yalnızca yazılan metin görünür; düzenleyici, önizlemesi, link satırı ve adım
+      çubuğu, yazılan metnin ilk kontrolü gelince birlikte görünür.
     - İki deneme de başarısız olursa Claude'un son cevabı, sorunları işaretlenmiş olarak düzenleyiciye yüklenir.
     - SMS metni ve email alanları düzenlenebilir; yer tutucular düğmelerle imlecin olduğu yere eklenir. Her
       değişiklikten 400 ms sonra backend bütün alıcıları kontrol eder. Düzenleyici örnek alıcının mesajını, şablon
       uzunluğunu ve kişiselleştirme sonrası en uzun uzunluğu sınırıyla (160 ya da 80) gösterir. Sorunlar ait oldukları
       alanın yanında görünür.
     - Email, backend'in HTML'iyle önizlenir; telefonda form ve önizleme iki sekmedir.
+    - Email, alıcının sepette bıraktığı ürünleri gösterir (D-23): en son üçü görsel, ad ve fiyatla, her biri kendi ürün
+      sayfasını açar; kalanlar için bir "+N ürün daha" kartı vardır. Onay, alıcı başına en fazla on ürünü sabitler.
     - Kaydetme kanal başınadır ve yalnızca kontrol geçerse yapılabilir. Düzenlenmiş metni yeniden üretmeden önce onay
       istenir.
     - Link hedefi (ürün sayfası, sepet, kategori sayfası, ana sayfa ya da özel adres) burada seçilir; kaydedilince her
       kanal yeniden kontrol edilir.
+    - Email seçiliyse linkin altındaki "İndirim" satırı ürün kartlarında görünen indirimi belirler (D-92); kaydedilince
+      önizleme yeniden oluşturulur.
   - 4. adım, kontrol ve onay (D-82, D-84):
-    - Kampanya, kitle, link ve kuralın özeti; her kanalın kayıtlı içeriğinin bütün alıcılara göre son kontrolü ve
+    - Kampanya, kitle, link, indirim ve kuralın özeti; her kanalın kayıtlı içeriğinin bütün alıcılara göre son kontrolü ve
       örnek mesaj.
     - Gönderim ayarları: hemen ya da bir tarih ve saatte, ve sessiz saatler (varsayılan 22:00–09:00, Türkiye saati).
       Plan, gönderimin ne zaman başlayacağını ve sessiz saatlerin onu kaydırıp kaydırmadığını gösterir.
     - "Onayla ve zamanla" önce onay ister ve her kanalın kontrolü geçince aktiftir. Onay engellenirse sorunlar
       alanlarıyla listelenir.
-    - Onaydan sonra sayfa her saniye güncellenen gönderim kartını gösterir: ilerleme, kanal ve duruma göre sayılar,
+    - Onaydan sonra sayfa her saniye güncellenen gönderim kartını gösterir: ilerleme, kanal başına halka ve duruma göre sayılar,
       başlangıç ve son gönderim zamanı ve "Gönderimi iptal et". Kitle ve içerik adımları salt okunur açılır.
   - Adım çubuğu, kampanyanın durumunun izin verdiği adımları açar. Liste, içeriği hazır ya da onaylanmış kampanyayı
     kontrol adımında, diğerlerini kitle adımında açar.
   - "Gönderim paneli" (D-85), üst menüde "Kampanyalar"ın yanında, her saniye güncellenir:
-    - SMS ve email: saniye başına gönderilen mesaj ve sınır, duruma göre bütün mesajlar.
+    - SMS ve email: saniye başına gönderilen mesaj ve sınır, duruma göre bütün mesajlar ve sonuçlanan mesajların ne
+      kadarının gönderildiğini ortasında yazan bir sonuç halkası.
     - Sistem durumu: veritabanı, Redis, Horizon, zamanlayıcının son çalışması ve kuyruk başına işçiler.
-    - Son onaylanan kampanyalar: ilerleme, kanal başına sayılar, başlangıç ve bitiş zamanı, mesajların neden
-      gönderilemediği ve kampanyaya giden bağlantı.
+    - Son onaylanan kampanyalar: sonuç halkası, kanal başına sayılar, başlangıç ve bitiş zamanı, mesajların neden
+      gönderilemediği ve kartın sol altında kampanyaya giden bağlantı. Başarısız sayılar kırmızıdır; kırmızı
+      "Gönderilemeyenler" kutusu kampanyanın kimlere gitmediğini açar: ad, adres, kanal, sebep, deneme ve zaman, sayfa
+      başına 20 (D-90).
     - "Başarısızları yeniden dene" önce onay ister ve denemeleri biten mesajları yeniden dener. Aynı düğme kampanyanın
       gönderim kartında da var.
     - Bir not, tıklama, dönüşüm ve gelirin henüz izlenmediğini söyler.
@@ -312,7 +343,7 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
   - `GET /v1/messages/{key}` bir mesajın kabul edilip edilmediğini söyler.
   - Yukarıda anlatılan taklit edilen hatalar ve sıraya konan senaryolar.
   - Gelen kutusu sayfası, kabul edilen mesajları kanala ve kampanyaya göre listeler ve email'leri alıcıya ulaşacağı
-    haliyle gösterir.
+    haliyle gösterir. Her mesajda, uygulamanın metadata'da gönderdiği kampanya ve alıcı adı ile adres görünür.
 - Uygulamadaki sağlayıcı adaptörü:
   - Her cevabı gönderildi, reddedildi, hız sınırı, gönderilmedi ya da belirsiz olarak okur. 500 ya da timeout
     belirsizdir, çünkü sağlayıcı mesajı zaten almış olabilir.
@@ -332,6 +363,8 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
     hiçbir şey yeniden gönderilmez; son denemesi belirsiz olan mesaj önce sağlayıcıya sorulur ve gönderildi ya da
     iptal edildi olarak kapatılır.
   - `GET /api/campaigns/{id}/deliveries/summary` mesaj sayılarını duruma göre, kanal bazında ve toplamda döner.
+  - `GET /api/campaigns/{id}/deliveries/not-sent?channel=&page=` başarısız olan ya da atlanan mesajları alıcısı ve
+    sebep koduyla listeler (D-90).
   - Scheduler her saniye zamanı gelen mesajları `sms` ve `email` kuyruklarına taşır. Horizon işçileri onları gönderir:
     - Belirsiz bir denemeden sonra önce sağlayıcıya sorulur; sağlayıcıda zaten olan mesaj gönderilmiş sayılır.
     - İzin ve sınır, göndermeden hemen önce yeniden kontrol edilir; izni olmayan mesaj atlanır, artık sınırı aşan

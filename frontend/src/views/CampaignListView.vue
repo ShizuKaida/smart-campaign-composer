@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { Plus } from '@element-plus/icons-vue'
 
 import { campaignApi } from '@/api/endpoints'
 import { toApiError } from '@/api/http'
@@ -40,8 +41,17 @@ async function load(page = 1) {
   }
 }
 
+function target(campaign: CampaignSummary) {
+  return { name: STEP_ROUTES[openingStep(campaign.status)], params: { id: campaign.id } }
+}
+
+/** The link keeps the row reachable by keyboard; a click opens it the same way as a click on the row. */
+function href(campaign: CampaignSummary): string {
+  return router.resolve(target(campaign)).href
+}
+
 function open(campaign: CampaignSummary) {
-  router.push({ name: STEP_ROUTES[openingStep(campaign.status)], params: { id: campaign.id } })
+  router.push(target(campaign))
 }
 
 onMounted(() => load())
@@ -51,7 +61,12 @@ onMounted(() => load())
   <section>
     <div class="list__head">
       <h1 class="page-title">{{ tr.campaignList.title }}</h1>
-      <ElButton type="primary" @click="router.push({ name: 'campaign-new' })">
+      <ElButton
+        type="primary"
+        size="large"
+        :icon="Plus"
+        @click="router.push({ name: 'campaign-new' })"
+      >
         {{ tr.nav.newCampaign }}
       </ElButton>
     </div>
@@ -72,13 +87,22 @@ onMounted(() => load())
       >
         <ElTableColumn :label="tr.campaignList.columns.name" min-width="260">
           <template #default="{ row }">
-            <div class="list__name">{{ row.name || tr.campaignList.untitled }}</div>
+            <!-- The whole row opens the campaign; the link keeps it reachable by keyboard. -->
+            <a :href="href(row)" class="list__name list__link" @click.prevent.stop="open(row)">
+              {{ row.name || tr.campaignList.untitled }}
+            </a>
             <div class="list__excerpt">{{ excerpt(row.brief) }}</div>
           </template>
         </ElTableColumn>
         <ElTableColumn :label="tr.campaignList.columns.channels" min-width="120">
           <template #default="{ row }">
-            <ElTag v-for="channel in row.channels" :key="channel" class="list__tag" size="small">
+            <ElTag
+              v-for="channel in row.channels"
+              :key="channel"
+              class="list__tag"
+              type="info"
+              size="small"
+            >
               {{ tr.channels[channel as 'sms' | 'email'] }}
             </ElTag>
           </template>
@@ -111,7 +135,7 @@ onMounted(() => load())
           <div class="list__name">{{ campaign.name || tr.campaignList.untitled }}</div>
           <div class="list__excerpt">{{ excerpt(campaign.brief) }}</div>
           <div class="list__meta">
-            <ElTag v-for="channel in campaign.channels" :key="channel" size="small">
+            <ElTag v-for="channel in campaign.channels" :key="channel" type="info" size="small">
               {{ tr.channels[channel] }}
             </ElTag>
             <ElTag :type="STATUS_TAG_TYPES[campaign.status]" size="small">
@@ -154,8 +178,28 @@ onMounted(() => load())
   cursor: pointer;
 }
 
+:deep(.list__row:hover > td.el-table__cell) {
+  background: var(--el-color-primary-light-9);
+}
+
 .list__name {
   font-weight: 600;
+}
+
+.list__link {
+  display: inline-block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.list__link:hover,
+.list__link:focus-visible {
+  color: var(--el-color-primary);
+  text-decoration: underline;
+}
+
+.list__card:hover {
+  background: var(--el-color-primary-light-9);
 }
 
 .list__excerpt {

@@ -132,6 +132,9 @@ class SegmentRuleValidatorTest extends TestCase
     {
         $this->assertError('children[0].value[0]', 'unknown_city', $this->group('all', $this->attribute('city', 'in', ['Londra'])));
         $this->assertError('children[0].value', 'invalid_value', $this->group('all', $this->attribute('city', 'in', [])));
+        $this->assertError('children[0].value', 'invalid_value', $this->group('all', $this->attribute('gender', 'in', ['other'])));
+        $this->assertError('children[0].value', 'invalid_value', $this->group('all', $this->attribute('gender', 'in', [])));
+        $this->assertTrue($this->validate($this->group('all', $this->attribute('gender', 'not_in', ['male'])))->isValid());
         $this->assertError('children[0].value', 'invalid_value', $this->group('all', $this->attribute('age', 'between', [40, 25])));
         $this->assertError('children[0].value', 'invalid_value', $this->group('all', $this->attribute('age', 'gte', 300)));
         // A string where a number belongs is caught by the schema itself, which types the value (D-71).

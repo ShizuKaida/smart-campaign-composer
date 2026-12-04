@@ -159,7 +159,7 @@ final class CampaignApproval
         DB::table('campaign_recipients')->insertOrIgnore(array_map(fn (Recipient $recipient) => [
             'campaign_id' => $campaign->id,
             'customer_id' => $recipient->customerId,
-            'product_ids' => json_encode($recipient->productId === null ? [] : [$recipient->productId]),
+            'product_ids' => json_encode($recipient->productIds),
             'created_at' => $now,
         ], $recipients));
 

@@ -9,7 +9,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * A customer field compared with a value: `city`, `age` or `days_since_signup` (D-68).
+ * A customer field compared with a value: `city`, `gender`, `age` or `days_since_signup` (D-68, D-91).
  */
 final class AttributeCondition implements ConditionType
 {
@@ -43,19 +43,22 @@ final class AttributeCondition implements ConditionType
 
         $valuePath = RuleErrors::path($path, 'value');
 
-        $condition['value'] = $definition['type'] === 'enum'
-            ? $this->cityValues($condition['value'], $valuePath, $errors)
-            : $this->numberValue($condition, $definition, $valuePath, $errors);
+        $condition['value'] = match (true) {
+            $field === 'city' => $this->cityValues($condition['value'], $valuePath, $errors),
+            $definition['type'] === 'enum' => $this->enumValues($condition['value'], $definition['values'], $field, $valuePath, $errors),
+            default => $this->numberValue($condition, $definition, $valuePath, $errors),
+        };
 
         return $condition;
     }
 
     public function apply(Builder $query, array $condition): void
     {
-        if ($condition['field'] === 'city') {
+        // A list field is the customer column of the same name.
+        if (in_array($condition['field'], ['city', 'gender'], true)) {
             $condition['op'] === 'in'
-                ? $query->whereIn('city', $condition['value'])
-                : $query->whereNotIn('city', $condition['value']);
+                ? $query->whereIn($condition['field'], $condition['value'])
+                : $query->whereNotIn($condition['field'], $condition['value']);
 
             return;
         }
@@ -99,6 +102,25 @@ final class AttributeCondition implements ConditionType
         }
 
         return array_values(array_unique($cities));
+    }
+
+    /**
+     * A non-empty list of values the catalog allows for this field.
+     *
+     * @param  list<string>  $allowed
+     */
+    private function enumValues(mixed $value, array $allowed, string $field, string $path, RuleErrors $errors): mixed
+    {
+        $valid = is_array($value) && $value !== [] && array_is_list($value)
+            && count(array_filter($value, fn ($item) => in_array($item, $allowed, true))) === count($value);
+
+        if (! $valid) {
+            $errors->add($path, 'invalid_value', ['field' => $field, 'allowed' => $allowed]);
+
+            return $value;
+        }
+
+        return array_values(array_unique($value));
     }
 
     /**

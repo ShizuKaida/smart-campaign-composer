@@ -38,7 +38,11 @@ function describeAttribute(condition: AttributeCondition): string {
   }
 
   if (Array.isArray(value)) {
-    return formatText(template, { field, values: value.map(format).join(', ') })
+    const names = tr.catalog.attributeValues[condition.field] ?? {}
+    return formatText(template, {
+      field,
+      values: value.map((item) => names[String(item)] ?? format(item)).join(', '),
+    })
   }
 
   return formatText(template, { field, value: format(value) })

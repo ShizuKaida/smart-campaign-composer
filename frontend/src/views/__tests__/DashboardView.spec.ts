@@ -5,18 +5,30 @@ import ElementPlus from 'element-plus'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { ApiError } from '@/api/http'
-import type { Catalog, Dashboard, DashboardCampaign, DeliveryCounts } from '@/api/types'
+import type {
+  Catalog,
+  Channel,
+  Dashboard,
+  DashboardCampaign,
+  DeliveryCounts,
+  NotSentMessage,
+  Paginated,
+} from '@/api/types'
 
 const mocks = vi.hoisted(() => ({
   dashboard: vi.fn<() => Promise<{ data: Dashboard }>>(),
   catalog: vi.fn<() => Promise<{ data: Catalog }>>(),
   retryFailed: vi.fn<(id: string) => Promise<{ data: { retried: number } }>>(),
+  notSent:
+    vi.fn<
+      (id: string, page?: number, channel?: Channel | null) => Promise<Paginated<NotSentMessage>>
+    >(),
 }))
 
 vi.mock('@/api/endpoints', () => ({
   monitoringApi: { dashboard: mocks.dashboard },
   catalogApi: { get: mocks.catalog },
-  sendApi: { retryFailed: mocks.retryFailed },
+  sendApi: { retryFailed: mocks.retryFailed, notSent: mocks.notSent },
 }))
 
 import DashboardView from '../DashboardView.vue'
@@ -103,6 +115,7 @@ describe('DashboardView', () => {
     mocks.dashboard.mockReset()
     mocks.catalog.mockReset()
     mocks.retryFailed.mockReset()
+    mocks.notSent.mockReset()
     mocks.catalog.mockRejectedValue(new ApiError(0, 'network_error'))
   })
 
@@ -164,6 +177,36 @@ describe('DashboardView', () => {
       .findAll('button')
       .filter((item) => item.text().startsWith('Başarısızları yeniden dene'))
     expect(buttons.map((item) => item.text())).toEqual(['Başarısızları yeniden dene (2)'])
+    wrapper.unmount()
+  })
+
+  it('lists who did not get the campaign when the red not-sent box is clicked', async () => {
+    mocks.dashboard.mockResolvedValue(dashboardOf())
+    mocks.notSent.mockResolvedValue({
+      data: [
+        {
+          id: 'd1',
+          channel: 'sms',
+          status: 'failed',
+          reason: 'invalid_recipient',
+          attempts: 1,
+          at: '2026-11-29T10:06:00Z',
+          recipient: { first_name: 'Ayşe', last_name: 'Yılmaz', address: '+905551110001' },
+        },
+      ],
+      meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 },
+    })
+    const { wrapper } = await mountView()
+
+    await wrapper.find('.dash__reasons').trigger('click')
+    await flushPromises()
+
+    expect(mocks.notSent).toHaveBeenCalledWith('c1', 1, null)
+    const dialog = document.body.textContent ?? ''
+    expect(dialog).toContain('Sepet hatırlatma: gönderilemeyen mesajlar')
+    expect(dialog).toContain('Ayşe Yılmaz')
+    expect(dialog).toContain('+905551110001')
+    expect(dialog).toContain('Geçersiz alıcı')
     wrapper.unmount()
   })
 

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Content;
 
+use App\Domain\Content\Offers\Offer;
 use App\Enums\Channel;
 use App\Models\Campaign;
 
@@ -35,7 +36,7 @@ final class ContentPreview
 
         return $check->toArray() + [
             'sample' => $sample?->toArray(),
-            'message' => $sample === null ? null : $this->renderer->render($channel, $validation->fields, $sample),
+            'message' => $sample === null ? null : $this->renderer->render($channel, $validation->fields, $sample, Offer::of($campaign)),
         ];
     }
 

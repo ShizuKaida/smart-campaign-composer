@@ -5,11 +5,17 @@ namespace App\Http\Controllers;
 use App\Domain\Campaign\CampaignApproval;
 use App\Domain\Campaign\CampaignService;
 use App\Domain\Delivery\DeliveryCounts;
+use App\Domain\Delivery\NotSentMessages;
+use App\Enums\Channel;
 use App\Http\Requests\SendPlanRequest;
 use App\Http\Resources\CampaignResource;
+use App\Http\Resources\NotSentMessageResource;
 use App\Models\Campaign;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Validation\Rule;
 
 /**
  * Approval and sending (D-84). A blocked operation comes back as its error code through the exception handler (D-56).
@@ -46,6 +52,23 @@ class CampaignSendController extends Controller
     public function retryFailed(Campaign $campaign, CampaignService $campaigns): JsonResponse
     {
         return response()->json(['data' => ['retried' => $campaigns->retryFailed($campaign)]]);
+    }
+
+    /**
+     * Who did not get the campaign and why, 20 per page, optionally for one channel (D-90).
+     */
+    public function notSent(Request $request, Campaign $campaign, NotSentMessages $messages): AnonymousResourceCollection
+    {
+        $validated = $request->validate([
+            'channel' => ['nullable', Rule::enum(Channel::class)],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        return NotSentMessageResource::collection($messages->page(
+            $campaign,
+            isset($validated['channel']) ? Channel::from($validated['channel']) : null,
+            (int) ($validated['page'] ?? 1),
+        ));
     }
 
     /**

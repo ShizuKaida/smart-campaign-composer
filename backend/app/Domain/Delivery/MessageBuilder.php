@@ -5,6 +5,7 @@ namespace App\Domain\Delivery;
 use App\Domain\Content\AudienceRecipients;
 use App\Domain\Content\ContentCheck;
 use App\Domain\Content\MessageRenderer;
+use App\Domain\Content\Offers\Offer;
 use App\Enums\Channel;
 use App\Models\Delivery;
 
@@ -37,8 +38,15 @@ final class MessageBuilder
             return PreparedMessage::fail('text_too_long');
         }
 
-        $rendered = $this->renderer->render($channel, $fields, $recipient);
-        $metadata = ['campaign_id' => $delivery->campaign_id, 'delivery_id' => $delivery->id];
+        $rendered = $this->renderer->render($channel, $fields, $recipient, Offer::of($delivery->campaign));
+        // The names let the provider's inbox show the campaign and the recipient without reading the application's
+        // database (D-44); the campaign name is null for an unnamed campaign. Only the address of this channel is sent.
+        $metadata = [
+            'campaign_id' => $delivery->campaign_id,
+            'campaign_name' => $delivery->campaign->name,
+            'delivery_id' => $delivery->id,
+            'recipient_name' => trim("{$recipient->firstName} {$recipient->lastName}"),
+        ];
 
         return PreparedMessage::ready($channel === Channel::Sms
             ? OutgoingMessage::sms($delivery->id, $customer->phone, $rendered['text'], $metadata)

@@ -6,6 +6,7 @@ use App\Domain\Content\ContentCheck;
 use App\Domain\Content\ContentValidator;
 use App\Domain\Content\Links\LinkTarget;
 use App\Domain\Content\MessageRenderer;
+use App\Domain\Content\Offers\Offer;
 use App\Domain\Delivery\DeliveryCounts;
 use App\Domain\Delivery\SendOutcome;
 use App\Domain\Generation\ContentGeneration;
@@ -61,15 +62,17 @@ final class CampaignService
 
     /**
      * Asks the LLM for a rule and stores it when it is valid, together with the link target Claude proposed (D-79).
+     * A changed brief is stored only together with the rule read from it, so the two always describe each other (D-87).
      *
      * @throws LlmUnavailable
      */
-    public function generateSegment(Campaign $campaign): SegmentGeneration
+    public function generateSegment(Campaign $campaign, ?string $brief = null): SegmentGeneration
     {
-        $generation = $this->segmentGenerator->generate($campaign);
+        $brief = $brief === $campaign->brief ? null : $brief;
+        $generation = $this->segmentGenerator->generate($campaign, $brief);
 
         if ($generation->isSuccessful()) {
-            $this->whileEditable($campaign, function () use ($campaign, $generation) {
+            $this->whileEditable($campaign, function () use ($campaign, $generation, $brief) {
                 $campaign->update([
                     'segment_rule' => $generation->rule,
                     'segment_rule_source' => RuleSource::Llm,
@@ -78,7 +81,7 @@ final class CampaignService
                     'link_type' => $generation->link->type,
                     'link_category' => $generation->link->category,
                     'link_url' => null,
-                ]);
+                ] + $generation->offer->toColumns() + ($brief === null ? [] : ['brief' => $brief, 'brief_updated_at' => now()]));
                 $this->refreshStatus($campaign);
             });
         }
@@ -87,7 +90,8 @@ final class CampaignService
     }
 
     /**
-     * Stores a rule the marketer edited, after the same validation a generated rule gets (D-05, D-29).
+     * Stores a rule the marketer edited, after the same validation a generated rule gets (D-05, D-29). Claude's
+     * assumptions described the rule it wrote, so they are cleared and no longer reach the content prompt (D-87).
      *
      * @param  string|object|array<string, mixed>  $rule
      */
@@ -100,6 +104,7 @@ final class CampaignService
                 $campaign->update([
                     'segment_rule' => $result->rule(),
                     'segment_rule_source' => RuleSource::Manual,
+                    'segment_assumptions' => null,
                 ]);
                 $this->refreshStatus($campaign);
             });
@@ -119,6 +124,15 @@ final class CampaignService
             'link_category' => $target->category,
             'link_url' => $target->url,
         ]));
+    }
+
+    /**
+     * Changes the offer the email's product cards show (D-92). The texts are not rewritten; they say the offer in
+     * their own words.
+     */
+    public function updateOffer(Campaign $campaign, Offer $offer): void
+    {
+        $this->whileEditable($campaign, fn () => $campaign->update($offer->toColumns()));
     }
 
     /**

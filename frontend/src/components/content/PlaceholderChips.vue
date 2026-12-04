@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { tr } from '@/locale/tr'
 
-defineProps<{ variables: string[] }>()
+defineProps<{
+  variables: string[]
+  /** Shown but not usable, e.g. while Claude writes, so the layout does not change. */
+  disabled?: boolean
+}>()
 const emit = defineEmits<{ insert: [variable: string] }>()
 </script>
 
@@ -14,6 +18,7 @@ const emit = defineEmits<{ insert: [variable: string] }>()
       :key="variable"
       type="button"
       class="chips__chip"
+      :disabled="disabled"
       @mousedown.prevent
       @click="emit('insert', variable)"
     >
@@ -45,6 +50,11 @@ const emit = defineEmits<{ insert: [variable: string] }>()
   background: var(--el-color-primary-light-9);
   border: 1px solid var(--el-color-primary-light-5);
   border-radius: 16px;
+}
+
+.chips__chip:disabled {
+  cursor: default;
+  opacity: 0.5;
 }
 
 @media (max-width: 767px) {

@@ -159,6 +159,25 @@ class MockProviderApiTest extends TestCase
         $this->get('/?campaign=c-1')->assertOk()->assertSee('İlk SMS')->assertDontSee('Email konusu');
     }
 
+    public function test_the_inbox_names_the_campaign_and_the_recipient_the_application_sent(): void
+    {
+        $this->sms('key-1', ['metadata' => ['campaign_id' => 'c-1', 'campaign_name' => 'Sepet hatırlatma', 'recipient_name' => 'Ayşe Yılmaz']]);
+        $this->sms('key-2', ['metadata' => ['campaign_id' => 'c-2', 'campaign_name' => null]]);
+        $this->sms('key-3', ['metadata' => ['campaign_id' => 'c-3']]);
+
+        $this->get('/')->assertOk()
+            ->assertSee('Sepet hatırlatma')
+            ->assertSee('Ayşe Yılmaz')
+            ->assertSee('Adsız kampanya')
+            // Sent before the application passed names: the ID is all the provider knows.
+            ->assertSee('>c-3</span>', false)
+            ->assertDontSee('>c-1</span>', false)
+            // The name is only a title; filtering by campaign is done with the ID field.
+            ->assertDontSee('campaign=c-1', false)
+            // A CSS uppercase would turn "Email" into "EMAİL" on this Turkish page.
+            ->assertDontSee('text-transform: uppercase', false);
+    }
+
     /**
      * @param  array<string, mixed>  $overrides
      */

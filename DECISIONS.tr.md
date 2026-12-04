@@ -306,6 +306,16 @@ daha fazla ürün olduğunu maili kalabalıklaştırmadan gösterir.
 
 **Not:** "+N ürün" görseli için şimdilik örnek görsel kullanılır (D-35).
 
+**Yapıldı (2026-12-04):**
+- Ürünler, segmentin ilgi penceresi ve ürün filtreleri içinde sepete eklenip sonradan alınmayanlardır (linkle aynı
+  okuma, D-79), en son eklenen önce. Link bir ürünü açıyorsa o ürün listenin başındadır. Onay alıcı başına en fazla onunu
+  `campaign_recipients.product_ids` alanına yazar (D-41).
+- Email ilk üçünü görsel, ad ve fiyatla gösterir; her biri kendi ürün sayfasını açar, linki backend kurar (D-32).
+  Kalanlar görselsiz, turuncu bir "+N ürün daha" kartında sayılır, çünkü bulanık görsel hâlâ ertelenmiş durumda (D-35).
+  Kartlar ortalanır: yan yana dizilir, grup olarak ortalanır; 600 px'lik bir email'e de telefona da sığar.
+- Email şablonu artık `email-v3`'dir (D-41).
+- **Değişti (2026-12-04):** kartlar kampanyanın indirimini gösterir (D-92); şablon artık `email-v4`'tür.
+
 ---
 
 ## D-24: Tıklamalar sayılır; kampanya verimliliği dashboard'dan izlenir
@@ -680,6 +690,8 @@ istatistik endpoint'i bulunur.
 
 **Neden:** Geliştirme sırasında kurulum hızlı olur. Büyük veri şimdilik gereksiz.
 
+**Not:** 2026-12-04 tarihinde 5.000 müşteriye çıkarıldı (D-91).
+
 ---
 
 ## D-50: Modül yapısı ve geliştirme sırası
@@ -923,11 +935,11 @@ yalnızca kullanıldıklarında oluşturulması kullanılmayan altyapıyı önle
   mock provider'a gider.
 - Şehirler: İstanbul yaklaşık %35, ardından Ankara, İzmir, Bursa, Antalya ve diğerleri.
 - İzinler: SMS yaklaşık %65, email yaklaşık %75.
-- Birkaç kategoride ürünler (yaklaşık 60).
+- Birkaç kategoride ürünler (yaklaşık 60; D-91 ile 184).
 - Son 120 günün davranışları: ürün görüntülemeleri kısmen sepete eklemeye, onlar da kısmen satın almaya dönüşür;
   örnek brief'in kitlesi boş çıkmayacak şekilde ayarlanır.
 - Kullanım profilleri: 4 kalıp (sabahçı, öğlenci, akşamcı, gece kuşu) ve biraz rastgelelik; müşterilerin yaklaşık %5'inin profili yoktur.
-- Müşteri sayısını `SEED_CUSTOMERS` belirler; varsayılan 500 (D-49).
+- Müşteri sayısını `SEED_CUSTOMERS` belirler; varsayılan 500 (D-49), D-91 ile 5.000.
 - `app:seed-if-empty` kullanıcılar yerine müşterilere bakar; böylece mevcut veritabanları silinmeden müşteri verisini alır.
   Seed tek bir transaction içinde çalışır: yarıda kesilen bir seed geride hiçbir şey bırakmaz; bir sonraki başlangıç,
   müşterisi olup davranışı olmayan bir veritabanını atlamak yerine yeniden seed eder.
@@ -999,6 +1011,7 @@ Claude, editör ve derleyici bir düğüm türünü daha az ele alır.
 **Karar:**
 - Müşteri alanları:
   - `city`: 81 ilden biri; büyük-küçük harf ve Türkçe karakterden bağımsız eşleşir ("istanbul", "İstanbul" olur). Operatörler `in`, `not_in`.
+  - `gender`: `female` veya `male` (D-91 ile eklendi). Operatörler `in`, `not_in`.
   - `age` (doğum tarihinden) ve `days_since_signup` (üyelik tarihinden). Operatörler `eq`, `gt`, `gte`, `lt`, `lte`, `between`.
 - Olaylar: `product_view` ve `cart_add` `customer_events` tablosundan; `purchase` `orders` ve `order_items` tablolarından okunur (D-65).
   Filtreler: kategoriler ve ürün kimlikleri.
@@ -1090,7 +1103,7 @@ başına 4$ / 20$ yerine 2$ / 10$). Model seçimi proje sahibinin kararıdır.
 
 ## D-74: Segment üretimi ve kampanya API'si
 
-**Durum:** Kabul edildi · 2026-11-29 · Güncellendi 2026-11-29 (cevap link hedefini de önerir, D-79)
+**Durum:** Kabul edildi · 2026-11-29 · Güncellendi 2026-11-29 (cevap link hedefini de önerir, D-79) · Güncellendi 2026-12-03 (üretime değişmiş bir brief gönderilebilir; elle düzenleme varsayımları temizler, D-87)
 
 **Karar:**
 - Claude'un segment çıktısı `{rule, assumptions, link}`'tir. `assumptions`, Claude'un brief'i yorumlarken yaptığı
@@ -1285,6 +1298,10 @@ yazmaz (D-32).
   testlerde 0).
 - `LlmClient`'a `stream()` eklenir: metni parça parça verir ve tam cevabı döndürür. Böylece sahte LLM yine en alt
   katmanda devreye girer (D-38).
+- **Ekranda (2026-12-04'te eklendi, aynı gün değişti):** Claude bir kanalı yazarken ekran düzenleyicinin yerleşimini
+  korur, böylece hiçbir şey zıplamaz. Metin düzenleyicinin kendi alanlarına salt okunur olarak akar; boş alanlar hafifçe
+  parlar, önizleme tarafı önce Claude'un yazdığını, sonra metnin kontrol edildiğini söyler. Link satırı ve adım çubuğu
+  yerinde kalır ama kullanılamaz. İlk kontrol gelince alanlar düzenlenebilir olur ve önizleme yumuşakça belirir.
 
 **Neden:**
 - D-13 SSE ister.
@@ -1421,8 +1438,11 @@ yazmaz (D-32).
     - üst üste beş 500
     - bağlantı yok
 - **Gelen kutusu:** http://localhost:8081, kabul edilen her mesajı en yeniden eskiye listeler. Kanala ve kampanyaya
-  göre süzülebilir; email sandbox'lı bir iframe içinde gösterilir. Yerelde çalışan sahte bir dış servis olduğu için
-  giriş istemez.
+  göre süzülebilir; email sandbox'lı bir iframe içinde gösterilir. Her mesaj kampanyasının adıyla gösterilir. Uygulama
+  bu adı kampanya ID'siyle birlikte mesajın `metadata` alanında gönderir, çünkü sağlayıcı uygulamanın veritabanını hiç
+  okumaz. Adlar gönderilmeye başlamadan önce kabul edilen mesajlarda kampanya ID'si görünür. Alıcının adı da aynı yolla
+  (`recipient_name`) gönderilir ve adresin yanında gösterilir; yalnızca mesajın kendi kanalının adresi gönderilir.
+  Yerelde çalışan sahte bir dış servis olduğu için giriş istemez.
 - **Uygulama tarafı (Delivery modülü):**
   - `MessageProvider`'ı uygulayan `HttpMessageProvider`, 5 sn bekleme süresiyle ve mesajın kimliğini idempotency key
     olarak kullanarak gönderir.
@@ -1632,6 +1652,156 @@ yazmaz (D-32).
 **Neden:** Linux ya da macOS'ta değerlendiren `make` kullanır; Windows'ta değerlendiren aynı komutları `make`
 olmadan kullanır. Temiz bir klon, kullanılmış bir geliştirme stack'inin gizlediklerini bulur: git'e girmemiş bir
 dosya, yalnızca eski veriyle çalışan bir migration, ilk açılışta başarısız olan bir adım.
+
+---
+
+## D-87: Brief oluşturulduktan sonra düzenlenebilir; elle kural düzenlemesi varsayımları temizler
+
+**Durum:** Kabul edildi · 2026-12-03
+
+**Karar:**
+- Kitle adımındaki "Kuralı düzenle" brief'i de düzenlenebilir yapar.
+- **Brief değiştiyse:** kaydedince Claude ondan yeni kural, varsayımlar ve link okur. Brief yalnızca o kuralla birlikte
+  kaydedilir, böylece ikisi her zaman birbirini anlatır; üretim başarısız olursa eski brief ve kural kalır.
+  - API: `POST /api/campaigns/{id}/segment/generate` isteğe bağlı bir `brief` alır (oluştururken olduğu gibi 10–2000 karakter).
+  - Kurala şimdi ya da daha önce elle yapılmış değişikliklerin yerini yeni kural alır; arayüz önce onay ister.
+  - Değişikliğin zamanı `campaigns.brief_updated_at` alanında tutulur.
+- **Yalnızca kural değiştiyse:** kural eskisi gibi kaydedilir ve Claude'un varsayımları temizlenir. Arayüz, önceki kuralı
+  anlattıkları için kaldırıldıklarını söyler.
+- **Brief değişmeden önce yazılmış içerik** kalır. Kampanya API'si onu `brief_changed` ile işaretler; içerik adımı,
+  yeniden üretilene ya da düzenlenip kaydedilene kadar üzerinde bir uyarı gösterir. Onaydaki kontrol sınırları eskisi
+  gibi yeniden çalıştırır (D-80).
+- Yalnızca onaya kadar; onaydan sonra brief de değişemez (D-84).
+
+**Neden:**
+- Varsayımlar Claude'un yazdığı kuralı anlatır. Elle düzenlemeden sonra artık var olmayan bir kuralı anlatırlar ve
+  içerik promptu onları Claude'a brief'in onaylanmış yorumu olarak iletirdi (D-80).
+- Kuralı yeni brief'ten okumak brief'i, kuralı ve varsayımları tutarlı tutar.
+- İçeriği otomatik silmek ya da yeniden yazmak pazarlamacının düzenlemelerini kaybettirir ve LLM çağrısına mal olur;
+  uyarı kararı pazarlamacıya bırakır.
+
+---
+
+## D-88: Ekran yerleşimi: yan panel, kanallar için sekmeler ve alt işlem çubuğu
+
+**Durum:** Kabul edildi · 2026-12-03
+
+**Karar:**
+- Sayfa en fazla 1280 px genişliğindedir (önceden 960 px); böylece bir adım masaüstünde iki sütun gösterebilir.
+- 1024 px'ten itibaren bir adımda bir ana sütun ve sayfa kayarken görünür kalan 360 px'lik bir yan panel bulunur:
+  2. adımda kitle büyüklüğü, 4. adımda onay ya da gönderim durumu. 1024 px'in altında panel ana sütunun ardından gelir.
+- Sihirbazın her adımı düğmelerini ekranın altındaki tek bir çubukta toplar (`StepActionBar`). İlerleten düğme ikonlu,
+  büyük ana düğmedir; diğerleri ikincildir.
+- 3. adım alt alta kartlar yerine her kanal için bir sekme gösterir. Her sekme kaydedildi, kaydedilmedi ya da eksik diye
+  işaretlenir. Gizli sekmeler yüklü kalır; düzenlemeleri, süren bir üretim ve kaydedilmemiş değişiklik uyarıları sekme
+  değişince kaybolmaz. Link hedefi sekmelerin üstünde tek satırdır.
+- İkonlar zaten bağımlılık olan `@element-plus/icons-vue`'dan gelir.
+
+**Neden:** Pazarlamacı içerik ve kontrol adımlarında iki üç ekran kaydırmak zorundaydı ve onay düğmesi ilk ekranın
+altındaydı. 1536×770 ekranda ölçüldü: içerik 1862 px → 770 px, kontrol 1473 px → 970 px; onay sayfa açılınca görünür.
+
+---
+
+## D-89: Tema: tek bir canlı turuncu vurgu
+
+**Durum:** Kabul edildi · 2026-12-03
+
+**Karar:**
+- Görünüm Trendyol'un tasarım dilinden esinlenir ama onu kopyalamaz: Trendyol adı, logosu ya da yerleşimi kullanılmaz.
+- Tek bir vurgu rengi, `#f27a1a`, dikkat gerektireni işaretler: ana düğmeler, seçili kanal, aktif sekme, linkler ve
+  önemli rakamlar. Geri kalan her şey nötrdür: açık gri sayfa (`#f4f5f7`), çerçevesiz ve yumuşak, geniş gölgeli beyaz kartlar,
+  kartlarda 16 px, kontrollerde 8 px köşeler, ayırıcı çizgisi olmayan kart başlıkları, hap şeklinde durumlar. Kural
+  koşulları çerçeveli kutular yerine turuncu işaretli, yumuşak gri satırlardır.
+- Adım çubuğu uygulamanın kendisinindir: tamamlanan adımlar tikli turuncu dolgulu, mevcut adım turuncu halkalıdır;
+  kampanyanın açabildiği bir adım, alt çizgisi olmayan ve üzerine gelince vurgulanan bir düğmedir.
+- Uyarılar Element Plus'ın turuncumsu sarısı yerine kehribar (`#e0a100`) kullanır; böylece bir uyarı vurgu rengiyle
+  karışmaz. Kanal etiketleri nötr gridir.
+- Mock provider'ın gelen kutusu aynı renkleri, kartları ve düğmeleri kullanır. Değerleri kendi sayfasına kopyalar,
+  çünkü sağlayıcı uygulamanın hiçbir parçasını kullanmaz (D-44); orada email rozeti vurgu rengiyle karışmasın diye mavidir.
+- Hepsi Element Plus'ın CSS değişkenleriyle tek bir dosyada, `frontend/src/assets/theme.css`'te tanımlanır; ekranların
+  kendi renkleri yoktur.
+- Turuncu üzerindeki düğme yazısı beyaz kalır. Kontrastı 2,8:1'dir, WCAG AA'nın 4,5:1 sınırının altındadır; daha koyu bir
+  turuncu (`#c2410c`, 5,2:1) ve turuncu üzerinde koyu yazı (yaklaşık 6,5:1) önerildi, proje sahibi görünümü için canlı
+  turuncuyu beyaz yazıyla seçti.
+
+**Neden:** Pazarlamacı ana işlemi bir bakışta bulmalı: tek vurgu rengiyle ekrandaki tek turuncu şey odur. Temanın
+değişkenlerde durması sonraki bir değişikliği tek dosyaya indirir.
+
+---
+
+## D-90: Kampanyanın kimlere gitmediği gönderim panelinde listelenir
+
+**Durum:** Kabul edildi · 2026-12-04
+
+**Karar:**
+- Panelde başarısız sayılar kırmızıdır ve bir kampanyanın "Gönderilemeyenler" kutusu kırmızı bir düğmedir. Denemeleri
+  bitince başarısız olan ya da atlanan mesajların listesini açar (D-85): alıcının adı, o kanalın adresi, kanal, sebep,
+  deneme sayısı ve zaman; en yeni önce, sayfa başına 20, kanala göre süzülebilir. Telefonda liste ekranı kaplar.
+- API: `GET /api/campaigns/{id}/deliveries/not-sent`, isteğe bağlı `channel` ve `page` ile. Sebep, arayüzün metne
+  çevirdiği bir koddur (D-56).
+- "Kampanyayı aç" düğmesi her kampanya kartının sol altındadır.
+- **Değişti (2026-12-04):** kampanya kartı daha sakin olacak şekilde yeniden tasarlandı. Sonuç büyük sayılar ve küçük
+  renkli noktalarla gösterilir (yeşil gönderildi, kırmızı gidemedi, gri iptal, turuncu bekliyor); kırmızı kutu, kartın
+  altında aynı listeyi açan tek bir satıra dönüştü ("N mesaj gidemedi", altında sebepler). "Kampanyayı aç" sağ altta
+  bir bağlantıdır.
+- **Değişti (2026-12-04):** üstteki SMS ve Email kartları kanalın sonuçlarını bir halka grafikte gösterir (gönderildi,
+  gidemedi, iptal, bekliyor; aynı renklerle); ortasında sonuçlanan mesajların ne kadarının gönderildiği yazar. Kitle
+  ekranındaki kitle kartı, her kanal için kitlenin ne kadarının o kanala izin verdiğini bir halkayla gösterir. Halkalar
+  düz SVG'dir; grafik kütüphanesi eklenmedi. İnceleme ekranının gönderim kartı her kanal için aynı halkayı, paneldeki
+  her kampanya kartı ise ilerleme çubuğu yerine kampanyanın tamamı için tek bir halka gösterir.
+
+**Neden:** Sayılar kaç mesajın gitmediğini söylüyordu ama kimlere gitmediğini söylemiyordu. Pazarlamacının takip etmek ya
+da adresleri düzeltmek için kişileri görmesi gerekir. Liste istendiğinde okunur; böylece panelin her saniyelik
+güncellemesi eskisi kadar hafif kalır (D-14).
+
+---
+
+## D-91: Daha zengin seed verisi: 5.000 müşteri, 184 ürün, profiller ve cinsiyet
+
+**Durum:** Kabul edildi · 2026-12-04
+
+**Karar:**
+- Seed varsayılan olarak 5.000 müşteri oluşturur (`SEED_CUSTOMERS`, D-49). Testlerde `phpunit.xml` bunu 500'e sabitler.
+- DummyJSON'dan 184 ürün (D-66); hepsinin CDN görseli var ve aynı 7 kategoriye dağılır; otomobil ve motosiklet dahil
+  edilmez. Katalog, Claude'a giden şema ve ekranlar değişmez.
+- Müşterilerin cinsiyeti vardır (`customers.gender`: `female` / `male`) ve adla birlikte seçilir. Katalogda (D-68)
+  `in` / `not_in` ile kullanılan bir özelliktir; böylece "kadın müşteriler" gibi bir brief kurala dönüşür. Prompt,
+  Claude'dan bunu yalnızca brief bir cinsiyet belirtiyorsa eklemesini ister; sahte LLM "kadın" ve "erkek"i tanır.
+  Arayüz Kadın / Erkek gösterir.
+- Her müşteriye bir davranış profili atanır: rastgele gezinme (önceki gibi), hareketsiz, sadece bakan, son 30 günde
+  sepette birden çok ürün bırakan, sepetinin bir kısmını alan, sepetinin hepsini alan, aynı ürünü tekrar tekrar
+  sepete ekleyen, sadık alıcı, son 60 gündür sessiz, tek kategoriye bağlı, pahalı ürünü sepette bırakan.
+- Bir test, seed'in bu vakaları ürettiğini kontrol eder. 5.000 müşteriyle seed yaklaşık 30 saniyede yaklaşık 77.000
+  olay ve 7.200 sipariş yazar.
+- Çalışan bir veritabanını sıfırlarken sağlayıcının kendi veritabanı da temizlenir (D-83):
+  `php artisan migrate:fresh --seed --force` öncesinde `php artisan db:wipe --database=provider --force`.
+
+**Neden:** Pazarlamacı kampanyaları gerçekçi vakalarda denemek istiyor: birden çok ürünlü sepetler, kısmen alınmış
+sepetler, sessizleşen müşteriler, cinsiyete özel teklifler. 500 müşteri ve 65 ürün bunun için yetersizdi.
+
+---
+
+## D-92: Kampanyanın indirimi email'deki ürün kartlarında gösterilir
+
+**Durum:** Kabul edildi · 2026-12-04
+
+**Karar:**
+- Kampanyanın ürünlerde bir indirimi vardır: yok, yüzde indirim (`percent`, 1-90) ya da "X al Y öde"
+  (`buy_x_pay_y`, X en fazla 10, Y X'ten küçük). Kampanyada, link hedefinin yanında saklanır (`offer_type`,
+  `offer_percent`, `offer_buy`, `offer_pay`, D-79); yalnızca metin tutan içerik alanlarına girmez.
+- Claude bunu brief'ten kural ve linkle birlikte okur: segment cevabına dördüncü bir alan, `offer` eklenir (D-74).
+  Prompt, indirimi yalnızca brief ürün fiyatlarını düşürüyorsa ister; ücretsiz kargo ya da siparişten tutar indirimi
+  indirim sayılmaz. Geçersiz bir indirim kural gibi onarılır (D-40). Sahte LLM "%N" ve "N al M öde"yi tanır.
+- Pazarlamacı bunu içerik ekranında linkin altındaki "İndirim" satırından değiştirir (`PUT /api/campaigns/{id}/offer`).
+  Link gibi onayda kilitlenir (D-84); metinler yeniden yazılmaz, indirimi kendi cümleleriyle anlatır.
+- Email'deki ürün kartları indirimi gösterir (şablon `email-v4`, D-41): yüzde indirimde eski fiyat üstü çizili, indirimli
+  fiyat ve görselin üstünde "%N" rozeti; "X al Y öde"de görselin sağ üst köşesinde çapraz bir şerit ("3 AL 2 ÖDE") ve
+  normal fiyat. Konumlandırmayı desteklemeyen bir posta istemcisi rozeti görselin üstünde gösterir.
+- Önizleme, onay kontrolü ve gönderim aynı render kodunu kampanyanın indirimiyle kullanır (D-31).
+
+**Neden:** Pazarlamacı alıcının kazancı yalnızca metinde değil, ürünlerin üzerinde de görmesini istiyor. Bunun için
+yapısal bir indirim gerekir; brief'ten okunması akışı otomatik tutar, içerik ekranındaki satır da pazarlamacının
+düzeltmesine izin verir.
 
 ---
 

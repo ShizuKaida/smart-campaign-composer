@@ -66,8 +66,8 @@ To change it, set `METRICS_TOKEN` in the shell or in a `.env` file next to `comp
 ### Claude or the fake LLM
 
 By default the backend uses a fake LLM (`LLM_DRIVER=fake`), so everything runs without an API key. The fake builds a
-rule from simple patterns in the brief (city names, "sepet", "son N gün", age ranges, category words) and says so in
-the assumptions. It writes SMS and email texts from a template, using a discount such as "%30" from the brief. It
+rule from simple patterns in the brief (city names, "kadın" / "erkek", "sepet", "son N gün", age ranges, category words), reads an offer such as "%15" or "3 al 2 öde" and says so in
+the assumptions. It writes SMS and email texts from a template that names the same offer. It
 streams its answer in small pieces, with a pause between them set by `LLM_FAKE_STREAM_DELAY_MS`.
 
 To use Claude, set these in `backend/.env`:
@@ -152,14 +152,20 @@ Every machine gets the same fake data, generated from a fixed random seed:
 
 | Data | Amount |
 |---|---|
-| Customers | 500 (`SEED_CUSTOMERS`): Turkish names, about 5% deliberately long; `@example.com` emails; SMS and email consent flags; a phone usage profile for most customers |
-| Products | 65 in 7 categories, with Turkish names and TRY prices. Images are webp files on an external CDN (DummyJSON) |
-| Behavior | About 120 days of product views and cart additions, plus orders with items; many carts are left without an order |
+| Customers | 5,000 (`SEED_CUSTOMERS`): Turkish names, about 5% deliberately long; gender (female / male); `@example.com` emails; SMS and email consent flags; a phone usage profile for most customers |
+| Products | 184 in 7 categories, with Turkish names and TRY prices. Images are webp files on an external CDN (DummyJSON) |
+| Behavior | About 120 days of product views and cart additions, plus orders with items. Each customer has a persona: random browsing, window shopper, several products left in the cart, cart partly or fully bought, the same product carted again and again, loyal buyer, quiet for 60 days, one-category shopper, expensive product left in the cart |
 
 To change the amount, set `SEED_CUSTOMERS` in `backend/.env` and run `make fresh`. With 5,000 customers the seed
-writes about 69,000 behavior events and 5,200 orders in about 10 seconds. The seed runs in one transaction: if it
+writes about 77,000 behavior events and 7,200 orders in about 30 seconds. The seed runs in one transaction: if it
 stops halfway, nothing is left behind and the next start seeds again. Product images need internet access; without it
 the images are not shown and everything else still works.
+
+To reload only the data while the stack is running (this deletes all campaigns and the mock provider's inbox):
+
+```sh
+docker compose run --rm --no-deps app sh -c "php artisan db:wipe --database=provider --force && php artisan migrate:fresh --seed --force"
+```
 
 ## Architecture overview
 
@@ -232,7 +238,9 @@ Sanctum's SPA mode with a session cookie (D-61).
   - `POST /api/campaigns/{id}/segment/generate` turns the brief into a rule with the LLM. The answer must match the
     rule's JSON Schema (structured outputs) and goes through the same validation as an edited rule; if it fails, the
     LLM gets the problems back and tries once more. The response has the rule, the assumptions (in Turkish) and the audience.
-  - `PUT /api/campaigns/{id}/segment` stores a manually edited rule; `GET /api/campaigns/{id}` returns the campaign;
+    With a changed `brief` in the body, the rule is read from it and the brief is stored only together with that rule
+    (D-87); content saved before the change is marked with `brief_changed`.
+  - `PUT /api/campaigns/{id}/segment` stores a manually edited rule and clears Claude's assumptions (D-87); `GET /api/campaigns/{id}` returns the campaign;
     `GET /api/campaigns` lists campaigns, newest first, 20 per page.
   - Every LLM call is logged in `llm_calls` with tokens, latency and validation errors.
 - Campaign links (D-79): texts contain `{{link}}`, which the backend fills for each recipient. Claude proposes the
@@ -242,6 +250,9 @@ Sanctum's SPA mode with a session cookie (D-61).
   - `custom`: an address the marketer enters, which must be on the shop's host or `CAMPAIGN_LINK_HOSTS`
 
   `PUT /api/campaigns/{id}/link` changes the target. Links point to the fake shop at `SHOP_URL`.
+- Campaign offer (D-92): Claude also reads the offer on the products from the brief: none, a percentage off (1-90) or
+  "buy X, pay for Y" (X up to 10). `PUT /api/campaigns/{id}/offer` changes it until approval. The email's product cards
+  show it: the old price struck through and the discounted price with a "%N" badge, or a diagonal "3 AL 2 ÖDE" ribbon.
 - Content generation (D-80, D-81):
   - `POST /api/campaigns/{id}/contents/{sms|email}/generate` writes the channel's texts with the LLM and streams them
     as Server-Sent Events: `attempt`, `delta` pieces, then `done` or `error`.
@@ -258,42 +269,61 @@ Sanctum's SPA mode with a session cookie (D-61).
     only counts for requests coming from the frontend.
   - A campaign becomes `content_ready` when every selected channel has content.
 - Marketer screens in Turkish (Vue 3 with Element Plus), usable on phones from 360 px width and on desktops (D-78):
+  - Layout (D-88): from 1024 px a step has a main column and a side panel that stays in view (the audience size in
+    step 2, the approval or the sending status in step 4). Each step's buttons sit in a bar at the bottom of the
+    screen, with the way on as the large main button. Below 1024 px the panel follows the main column.
+  - Theme (D-89): one orange accent (`#f27a1a`) for main buttons, the selected channel, the active tab and key
+    numbers, on a light grey page with white cards; statuses are pills. It is set in `frontend/src/assets/theme.css`.
   - Login, and a campaign list with name, channels, status and creation date (a table on desktops, cards on phones).
   - Step 1: brief, optional name and channels. Saving creates the campaign and starts rule generation.
   - Step 2: the rule as plain Turkish sentences, the LLM's assumptions, a tag when the fake LLM wrote it, and the
-    audience size for the selected channels. LLM errors are shown with a retry or a way to build the rule by hand.
+    audience size with a ring per selected channel showing the share that allows it. LLM errors are shown with a retry or a way to build the rule by hand.
   - Rule editor: groups up to 3 levels and the catalog's conditions. 400 ms after each change the backend checks the
     rule and counts the audience; its problems are shown next to the condition they belong to, and saving waits until
-    the rule is valid. While editing, the live count and the save buttons stay visible at the bottom of the screen.
+    the rule is valid. While editing, the live count stays in the side panel and the save buttons at the bottom of the screen.
     Regenerating a hand-edited rule asks for confirmation first. "İçeriğe geç" opens step 3.
-  - Step 3, content (D-82):
+    The assumptions are shown under the rule; the audience size is in the side panel.
+  - "Kuralı düzenle" also makes the brief editable (D-87). Saving a changed brief has Claude read a new rule,
+    assumptions and link from it, after a confirmation when hand edits would be lost; saving only a changed rule stores
+    the rule and explains that Claude's assumptions were removed. Content written before a brief change shows a warning
+    in step 3 until it is regenerated or edited and saved.
+  - Step 3, content (D-82, D-88):
+    - Each channel has its own tab, marked as saved, unsaved or missing; the link target is a row above the tabs. A
+      hidden tab keeps its edits and a running generation.
     - Coming from step 2, the missing channels are generated in parallel and the text appears as Claude writes it:
-      SMS in a phone bubble, email as its fields.
+      SMS in a phone bubble, email as its fields. While Claude writes, only the writing is shown; the editor, its
+      preview, the link row and the step bar appear together once the first check of the written text is back.
     - If both attempts fail, Claude's last answer is loaded into the editor with its problems marked.
     - The SMS text and the email fields can be edited, with buttons that insert placeholders at the cursor. 400 ms
       after each change the backend checks every recipient. The editor shows the sample recipient's message, the
       template length and the longest personalized length against the limit (160 or 80). Problems appear next to
       their field.
     - The email is previewed with the backend's HTML; on a phone, form and preview are two tabs.
+    - The email shows the products the recipient left in the cart (D-23): the latest three with image, name and price,
+      each opening its product page, and a "+N ürün daha" card for the rest. Approval fixes up to ten per recipient.
     - Saving is per channel and only possible when the check passes. Regenerating edited text asks first.
     - The link target (product page, cart, category page, home page or a custom address) is chosen here; saving it
       checks every channel again.
+    - With email, an "İndirim" row under the link sets the offer the product cards show (D-92); saving it renders the
+      preview again.
   - Step 4, review and approval (D-82, D-84):
-    - A summary of the campaign, audience, link and rule, and a final check of each channel's saved content against
+    - A summary of the campaign, audience, link, offer and rule, and a final check of each channel's saved content against
       every recipient with the sample message.
     - The send settings: now or at a date and time, and the quiet hours (default 22:00–09:00, Turkey time). The plan
       shows when sending starts and whether quiet hours moved it.
     - "Onayla ve zamanla" asks for confirmation and is enabled when every channel's check passed. If approval is
       blocked, the problems are listed with their fields.
-    - After approval the page shows the sending card, updated every second: progress, counts per channel and status,
+    - After approval the page shows the sending card, updated every second: progress, a ring and counts per channel,
       start and last send time, and "Gönderimi iptal et". The audience and content steps open read-only.
   - The step bar opens the steps the campaign's status allows. The list opens a campaign at its review step when its
     content is ready or it is approved, otherwise at its audience.
   - "Gönderim paneli" (sending dashboard, D-85), in the header next to "Kampanyalar", refreshed every second:
-    - SMS and email: messages sent per second against the limit, and all messages by status.
+    - SMS and email: messages sent per second against the limit, all messages by status, and a ring of the results
+      with the share of settled messages that were sent.
     - The system state: database, Redis, Horizon, the scheduler's last run and the workers per queue.
-    - The latest approved campaigns: progress, counts per channel, start and end time, why messages were not sent,
-      and a link to the campaign.
+    - The latest approved campaigns: a ring of the results, counts per channel, start and end time, why messages were not sent,
+      and a link to the campaign at the card's bottom left. Failed counts are red; the red "Gönderilemeyenler" box
+      opens who did not get the campaign: name, address, channel, reason, attempts and time, 20 per page (D-90).
     - "Başarısızları yeniden dene" asks for confirmation and retries messages that ran out of attempts. The same button
       is on the campaign's sending card.
     - A note says that clicks, conversion and revenue are not tracked yet.
@@ -302,7 +332,8 @@ Sanctum's SPA mode with a session cookie (D-61).
     sends nothing again, also when a failure is simulated for that recipient.
   - `GET /v1/messages/{key}` says whether a message was accepted.
   - Simulated failures and scripted scenarios, as described above.
-  - The inbox page lists accepted messages by channel and campaign and shows emails as they would arrive.
+  - The inbox page lists accepted messages by channel and campaign and shows emails as they would arrive. Each
+    message shows the campaign's and the recipient's name, which the application sends in its metadata, and the address.
 - Provider adapter in the application:
   - Reads each answer as sent, rejected, rate limited, not sent or uncertain. A 500 or a timeout is uncertain,
     because the provider may already have the message.
@@ -321,6 +352,8 @@ Sanctum's SPA mode with a session cookie (D-61).
     campaign is sent again; a message whose last attempt was uncertain is first looked up at the provider and closed
     as sent or cancelled.
   - `GET /api/campaigns/{id}/deliveries/summary` returns message counts by status, per channel and in total.
+  - `GET /api/campaigns/{id}/deliveries/not-sent?channel=&page=` lists the messages that failed or were skipped, with
+    the recipient and the reason code (D-90).
   - Every second the scheduler moves due messages to the `sms` and `email` queues. Horizon's workers send them:
     - After an uncertain attempt the provider is asked first; a message it already has counts as sent.
     - Consent and the limit are checked again right before sending; a message without consent is skipped, and one
