@@ -307,13 +307,13 @@ Sanctum's SPA mode with a session cookie (D-61).
     - With email, an "İndirim" row under the link sets the offer the product cards show (D-92); saving it renders the
       preview again.
   - Step 4, review and approval (D-82, D-84):
-    - A summary of the campaign, audience, link and rule, and a final check of each channel's saved content against
+    - A summary of the campaign, audience, link, offer and rule, and a final check of each channel's saved content against
       every recipient with the sample message.
     - The send settings: now or at a date and time, and the quiet hours (default 22:00–09:00, Turkey time). The plan
       shows when sending starts and whether quiet hours moved it.
     - "Onayla ve zamanla" asks for confirmation and is enabled when every channel's check passed. If approval is
       blocked, the problems are listed with their fields.
-    - After approval the page shows the sending card, updated every second: progress, counts per channel and status,
+    - After approval the page shows the sending card, updated every second: progress, a ring and counts per channel,
       start and last send time, and "Gönderimi iptal et". The audience and content steps open read-only.
   - The step bar opens the steps the campaign's status allows. The list opens a campaign at its review step when its
     content is ready or it is approved, otherwise at its audience.
@@ -321,7 +321,7 @@ Sanctum's SPA mode with a session cookie (D-61).
     - SMS and email: messages sent per second against the limit, all messages by status, and a ring of the results
       with the share of settled messages that were sent.
     - The system state: database, Redis, Horizon, the scheduler's last run and the workers per queue.
-    - The latest approved campaigns: progress, counts per channel, start and end time, why messages were not sent,
+    - The latest approved campaigns: a ring of the results, counts per channel, start and end time, why messages were not sent,
       and a link to the campaign at the card's bottom left. Failed counts are red; the red "Gönderilemeyenler" box
       opens who did not get the campaign: name, address, channel, reason, attempts and time, 20 per page (D-90).
     - "Başarısızları yeniden dene" asks for confirmation and retries messages that ran out of attempts. The same button

@@ -6,21 +6,18 @@ import { ArrowRight } from '@element-plus/icons-vue'
 import { monitoringApi } from '@/api/endpoints'
 import type { Channel, Dashboard, DashboardCampaign, DeliveryCounts } from '@/api/types'
 import { STATUS_TAG_TYPES } from '@/campaign/status'
-import DonutChart, { type DonutSegment } from '@/components/DonutChart.vue'
 import NotSentDialog from '@/components/send/NotSentDialog.vue'
+import OutcomeDonut from '@/components/send/OutcomeDonut.vue'
 import RetryFailedButton from '@/components/send/RetryFailedButton.vue'
 import StatusCounts from '@/components/send/StatusCounts.vue'
 import { formatText } from '@/locale/messages'
 import { tr } from '@/locale/tr'
 import {
   OUTCOMES,
-  OUTCOME_COLORS,
   POLL_INTERVAL_MS,
   canRetry,
   finishedCount,
   outcomeCounts,
-  percentDone,
-  successRate,
   type Outcome,
 } from '@/send/progress'
 import { formatTurkeyRange, formatTurkeyTime } from '@/send/time'
@@ -73,32 +70,6 @@ function speedPercent(perSecond: number): number {
   const rate = dashboard.value?.rate_per_second ?? 0
 
   return rate > 0 ? Math.min(100, Math.round((perSecond / rate) * 100)) : 0
-}
-
-function outcomeSegments(counts: DeliveryCounts): DonutSegment[] {
-  const outcomes = outcomeCounts(counts)
-
-  return OUTCOMES.map((outcome) => ({
-    key: outcome,
-    value: outcomes[outcome],
-    color: OUTCOME_COLORS[outcome],
-  }))
-}
-
-/** What the ring shows, for screen readers: every outcome with its count. */
-function outcomeLabel(channel: Channel, counts: DeliveryCounts): string {
-  const outcomes = outcomeCounts(counts)
-  const parts = OUTCOMES.map(
-    (outcome) => `${tr.dashboard.outcomes[outcome]}: ${numberFormat.format(outcomes[outcome])}`,
-  )
-
-  return `${tr.channels[channel]} · ${parts.join(', ')}`
-}
-
-function successText(counts: DeliveryCounts): string {
-  const rate = successRate(counts)
-
-  return rate === null ? '–' : `%${rate}`
 }
 
 function checkType(state: string): 'success' | 'warning' | 'danger' | 'info' {
@@ -196,8 +167,8 @@ onBeforeUnmount(() => {
       <div class="dash__top">
         <ElCard v-for="channel in CHANNELS" :key="channel" class="dash__card" shadow="never">
           <template #header>{{ tr.channels[channel] }}</template>
-          <div class="dash__channel">
-            <div class="dash__channel-info">
+          <div class="dash__live">
+            <div class="dash__live-info">
               <div class="dash__speed">
                 {{
                   formatText(tr.dashboard.perSecond, {
@@ -221,16 +192,10 @@ onBeforeUnmount(() => {
                 }}
               </p>
             </div>
-            <DonutChart
-              :segments="outcomeSegments(dashboard.channels[channel].statuses)"
-              :label="outcomeLabel(channel, dashboard.channels[channel].statuses)"
-              :size="104"
-            >
-              <strong class="dash__rate">{{
-                successText(dashboard.channels[channel].statuses)
-              }}</strong>
-              <span class="dash__muted dash__rate-label">{{ tr.dashboard.successRate }}</span>
-            </DonutChart>
+            <OutcomeDonut
+              :counts="dashboard.channels[channel].statuses"
+              :title="tr.channels[channel]"
+            />
           </div>
           <StatusCounts :counts="dashboard.channels[channel].statuses" />
         </ElCard>
@@ -303,35 +268,35 @@ onBeforeUnmount(() => {
           <p class="dash__muted dash__brief">{{ brief(campaign) }}</p>
 
           <!-- The result at a glance; the dot colours are the legend for the channel rows below. -->
-          <dl class="dash__stats">
-            <div v-for="outcome in shownOutcomes(campaign)" :key="outcome" class="dash__stat">
-              <dd class="dash__stat-value">
-                {{ numberFormat.format(outcomeCounts(campaign.deliveries.statuses)[outcome]) }}
-              </dd>
-              <dt class="dash__stat-label">
-                <span class="dash__dot" :class="`dash__dot--${outcome}`" />
-                {{ tr.dashboard.outcomes[outcome] }}
-              </dt>
+          <!-- The big numbers on the left, one ring of the whole campaign's results on the right. -->
+          <div class="dash__result">
+            <div class="dash__result-numbers">
+              <dl class="dash__stats">
+                <div v-for="outcome in shownOutcomes(campaign)" :key="outcome" class="dash__stat">
+                  <dd class="dash__stat-value">
+                    {{ numberFormat.format(outcomeCounts(campaign.deliveries.statuses)[outcome]) }}
+                  </dd>
+                  <dt class="dash__stat-label">
+                    <span class="dash__dot" :class="`dash__dot--${outcome}`" />
+                    {{ tr.dashboard.outcomes[outcome] }}
+                  </dt>
+                </div>
+              </dl>
+              <span class="dash__muted">
+                {{
+                  formatText(tr.sendStep.progress, {
+                    done: numberFormat.format(doneOf(campaign)),
+                    total: numberFormat.format(campaign.deliveries.total),
+                  })
+                }}
+              </span>
             </div>
-          </dl>
-
-          <div class="dash__progress">
-            <ElProgress
-              :percentage="percentDone(doneOf(campaign), campaign.deliveries.total)"
-              :status="campaign.status === 'completed' ? 'success' : undefined"
-              :color="campaign.status === 'cancelled' ? 'var(--el-text-color-placeholder)' : ''"
-              :stroke-width="6"
-              :show-text="false"
-              class="dash__bar"
+            <OutcomeDonut
+              :counts="campaign.deliveries.statuses"
+              :title="campaign.name ?? tr.dashboard.unnamed"
+              :size="76"
+              :thickness="9"
             />
-            <span class="dash__muted">
-              {{
-                formatText(tr.sendStep.progress, {
-                  done: numberFormat.format(doneOf(campaign)),
-                  total: numberFormat.format(campaign.deliveries.total),
-                })
-              }}
-            </span>
           </div>
 
           <ul class="dash__channels">
@@ -505,25 +470,16 @@ onBeforeUnmount(() => {
 }
 
 /* Speed on the left, the ring of results on the right; the chips below name the statuses. */
-.dash__channel {
+.dash__live {
   display: flex;
   gap: 16px;
   align-items: center;
   margin-bottom: 8px;
 }
 
-.dash__channel-info {
+.dash__live-info {
   flex: 1;
   min-width: 0;
-}
-
-.dash__rate {
-  font-size: 20px;
-  font-variant-numeric: tabular-nums;
-}
-
-.dash__rate-label {
-  font-size: 12px;
 }
 
 .dash__speed {
@@ -618,19 +574,18 @@ onBeforeUnmount(() => {
   background: var(--el-color-primary);
 }
 
-.dash__progress {
+.dash__result {
   display: flex;
   gap: 12px;
   align-items: center;
+  justify-content: space-between;
 }
 
-.dash__bar {
-  flex: 1;
+.dash__result-numbers {
   min-width: 0;
 }
 
-.dash__progress .dash__muted {
-  flex: none;
+.dash__result-numbers .dash__muted {
   font-size: 12px;
 }
 

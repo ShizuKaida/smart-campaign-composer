@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { campaignApi } from '@/api/endpoints'
 import { toApiError } from '@/api/http'
 import type { Campaign, CampaignStatus, Channel } from '@/api/types'
+import { offerText } from '@/campaign/offer'
 import { isLocked } from '@/campaign/steps'
 import CampaignSteps from '@/components/CampaignSteps.vue'
 import ChannelCheck from '@/components/content/ChannelCheck.vue'
@@ -151,6 +152,13 @@ onMounted(load)
               <div class="review__item review__item--wide">
                 <dt>{{ tr.reviewStep.link }}</dt>
                 <dd>{{ linkText(campaign.link) }}</dd>
+              </div>
+              <div
+                v-if="campaign.channels.includes('email')"
+                class="review__item review__item--wide"
+              >
+                <dt>{{ tr.reviewStep.offer }}</dt>
+                <dd>{{ offerText(campaign.offer) }}</dd>
               </div>
             </dl>
           </ElCard>

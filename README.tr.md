@@ -316,13 +316,13 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
     - Email seçiliyse linkin altındaki "İndirim" satırı ürün kartlarında görünen indirimi belirler (D-92); kaydedilince
       önizleme yeniden oluşturulur.
   - 4. adım, kontrol ve onay (D-82, D-84):
-    - Kampanya, kitle, link ve kuralın özeti; her kanalın kayıtlı içeriğinin bütün alıcılara göre son kontrolü ve
+    - Kampanya, kitle, link, indirim ve kuralın özeti; her kanalın kayıtlı içeriğinin bütün alıcılara göre son kontrolü ve
       örnek mesaj.
     - Gönderim ayarları: hemen ya da bir tarih ve saatte, ve sessiz saatler (varsayılan 22:00–09:00, Türkiye saati).
       Plan, gönderimin ne zaman başlayacağını ve sessiz saatlerin onu kaydırıp kaydırmadığını gösterir.
     - "Onayla ve zamanla" önce onay ister ve her kanalın kontrolü geçince aktiftir. Onay engellenirse sorunlar
       alanlarıyla listelenir.
-    - Onaydan sonra sayfa her saniye güncellenen gönderim kartını gösterir: ilerleme, kanal ve duruma göre sayılar,
+    - Onaydan sonra sayfa her saniye güncellenen gönderim kartını gösterir: ilerleme, kanal başına halka ve duruma göre sayılar,
       başlangıç ve son gönderim zamanı ve "Gönderimi iptal et". Kitle ve içerik adımları salt okunur açılır.
   - Adım çubuğu, kampanyanın durumunun izin verdiği adımları açar. Liste, içeriği hazır ya da onaylanmış kampanyayı
     kontrol adımında, diğerlerini kitle adımında açar.
@@ -330,7 +330,7 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
     - SMS ve email: saniye başına gönderilen mesaj ve sınır, duruma göre bütün mesajlar ve sonuçlanan mesajların ne
       kadarının gönderildiğini ortasında yazan bir sonuç halkası.
     - Sistem durumu: veritabanı, Redis, Horizon, zamanlayıcının son çalışması ve kuyruk başına işçiler.
-    - Son onaylanan kampanyalar: ilerleme, kanal başına sayılar, başlangıç ve bitiş zamanı, mesajların neden
+    - Son onaylanan kampanyalar: sonuç halkası, kanal başına sayılar, başlangıç ve bitiş zamanı, mesajların neden
       gönderilemediği ve kartın sol altında kampanyaya giden bağlantı. Başarısız sayılar kırmızıdır; kırmızı
       "Gönderilemeyenler" kutusu kampanyanın kimlere gitmediğini açar: ad, adres, kanal, sebep, deneme ve zaman, sayfa
       başına 20 (D-90).

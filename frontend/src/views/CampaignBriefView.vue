@@ -258,9 +258,8 @@ async function submit() {
   border-width: 2px;
 }
 
+/* Only the tick's size: Element Plus centres it itself (top and left 50% with a translate). */
 .brief__channels :deep(.el-checkbox.brief__channel .el-checkbox__inner::after) {
-  top: 1px;
-  left: 5px;
   width: 4px;
   height: 9px;
   border-width: 2px;
