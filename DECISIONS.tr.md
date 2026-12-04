@@ -314,6 +314,7 @@ daha fazla ürün olduğunu maili kalabalıklaştırmadan gösterir.
   Kalanlar görselsiz, turuncu bir "+N ürün daha" kartında sayılır, çünkü bulanık görsel hâlâ ertelenmiş durumda (D-35).
   Kartlar ortalanır: yan yana dizilir, grup olarak ortalanır; 600 px'lik bir email'e de telefona da sığar.
 - Email şablonu artık `email-v3`'dir (D-41).
+- **Değişti (2026-12-04):** kartlar kampanyanın indirimini gösterir (D-92); şablon artık `email-v4`'tür.
 
 ---
 
@@ -1743,6 +1744,10 @@ değişkenlerde durması sonraki bir değişikliği tek dosyaya indirir.
   renkli noktalarla gösterilir (yeşil gönderildi, kırmızı gidemedi, gri iptal, turuncu bekliyor); kırmızı kutu, kartın
   altında aynı listeyi açan tek bir satıra dönüştü ("N mesaj gidemedi", altında sebepler). "Kampanyayı aç" sağ altta
   bir bağlantıdır.
+- **Değişti (2026-12-04):** üstteki SMS ve Email kartları kanalın sonuçlarını bir halka grafikte gösterir (gönderildi,
+  gidemedi, iptal, bekliyor; aynı renklerle); ortasında sonuçlanan mesajların ne kadarının gönderildiği yazar. Kitle
+  ekranındaki kitle kartı, her kanal için kitlenin ne kadarının o kanala izin verdiğini bir halkayla gösterir. Halkalar
+  düz SVG'dir; grafik kütüphanesi eklenmedi.
 
 **Neden:** Sayılar kaç mesajın gitmediğini söylüyordu ama kimlere gitmediğini söylemiyordu. Pazarlamacının takip etmek ya
 da adresleri düzeltmek için kişileri görmesi gerekir. Liste istendiğinde okunur; böylece panelin her saniyelik
@@ -1772,6 +1777,30 @@ güncellemesi eskisi kadar hafif kalır (D-14).
 
 **Neden:** Pazarlamacı kampanyaları gerçekçi vakalarda denemek istiyor: birden çok ürünlü sepetler, kısmen alınmış
 sepetler, sessizleşen müşteriler, cinsiyete özel teklifler. 500 müşteri ve 65 ürün bunun için yetersizdi.
+
+---
+
+## D-92: Kampanyanın indirimi email'deki ürün kartlarında gösterilir
+
+**Durum:** Kabul edildi · 2026-12-04
+
+**Karar:**
+- Kampanyanın ürünlerde bir indirimi vardır: yok, yüzde indirim (`percent`, 1-90) ya da "X al Y öde"
+  (`buy_x_pay_y`, X en fazla 10, Y X'ten küçük). Kampanyada, link hedefinin yanında saklanır (`offer_type`,
+  `offer_percent`, `offer_buy`, `offer_pay`, D-79); yalnızca metin tutan içerik alanlarına girmez.
+- Claude bunu brief'ten kural ve linkle birlikte okur: segment cevabına dördüncü bir alan, `offer` eklenir (D-74).
+  Prompt, indirimi yalnızca brief ürün fiyatlarını düşürüyorsa ister; ücretsiz kargo ya da siparişten tutar indirimi
+  indirim sayılmaz. Geçersiz bir indirim kural gibi onarılır (D-40). Sahte LLM "%N" ve "N al M öde"yi tanır.
+- Pazarlamacı bunu içerik ekranında linkin altındaki "İndirim" satırından değiştirir (`PUT /api/campaigns/{id}/offer`).
+  Link gibi onayda kilitlenir (D-84); metinler yeniden yazılmaz, indirimi kendi cümleleriyle anlatır.
+- Email'deki ürün kartları indirimi gösterir (şablon `email-v4`, D-41): yüzde indirimde eski fiyat üstü çizili, indirimli
+  fiyat ve görselin üstünde "%N" rozeti; "X al Y öde"de görselin sağ üst köşesinde çapraz bir şerit ("3 AL 2 ÖDE") ve
+  normal fiyat. Konumlandırmayı desteklemeyen bir posta istemcisi rozeti görselin üstünde gösterir.
+- Önizleme, onay kontrolü ve gönderim aynı render kodunu kampanyanın indirimiyle kullanır (D-31).
+
+**Neden:** Pazarlamacı alıcının kazancı yalnızca metinde değil, ürünlerin üzerinde de görmesini istiyor. Bunun için
+yapısal bir indirim gerekir; brief'ten okunması akışı otomatik tutar, içerik ekranındaki satır da pazarlamacının
+düzeltmesine izin verir.
 
 ---
 

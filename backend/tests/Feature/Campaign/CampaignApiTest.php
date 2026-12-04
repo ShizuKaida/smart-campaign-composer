@@ -72,6 +72,7 @@ class CampaignApiTest extends TestCase
             ->assertJsonPath('data.segment.generated_by', 'fake')
             ->assertJsonPath('data.segment.rule.children.0.value', ['İstanbul'])
             ->assertJsonPath('data.link', ['type' => 'product', 'category' => null, 'url' => null])
+            ->assertJsonPath('data.offer', ['type' => 'percent', 'percent' => 30, 'buy' => null, 'pay' => null])
             ->assertJsonPath('data.contents', [])
             ->assertJsonStructure(['data' => ['segment' => ['assumptions', 'audience' => ['total', 'sms', 'email']]]]);
     }

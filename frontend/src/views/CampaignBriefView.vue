@@ -251,6 +251,21 @@ async function submit() {
   box-shadow: 0 0 0 1px var(--el-color-primary);
 }
 
+/* A bigger box with a clear tick: both channels can be chosen together. */
+.brief__channels :deep(.el-checkbox.brief__channel .el-checkbox__inner) {
+  width: 20px;
+  height: 20px;
+  border-width: 2px;
+}
+
+.brief__channels :deep(.el-checkbox.brief__channel .el-checkbox__inner::after) {
+  top: 1px;
+  left: 5px;
+  width: 4px;
+  height: 9px;
+  border-width: 2px;
+}
+
 .brief__channels :deep(.el-checkbox.brief__channel .el-checkbox__label) {
   flex: 1;
   min-width: 0;

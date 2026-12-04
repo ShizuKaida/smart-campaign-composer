@@ -73,3 +73,18 @@ export function outcomeCounts(counts: Partial<DeliveryCounts>): Record<Outcome, 
     pending: of('scheduled') + of('queued') + of('sending') + of('retry_wait'),
   }
 }
+
+/** The colour of each outcome, the same in dots, bars and rings. */
+export const OUTCOME_COLORS: Record<Outcome, string> = {
+  sent: 'var(--el-color-success)',
+  notSent: 'var(--el-color-danger)',
+  cancelled: 'var(--el-text-color-placeholder)',
+  pending: 'var(--el-color-primary)',
+}
+
+/** Whole-number share of the settled messages (sent or did not go) that were sent; null before any settled. */
+export function successRate(counts: Partial<DeliveryCounts>): number | null {
+  const { sent, notSent } = outcomeCounts(counts)
+
+  return sent + notSent > 0 ? Math.floor((sent / (sent + notSent)) * 100) : null
+}

@@ -6,6 +6,7 @@ import { ArrowRight } from '@element-plus/icons-vue'
 import { monitoringApi } from '@/api/endpoints'
 import type { Channel, Dashboard, DashboardCampaign, DeliveryCounts } from '@/api/types'
 import { STATUS_TAG_TYPES } from '@/campaign/status'
+import DonutChart, { type DonutSegment } from '@/components/DonutChart.vue'
 import NotSentDialog from '@/components/send/NotSentDialog.vue'
 import RetryFailedButton from '@/components/send/RetryFailedButton.vue'
 import StatusCounts from '@/components/send/StatusCounts.vue'
@@ -13,11 +14,13 @@ import { formatText } from '@/locale/messages'
 import { tr } from '@/locale/tr'
 import {
   OUTCOMES,
+  OUTCOME_COLORS,
   POLL_INTERVAL_MS,
   canRetry,
   finishedCount,
   outcomeCounts,
   percentDone,
+  successRate,
   type Outcome,
 } from '@/send/progress'
 import { formatTurkeyRange, formatTurkeyTime } from '@/send/time'
@@ -70,6 +73,32 @@ function speedPercent(perSecond: number): number {
   const rate = dashboard.value?.rate_per_second ?? 0
 
   return rate > 0 ? Math.min(100, Math.round((perSecond / rate) * 100)) : 0
+}
+
+function outcomeSegments(counts: DeliveryCounts): DonutSegment[] {
+  const outcomes = outcomeCounts(counts)
+
+  return OUTCOMES.map((outcome) => ({
+    key: outcome,
+    value: outcomes[outcome],
+    color: OUTCOME_COLORS[outcome],
+  }))
+}
+
+/** What the ring shows, for screen readers: every outcome with its count. */
+function outcomeLabel(channel: Channel, counts: DeliveryCounts): string {
+  const outcomes = outcomeCounts(counts)
+  const parts = OUTCOMES.map(
+    (outcome) => `${tr.dashboard.outcomes[outcome]}: ${numberFormat.format(outcomes[outcome])}`,
+  )
+
+  return `${tr.channels[channel]} · ${parts.join(', ')}`
+}
+
+function successText(counts: DeliveryCounts): string {
+  const rate = successRate(counts)
+
+  return rate === null ? '–' : `%${rate}`
 }
 
 function checkType(state: string): 'success' | 'warning' | 'danger' | 'info' {
@@ -167,26 +196,42 @@ onBeforeUnmount(() => {
       <div class="dash__top">
         <ElCard v-for="channel in CHANNELS" :key="channel" class="dash__card" shadow="never">
           <template #header>{{ tr.channels[channel] }}</template>
-          <div class="dash__speed">
-            {{
-              formatText(tr.dashboard.perSecond, {
-                value: speedFormat.format(dashboard.channels[channel].per_second),
-              })
-            }}
+          <div class="dash__channel">
+            <div class="dash__channel-info">
+              <div class="dash__speed">
+                {{
+                  formatText(tr.dashboard.perSecond, {
+                    value: speedFormat.format(dashboard.channels[channel].per_second),
+                  })
+                }}
+              </div>
+              <ElProgress
+                :percentage="speedPercent(dashboard.channels[channel].per_second)"
+                :show-text="false"
+                :stroke-width="10"
+              />
+              <p class="dash__muted dash__line">
+                {{ formatText(tr.dashboard.rateLimit, { rate: dashboard.rate_per_second }) }}
+              </p>
+              <p class="dash__muted dash__line">
+                {{
+                  formatText(tr.dashboard.windowHint, {
+                    seconds: dashboard.throughput_window_seconds,
+                  })
+                }}
+              </p>
+            </div>
+            <DonutChart
+              :segments="outcomeSegments(dashboard.channels[channel].statuses)"
+              :label="outcomeLabel(channel, dashboard.channels[channel].statuses)"
+              :size="104"
+            >
+              <strong class="dash__rate">{{
+                successText(dashboard.channels[channel].statuses)
+              }}</strong>
+              <span class="dash__muted dash__rate-label">{{ tr.dashboard.successRate }}</span>
+            </DonutChart>
           </div>
-          <ElProgress
-            :percentage="speedPercent(dashboard.channels[channel].per_second)"
-            :show-text="false"
-            :stroke-width="10"
-          />
-          <p class="dash__muted dash__line">
-            {{ formatText(tr.dashboard.rateLimit, { rate: dashboard.rate_per_second }) }}
-          </p>
-          <p class="dash__muted dash__line">
-            {{
-              formatText(tr.dashboard.windowHint, { seconds: dashboard.throughput_window_seconds })
-            }}
-          </p>
           <StatusCounts :counts="dashboard.channels[channel].statuses" />
         </ElCard>
 
@@ -457,6 +502,28 @@ onBeforeUnmount(() => {
   flex: 1;
   flex-direction: column;
   padding: 12px 16px;
+}
+
+/* Speed on the left, the ring of results on the right; the chips below name the statuses. */
+.dash__channel {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.dash__channel-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.dash__rate {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash__rate-label {
+  font-size: 12px;
 }
 
 .dash__speed {

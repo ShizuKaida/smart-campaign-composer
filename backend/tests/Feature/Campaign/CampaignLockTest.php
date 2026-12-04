@@ -6,6 +6,7 @@ use App\Domain\Campaign\CampaignApproval;
 use App\Domain\Campaign\CampaignBlocked;
 use App\Domain\Campaign\CampaignService;
 use App\Domain\Content\Links\LinkTarget;
+use App\Domain\Content\Offers\Offer;
 use App\Domain\Llm\Fake\FakeLlmClient;
 use App\Domain\Scheduling\QuietHours;
 use App\Enums\CampaignStatus;
@@ -71,9 +72,10 @@ class CampaignLockTest extends TestCase
         $this->assertBlocked(fn () => $this->campaigns->updateSegment($this->campaign, $this->group('all', $this->attribute('city', 'in', ['Ankara']))));
         $this->assertBlocked(fn () => $this->campaigns->updateContent($this->campaign, Channel::Sms, $this->smsContent()));
         $this->assertBlocked(fn () => $this->campaigns->updateLink($this->campaign, new LinkTarget(LinkType::Cart)));
+        $this->assertBlocked(fn () => $this->campaigns->updateOffer($this->campaign, Offer::percent(20)));
 
         $campaign = $this->campaign->refresh();
-        $this->assertSame([CampaignStatus::Scheduled, ['İstanbul'], LinkType::Home], [$campaign->status, $campaign->segment_rule['children'][0]['value'], $campaign->link_type]);
+        $this->assertSame([CampaignStatus::Scheduled, ['İstanbul'], LinkType::Home, null], [$campaign->status, $campaign->segment_rule['children'][0]['value'], $campaign->link_type, $campaign->offer_type]);
     }
 
     /**

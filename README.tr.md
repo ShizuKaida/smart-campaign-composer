@@ -67,7 +67,7 @@ Değiştirmek için `METRICS_TOKEN`'ı kabukta ya da `compose.yaml`'ın yanında
 
 Backend varsayılan olarak sahte bir LLM kullanır (`LLM_DRIVER=fake`); böylece her şey API key olmadan çalışır. Sahte
 LLM, brief'teki basit kalıplardan (şehir adları, "kadın" / "erkek", "sepet", "son N gün", yaş aralıkları, kategori kelimeleri) bir kural
-üretir ve bunu varsayımlarda belirtir. SMS ve email metinlerini, brief'teki "%30" gibi bir indirimi kullanarak bir
+üretir, "%15" ya da "3 al 2 öde" gibi bir indirimi okur ve bunu varsayımlarda belirtir. SMS ve email metinlerini, brief'teki "%30" gibi bir indirimi kullanarak bir
 şablondan yazar. Cevabını küçük parçalar halinde akıtır; parçalar arasındaki bekleme `LLM_FAKE_STREAM_DELAY_MS` ile
 ayarlanır.
 
@@ -257,6 +257,9 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
   - `custom`: pazarlamacının girdiği, mağazanın adresinde ya da `CAMPAIGN_LINK_HOSTS` içinde olması gereken bir adres
 
   `PUT /api/campaigns/{id}/link` hedefi değiştirir. Linkler `SHOP_URL`'deki sahte mağazayı gösterir.
+- Kampanya indirimi (D-92): Claude ürünlerdeki indirimi de brief'ten okur: yok, yüzde indirim (1-90) ya da "X al Y öde"
+  (X en fazla 10). `PUT /api/campaigns/{id}/offer` onaya kadar bunu değiştirir. Email'deki ürün kartları indirimi
+  gösterir: üstü çizili eski fiyat ve "%N" rozetiyle indirimli fiyat ya da çapraz bir "3 AL 2 ÖDE" şeridi.
 - İçerik üretimi (D-80, D-81):
   - `POST /api/campaigns/{id}/contents/{sms|email}/generate` kanalın metinlerini LLM ile yazar ve Server-Sent Events
     olarak akıtır: `attempt`, `delta` parçaları, ardından `done` ya da `error`.
@@ -281,8 +284,8 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
     seçili kanal, aktif sekme ve önemli rakamlar. Durumlar hap şeklindedir. Tema `frontend/src/assets/theme.css`'tedir.
   - Giriş ve kampanya listesi: ad, kanallar, durum ve oluşturulma tarihi (masaüstünde tablo, telefonda kartlar).
   - 1. adım: brief, isteğe bağlı ad ve kanallar. Kaydedince kampanya oluşur ve kural üretimi başlar.
-  - 2. adım: Türkçe cümlelerle kural, LLM'in varsayımları, kuralı sahte LLM yazdıysa bir etiket ve seçilen kanallar
-    için kitle büyüklüğü. LLM hataları, tekrar deneme ya da kuralı elle kurma seçeneğiyle gösterilir.
+  - 2. adım: Türkçe cümlelerle kural, LLM'in varsayımları, kuralı sahte LLM yazdıysa bir etiket ve kitle
+    büyüklüğü; seçilen her kanal için kitlenin ne kadarının o kanala izin verdiğini gösteren bir halka. LLM hataları, tekrar deneme ya da kuralı elle kurma seçeneğiyle gösterilir.
   - Kural düzenleyici: 3 seviyeye kadar grup ve kataloğun koşulları. Her değişiklikten 400 ms sonra backend kuralı
     kontrol edip kitleyi sayar; sorunlar ait oldukları koşulun yanında gösterilir ve kural geçerli olana kadar
     kaydedilemez. Düzenlerken canlı kitle yan panelde, kaydetme düğmeleri ekranın altında görünür kalır. Elle düzenlenmiş bir
@@ -310,6 +313,8 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
       istenir.
     - Link hedefi (ürün sayfası, sepet, kategori sayfası, ana sayfa ya da özel adres) burada seçilir; kaydedilince her
       kanal yeniden kontrol edilir.
+    - Email seçiliyse linkin altındaki "İndirim" satırı ürün kartlarında görünen indirimi belirler (D-92); kaydedilince
+      önizleme yeniden oluşturulur.
   - 4. adım, kontrol ve onay (D-82, D-84):
     - Kampanya, kitle, link ve kuralın özeti; her kanalın kayıtlı içeriğinin bütün alıcılara göre son kontrolü ve
       örnek mesaj.
@@ -322,7 +327,8 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
   - Adım çubuğu, kampanyanın durumunun izin verdiği adımları açar. Liste, içeriği hazır ya da onaylanmış kampanyayı
     kontrol adımında, diğerlerini kitle adımında açar.
   - "Gönderim paneli" (D-85), üst menüde "Kampanyalar"ın yanında, her saniye güncellenir:
-    - SMS ve email: saniye başına gönderilen mesaj ve sınır, duruma göre bütün mesajlar.
+    - SMS ve email: saniye başına gönderilen mesaj ve sınır, duruma göre bütün mesajlar ve sonuçlanan mesajların ne
+      kadarının gönderildiğini ortasında yazan bir sonuç halkası.
     - Sistem durumu: veritabanı, Redis, Horizon, zamanlayıcının son çalışması ve kuyruk başına işçiler.
     - Son onaylanan kampanyalar: ilerleme, kanal başına sayılar, başlangıç ve bitiş zamanı, mesajların neden
       gönderilemediği ve kartın sol altında kampanyaya giden bağlantı. Başarısız sayılar kırmızıdır; kırmızı

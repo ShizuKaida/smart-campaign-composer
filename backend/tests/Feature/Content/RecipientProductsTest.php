@@ -4,6 +4,7 @@ namespace Tests\Feature\Content;
 
 use App\Domain\Content\AudienceRecipients;
 use App\Domain\Content\MessageRenderer;
+use App\Domain\Content\Offers\Offer;
 use App\Domain\Content\RecipientProducts;
 use App\Enums\Channel;
 use App\Enums\CustomerEventType;
@@ -103,6 +104,32 @@ class RecipientProductsTest extends TestCase
         $this->assertStringContainsString("productId={$products[4]->id}", $html);
     }
 
+    public function test_a_percentage_offer_shows_the_old_and_the_new_price(): void
+    {
+        $html = $this->email($this->customerWithCart(1000.0), Offer::percent(15));
+
+        $this->assertSame(1, preg_match('/line-through;">\s*1\.000,00 TL.*850,00 TL/s', $html));
+        $this->assertStringContainsString('%15</div>', $html);
+    }
+
+    public function test_a_buy_x_pay_y_offer_puts_a_ribbon_on_each_card_and_keeps_the_price(): void
+    {
+        $html = $this->email($this->customerWithCart(1000.0), Offer::buyXPayY(3, 2));
+
+        $this->assertStringContainsString('3 al 2 öde</div>', $html);
+        $this->assertStringContainsString('1.000,00 TL', $html);
+        $this->assertStringNotContainsString('line-through', $html);
+    }
+
+    public function test_without_an_offer_a_card_shows_only_the_price(): void
+    {
+        $html = $this->email($this->customerWithCart(1000.0));
+
+        $this->assertStringContainsString('1.000,00 TL', $html);
+        $this->assertStringNotContainsString('line-through', $html);
+        $this->assertStringNotContainsString('rotate(45deg)', $html);
+    }
+
     public function test_an_email_without_products_has_no_product_cards(): void
     {
         $html = $this->email(Customer::factory()->create(['city' => 'İzmir']));
@@ -128,7 +155,15 @@ class RecipientProductsTest extends TestCase
         ])->all();
     }
 
-    private function email(Customer $customer): string
+    private function customerWithCart(float $price): Customer
+    {
+        $customer = Customer::factory()->create(['city' => 'İzmir']);
+        $this->behavior($customer, CustomerEventType::CartAdd, Product::factory()->create(['price' => $price]), daysAgo: 1);
+
+        return $customer;
+    }
+
+    private function email(Customer $customer, ?Offer $offer = null): string
     {
         $campaign = Campaign::factory()->create([
             'segment_rule' => $this->group('all', $this->attribute('city', 'in', ['İzmir'])),
@@ -142,7 +177,7 @@ class RecipientProductsTest extends TestCase
             'headline' => 'Başlık',
             'paragraphs' => ['Paragraf'],
             'button_text' => 'Sepete git',
-        ], $recipient)['html'];
+        ], $recipient, $offer)['html'];
     }
 
     private function behavior(Customer $customer, CustomerEventType $type, Product $product, int $daysAgo): void

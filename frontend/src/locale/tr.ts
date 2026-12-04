@@ -106,6 +106,7 @@ export const tr = {
     audience: 'Kitle büyüklüğü',
     total: 'Kurala uyan müşteri',
     reachable: '{channel} izni olan',
+    reachShare: '{channel} izni olan: {total} müşterinin {count} tanesi',
     startEmpty: 'Kuralı elle oluştur',
     generationFailed: 'Kural oluşturulamadı',
     toContent: 'İçeriğe geç',
@@ -145,7 +146,7 @@ export const tr = {
     tabsLabel: 'Kanallar',
     toReview: 'Kontrole geç',
     toReviewHint:
-      'Kontrole geçmek için seçili her kanalın içeriğini ve link değişikliğini kaydedin.',
+      'Kontrole geçmek için seçili her kanalın içeriğini, link ve indirim değişikliklerini kaydedin.',
     fields: {
       text: 'SMS metni',
       subject: 'Konu',
@@ -169,6 +170,16 @@ export const tr = {
       smsHint: "SMS'teki {{link}} her alıcı için bu sayfaya göre doldurulur.",
       emailHint: "Email'deki düğme bu sayfayı açar.",
     },
+    offer: {
+      inline: 'İndirim:',
+      label: 'Ürün kartlarında hangi indirim görünsün?',
+      hint: 'Email\'deki ürün kartlarında gösterilir: yüzde indirimde eski ve indirimli fiyat, "3 al 2 öde" gibi kampanyalarda köşede bir etiket. Metinler indirimi kendi cümleleriyle anlatır.',
+      percent: 'Yüzde',
+      percentSuffix: '% indirim',
+      buy: 'Al',
+      pay: 'Öde',
+      save: 'İndirimi kaydet',
+    },
   },
 
   /** Labels of the {{placeholders}} content may use (D-80). */
@@ -180,6 +191,12 @@ export const tr = {
   } as Record<string, string>,
 
   /** What a campaign's link opens (D-79). */
+  offerTypes: {
+    none: 'İndirim yok',
+    percent: 'Yüzde indirim',
+    buy_x_pay_y: 'X al Y öde',
+  },
+
   linkTypes: {
     product: 'İlgilendiği ürünün sayfası',
     cart: 'Sepet',
@@ -277,9 +294,9 @@ export const tr = {
     approving: 'Onaylanıyor…',
     approveConfirmTitle: 'Kampanyayı onayla',
     approveConfirm:
-      'Onaydan sonra kitle, içerik ve link değiştirilemez. Alıcı listesi bu anda sabitlenir. Devam edilsin mi?',
+      'Onaydan sonra kitle, içerik, link ve indirim değiştirilemez. Alıcı listesi bu anda sabitlenir. Devam edilsin mi?',
     approved: 'Kampanya onaylandı.',
-    lockedNotice: 'Bu kampanya onaylandı; kitle, içerik ve link artık değiştirilemez.',
+    lockedNotice: 'Bu kampanya onaylandı; kitle, içerik, link ve indirim artık değiştirilemez.',
     progressTitle: 'Gönderim durumu',
     total: 'Toplam mesaj',
     startsAtLabel: 'Gönderim başlangıcı',
@@ -361,6 +378,7 @@ export const tr = {
     notSentAttempts: '{count} deneme',
     notSentLoadFailed: 'Liste yüklenemedi.',
     openCampaign: 'Kampanyayı aç',
+    successRate: 'başarılı',
     outcomes: {
       sent: 'gönderildi',
       notSent: 'gidemedi',

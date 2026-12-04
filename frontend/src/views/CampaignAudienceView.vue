@@ -9,6 +9,7 @@ import { toApiError, type ApiError } from '@/api/http'
 import type { Audience, Campaign, RuleProblem, SegmentRule } from '@/api/types'
 import { BRIEF_MAX, briefError } from '@/campaign/brief'
 import CampaignSteps from '@/components/CampaignSteps.vue'
+import DonutChart, { type DonutSegment } from '@/components/DonutChart.vue'
 import StepActionBar from '@/components/StepActionBar.vue'
 import RuleEditor from '@/components/segment/RuleEditor.vue'
 import RuleView from '@/components/segment/RuleView.vue'
@@ -289,6 +290,30 @@ function reachable(channel: 'sms' | 'email'): number {
   return audience.value?.[channel] ?? 0
 }
 
+function reachSegments(channel: 'sms' | 'email'): DonutSegment[] {
+  const total = audience.value?.total ?? 0
+
+  return [
+    { key: 'reachable', value: reachable(channel), color: 'var(--el-color-primary)' },
+    { key: 'other', value: total - reachable(channel), color: 'var(--el-fill-color-dark)' },
+  ]
+}
+
+/** Whole-number share of the audience a channel reaches; a dash for an empty audience. */
+function reachShare(channel: 'sms' | 'email'): string {
+  const total = audience.value?.total ?? 0
+
+  return total > 0 ? `%${Math.round((reachable(channel) / total) * 100)}` : '–'
+}
+
+function reachLabel(channel: 'sms' | 'email'): string {
+  return formatText(tr.audienceStep.reachShare, {
+    channel: tr.channels[channel],
+    count: numberFormat.format(reachable(channel)),
+    total: numberFormat.format(audience.value?.total ?? 0),
+  })
+}
+
 const numberFormat = new Intl.NumberFormat('tr-TR')
 
 watch(
@@ -319,6 +344,12 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
         :closable="false"
         class="audience__alert"
       />
+
+      <!-- Across the page, so the audience card on the right starts level with the rule card. -->
+      <div v-if="!editing && (campaign.name || campaign.brief)" class="audience__brief">
+        <strong v-if="campaign.name">{{ campaign.name }}</strong>
+        <p>{{ campaign.brief }}</p>
+      </div>
 
       <div class="layout-split">
         <div class="audience__main">
@@ -351,11 +382,6 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
               :closable="false"
             />
           </ElCard>
-
-          <div v-else-if="campaign.name || campaign.brief" class="audience__brief">
-            <strong v-if="campaign.name">{{ campaign.name }}</strong>
-            <p>{{ campaign.brief }}</p>
-          </div>
 
           <div v-if="generating" class="audience__generating">
             <ElSkeleton :rows="4" animated />
@@ -481,7 +507,16 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
                 <div class="audience__number">{{ numberFormat.format(audience.total) }}</div>
                 <div class="audience__muted">{{ tr.audienceStep.total }}</div>
               </div>
+              <!-- How much of the audience each channel reaches: those who allow it, out of the total. -->
               <div v-for="channel in campaign.channels" :key="channel" class="audience__count">
+                <DonutChart
+                  :segments="reachSegments(channel)"
+                  :label="reachLabel(channel)"
+                  :size="88"
+                  :thickness="10"
+                >
+                  <strong class="audience__share">{{ reachShare(channel) }}</strong>
+                </DonutChart>
                 <div class="audience__number audience__number--channel">
                   {{ numberFormat.format(reachable(channel)) }}
                 </div>
@@ -616,8 +651,24 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
   color: var(--el-color-primary);
 }
 
+.audience__count:not(.audience__count--total) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.audience__count:not(.audience__count--total) .audience__number {
+  margin-top: 8px;
+}
+
 .audience__number--channel {
-  font-size: 26px;
+  font-size: 22px;
+}
+
+.audience__share {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
 }
 
 .audience__buttons {

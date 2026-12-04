@@ -5,6 +5,7 @@ import type {
   Audience,
   Campaign,
   CampaignLink,
+  CampaignOffer,
   CampaignSummary,
   Catalog,
   Channel,
@@ -63,6 +64,9 @@ export const campaignApi = {
   /** Changes the page {{link}} opens (D-79); `url` only for a custom link, `category` only for a category link. */
   updateLink: (id: string, link: CampaignLink) =>
     http.put<{ data: Campaign }>(`/api/campaigns/${id}/link`, link),
+  /** Changes the offer the email's product cards show (D-92). */
+  updateOffer: (id: string, offer: CampaignOffer) =>
+    http.put<{ data: Campaign }>(`/api/campaigns/${id}/offer`, offer),
 }
 
 /** Approval and sending (D-84). */

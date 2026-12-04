@@ -69,7 +69,7 @@
         .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
         .btn-primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
         .btn-disabled { color: var(--muted); background: transparent; border-color: transparent; cursor: default; pointer-events: none; }
-        .btn:focus-visible, .seg a:focus-visible, summary:focus-visible, .campaign a:focus-visible {
+        .btn:focus-visible, .seg a:focus-visible, summary:focus-visible {
             outline: 2px solid var(--accent); outline-offset: 2px;
         }
 
@@ -109,8 +109,6 @@
 
         .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
         .campaign { min-width: 0; margin: 0; font-size: 16px; font-weight: 700; line-height: 1.4; }
-        .campaign a { color: var(--text); text-decoration: none; border-radius: 4px; }
-        .campaign a:hover { color: var(--accent-strong); }
         .campaign-none { color: var(--muted); font-weight: 600; }
         .time { flex: none; padding-top: 2px; color: var(--muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
@@ -256,7 +254,7 @@
                     <div class="card-head">
                         <h2 class="campaign">
                             @if ($message->campaign_id)
-                                <a @class(['key' => ! $named]) href="{{ $filterUrl($channel, $message->campaign_id) }}" title="Bu kampanyanın mesajlarını göster">{{ $campaignTitle }}</a>
+                                <span @class(['key' => ! $named])>{{ $campaignTitle }}</span>
                             @else
                                 <span class="campaign-none">Kampanyasız mesaj</span>
                             @endif

@@ -170,8 +170,10 @@ class MockProviderApiTest extends TestCase
             ->assertSee('Ayşe Yılmaz')
             ->assertSee('Adsız kampanya')
             // Sent before the application passed names: the ID is all the provider knows.
-            ->assertSee('>c-3</a>', false)
-            ->assertDontSee('>c-1</a>', false);
+            ->assertSee('>c-3</span>', false)
+            ->assertDontSee('>c-1</span>', false)
+            // The name is only a title; filtering by campaign is done with the ID field.
+            ->assertDontSee('campaign=c-1', false);
     }
 
     /**
