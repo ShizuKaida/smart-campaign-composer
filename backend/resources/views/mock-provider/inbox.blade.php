@@ -115,8 +115,9 @@
         .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
         .badge {
             display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px;
-            font-size: 12px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase;
+            font-size: 12px; font-weight: 700; letter-spacing: .03em;
         }
+        /* No text-transform: in a Turkish page it turns "Email" into "EMAİL". */
         .badge .icon { width: 14px; height: 14px; }
         .badge-sms { background: var(--sms-soft); color: var(--sms); }
         .badge-email { background: var(--email-soft); color: var(--email); }

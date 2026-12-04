@@ -67,8 +67,8 @@ Değiştirmek için `METRICS_TOKEN`'ı kabukta ya da `compose.yaml`'ın yanında
 
 Backend varsayılan olarak sahte bir LLM kullanır (`LLM_DRIVER=fake`); böylece her şey API key olmadan çalışır. Sahte
 LLM, brief'teki basit kalıplardan (şehir adları, "kadın" / "erkek", "sepet", "son N gün", yaş aralıkları, kategori kelimeleri) bir kural
-üretir, "%15" ya da "3 al 2 öde" gibi bir indirimi okur ve bunu varsayımlarda belirtir. SMS ve email metinlerini, brief'teki "%30" gibi bir indirimi kullanarak bir
-şablondan yazar. Cevabını küçük parçalar halinde akıtır; parçalar arasındaki bekleme `LLM_FAKE_STREAM_DELAY_MS` ile
+üretir, "%15" ya da "3 al 2 öde" gibi bir indirimi okur ve bunu varsayımlarda belirtir. SMS ve email metinlerini aynı
+indirimi anan bir şablondan yazar. Cevabını küçük parçalar halinde akıtır; parçalar arasındaki bekleme `LLM_FAKE_STREAM_DELAY_MS` ile
 ayarlanır.
 
 Claude'u kullanmak için `backend/.env` içinde şunları ayarlayın:

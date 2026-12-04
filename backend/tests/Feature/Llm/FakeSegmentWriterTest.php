@@ -66,6 +66,9 @@ class FakeSegmentWriterTest extends TestCase
         $this->assertSame(['type' => 'percent', 'percent' => 15, 'buy' => null, 'pay' => null], $this->write('Sepetteki ürünlere %15 indirim.')['offer']);
         $this->assertSame(['type' => 'buy_x_pay_y', 'percent' => null, 'buy' => 3, 'pay' => 2], $this->write('Erkeklere 3 al 2 öde kampanyası.')['offer']);
         $this->assertSame(['type' => 'none', 'percent' => null, 'buy' => null, 'pay' => null], $this->write('Yeni sezon ürünlerimizi duyuralım.')['offer']);
+        // A quantity that is not an offer ("2 al 3 öde") is no offer.
+        $this->assertSame('none', $this->write('Bu hafta 2 al 3 öde.')['offer']['type']);
+        $this->assertContains('İndirim "3 al 2 öde" olarak okundu; email\'deki ürün kartlarında gösterilir.', $this->write('3 al 2 öde kampanyası.')['assumptions']);
     }
 
     /**

@@ -3,7 +3,6 @@
 namespace App\Domain\Llm\Fake;
 
 use App\Domain\Catalog\Cities;
-use App\Domain\Content\Offers\Offer;
 use App\Enums\CustomerEventType;
 use App\Enums\LinkType;
 use App\Enums\OfferType;
@@ -73,30 +72,17 @@ final class FakeSegmentWriter
         [$link, $linkAssumption] = $this->link($text);
         $assumptions[] = $linkAssumption;
 
+        $offer = FakeOffer::read($brief);
+        $assumptions[] = $offer->type === OfferType::None
+            ? "Brief'te ürün fiyatlarına uygulanan bir indirim bulunmadı."
+            : "İndirim \"{$offer->label()}\" olarak okundu; email'deki ürün kartlarında gösterilir.";
+
         return [
             'rule' => ['type' => 'group', 'match' => 'all', 'children' => $children],
             'assumptions' => $assumptions,
             'link' => $link,
-            'offer' => $this->offer($text),
+            'offer' => $offer->toArray(),
         ];
-    }
-
-    /**
-     * "3 al 2 öde" or a percentage such as "%15" (D-92); anything else is no offer.
-     *
-     * @return array{type: string, percent: ?int, buy: ?int, pay: ?int}
-     */
-    private function offer(string $text): array
-    {
-        if (preg_match('/(\d{1,2})\s*al\s*(\d{1,2})\s*öde/u', $text, $match) === 1 && (int) $match[2] >= 1 && (int) $match[1] > (int) $match[2] && (int) $match[1] <= Offer::MAX_BUY) {
-            return ['type' => OfferType::BuyXPayY->value, 'percent' => null, 'buy' => (int) $match[1], 'pay' => (int) $match[2]];
-        }
-
-        if (preg_match('/%\s?(\d{1,2})/u', $text, $match) === 1 && (int) $match[1] >= Offer::MIN_PERCENT && (int) $match[1] <= Offer::MAX_PERCENT) {
-            return ['type' => OfferType::Percent->value, 'percent' => (int) $match[1], 'buy' => null, 'pay' => null];
-        }
-
-        return ['type' => OfferType::None->value, 'percent' => null, 'buy' => null, 'pay' => null];
     }
 
     /**
