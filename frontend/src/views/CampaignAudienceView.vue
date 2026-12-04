@@ -383,10 +383,14 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
             />
           </ElCard>
 
-          <div v-if="generating" class="audience__generating">
-            <ElSkeleton :rows="4" animated />
-            <p>{{ tr.audienceStep.generating }}</p>
-          </div>
+          <ElCard v-if="generating" class="audience__card" shadow="never">
+            <div class="audience__generating" role="status" aria-live="polite">
+              <span class="audience__spinner" aria-hidden="true" />
+              <strong>{{ tr.audienceStep.generating }}</strong>
+              <p>{{ tr.audienceStep.generatingHint }}</p>
+            </div>
+            <ElSkeleton :rows="3" animated class="audience__generating-skeleton" />
+          </ElCard>
 
           <template v-else>
             <ElAlert
@@ -696,8 +700,50 @@ onBeforeUnmount(() => clearTimeout(previewTimer))
   margin-top: 8px;
 }
 
-.audience__generating p {
+/* While Claude reads the brief: a turning ring in the accent colour, what is happening, and a faint outline of the rule. */
+.audience__generating {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  padding: 24px 12px 16px;
   text-align: center;
+}
+
+.audience__generating strong {
+  margin-top: 10px;
+  font-size: 16px;
+}
+
+.audience__generating p {
+  max-width: 420px;
+  margin: 0;
+  font-size: 14px;
   color: var(--el-text-color-secondary);
+}
+
+.audience__spinner {
+  width: 48px;
+  height: 48px;
+  border: 4px solid var(--el-color-primary-light-8);
+  border-top-color: var(--el-color-primary);
+  border-radius: 50%;
+  animation: audience-spin 0.9s linear infinite;
+}
+
+.audience__generating-skeleton {
+  opacity: 0.6;
+}
+
+@keyframes audience-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audience__spinner {
+    animation-duration: 2.4s;
+  }
 }
 </style>

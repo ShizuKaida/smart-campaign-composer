@@ -1744,7 +1744,8 @@ screen. Keeping the theme in variables makes a later change one file.
 - **Changed (2026-12-04):** the SMS and Email cards at the top show a ring of the channel's results (sent, not sent,
   cancelled, pending, in the same colours) with the share of settled messages that were sent in its middle. The
   audience card of the audience screen shows, for each channel, a ring of the share of the audience that allows it.
-  The rings are plain SVG; no chart library was added.
+  The sending card of the review screen shows the same ring per channel, and each campaign card on the dashboard one
+  ring of the whole campaign in place of the progress bar. The rings are plain SVG; no chart library was added.
 
 **Why:** The counts said how many messages did not go out, but not to whom. The marketer needs the people to follow up
 or to fix their addresses. The list is read on demand, so the dashboard's polling stays as light as before (D-14).

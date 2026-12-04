@@ -42,6 +42,9 @@
         <!-- Rate limiter keys apart from a running development stack's, and a fast rate so tests do not wait (D-84). -->
         <env name="REDIS_PREFIX" value="scc-test-" force="true"/>
         <env name="DELIVERY_RATE_PER_SECOND" value="100" force="true"/>
+        <!-- Tests run as root in a one-off container; compiled views written into the shared folder would belong to root,
+             and the running app (www-data) could no longer recompile a changed template. -->
+        <env name="VIEW_COMPILED_PATH" value="/tmp/scc-testing-views" force="true"/>
         <!-- The app container gets METRICS_TOKEN from compose, a real variable that <env> cannot override (D-85). -->
         <server name="METRICS_TOKEN" value="test-metrics-token" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync"/>

@@ -1747,7 +1747,8 @@ değişkenlerde durması sonraki bir değişikliği tek dosyaya indirir.
 - **Değişti (2026-12-04):** üstteki SMS ve Email kartları kanalın sonuçlarını bir halka grafikte gösterir (gönderildi,
   gidemedi, iptal, bekliyor; aynı renklerle); ortasında sonuçlanan mesajların ne kadarının gönderildiği yazar. Kitle
   ekranındaki kitle kartı, her kanal için kitlenin ne kadarının o kanala izin verdiğini bir halkayla gösterir. Halkalar
-  düz SVG'dir; grafik kütüphanesi eklenmedi.
+  düz SVG'dir; grafik kütüphanesi eklenmedi. İnceleme ekranının gönderim kartı her kanal için aynı halkayı, paneldeki
+  her kampanya kartı ise ilerleme çubuğu yerine kampanyanın tamamı için tek bir halka gösterir.
 
 **Neden:** Sayılar kaç mesajın gitmediğini söylüyordu ama kimlere gitmediğini söylemiyordu. Pazarlamacının takip etmek ya
 da adresleri düzeltmek için kişileri görmesi gerekir. Liste istendiğinde okunur; böylece panelin her saniyelik

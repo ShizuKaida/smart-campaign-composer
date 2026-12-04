@@ -86,6 +86,8 @@ export const tr = {
   audienceStep: {
     title: 'Kitle',
     generating: 'Kitle kuralı oluşturuluyor…',
+    generatingHint:
+      "Claude brief'i okuyor ve müşteri kataloğuna göre bir kural hazırlıyor. Bu birkaç saniye sürebilir.",
     regenerate: 'Yeniden üret',
     regenerateConfirm:
       'Elle yaptığınız değişiklikler kaybolacak. Kuralı yeniden üretmek istiyor musunuz?',
@@ -191,6 +193,11 @@ export const tr = {
   } as Record<string, string>,
 
   /** What a campaign's link opens (D-79). */
+  offerSummary: {
+    percent: '%{percent} indirim',
+    buyXPayY: '{buy} al {pay} öde',
+  },
+
   offerTypes: {
     none: 'İndirim yok',
     percent: 'Yüzde indirim',
@@ -212,6 +219,7 @@ export const tr = {
     frozenRecipients: 'Onayda sabitlenen alıcı',
     channelMessages: '{channel} mesajı',
     link: 'Link',
+    offer: 'İndirim',
     content: 'İçerik',
     checking: 'Tüm alıcılar kontrol ediliyor…',
     checkPassed: 'Tüm alıcılar için sınırlar uygun.',
@@ -285,6 +293,8 @@ export const tr = {
     quietStart: 'Başlangıç',
     quietEnd: 'Bitiş',
     noQuietHours: 'Başlangıç ve bitiş aynıysa sessiz saat uygulanmaz.',
+    quietOn: 'Açık',
+    quietOff: 'Kapalı',
     planTitle: 'Gönderim planı',
     planSendAt: 'Mesajlar {time} itibarıyla gönderilmeye başlar.',
     planShifted: 'Seçilen zaman sessiz saatlere denk geliyor; gönderim {time} saatine kaydırıldı.',
