@@ -312,8 +312,8 @@ daha fazla ürün olduğunu maili kalabalıklaştırmadan gösterir.
   `campaign_recipients.product_ids` alanına yazar (D-41).
 - Email ilk üçünü görsel, ad ve fiyatla gösterir; her biri kendi ürün sayfasını açar, linki backend kurar (D-32).
   Kalanlar görselsiz, turuncu bir "+N ürün daha" kartında sayılır, çünkü bulanık görsel hâlâ ertelenmiş durumda (D-35).
-  Kartlar satırda ikişerdir; böylece 600 px'lik bir email'e de telefona da sığar.
-- Email şablonu artık `email-v2`'dir (D-41).
+  Kartlar ortalanır: yan yana dizilir, grup olarak ortalanır; 600 px'lik bir email'e de telefona da sığar.
+- Email şablonu artık `email-v3`'dir (D-41).
 
 ---
 
@@ -1294,9 +1294,10 @@ yazmaz (D-32).
   testlerde 0).
 - `LlmClient`'a `stream()` eklenir: metni parça parça verir ve tam cevabı döndürür. Böylece sahte LLM yine en alt
   katmanda devreye girer (D-38).
-- **Ekranda (2026-12-04'te eklendi):** Claude bir kanalı yazarken yalnızca yazılan metin görünür. Bitince yazılan metin,
-  ilk kontrolü gelene kadar ekranda kalır; sonra düzenleyici, önizlemesi, link satırı ve adım çubuğu art arda değil,
-  birlikte görünür.
+- **Ekranda (2026-12-04'te eklendi, aynı gün değişti):** Claude bir kanalı yazarken ekran düzenleyicinin yerleşimini
+  korur, böylece hiçbir şey zıplamaz. Metin düzenleyicinin kendi alanlarına salt okunur olarak akar; boş alanlar hafifçe
+  parlar, önizleme tarafı önce Claude'un yazdığını, sonra metnin kontrol edildiğini söyler. Link satırı ve adım çubuğu
+  yerinde kalır ama kullanılamaz. İlk kontrol gelince alanlar düzenlenebilir olur ve önizleme yumuşakça belirir.
 
 **Neden:**
 - D-13 SSE ister.

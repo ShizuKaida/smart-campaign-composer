@@ -32,7 +32,7 @@
                     </tr>
                     @if ($products !== [])
                         @php
-                            // Two cards per row fit both a 600 px email and a phone; the "+N" card counts the rest (D-23).
+                            // Cards are inline blocks in a centered cell: two side by side in a 600 px email (with room to spare for a narrower pane), one per line on a phone, always centered (D-23).
                             $cells = array_map(fn ($product) => ['product' => $product], $products);
 
                             if ($moreProducts > 0) {
@@ -40,12 +40,12 @@
                             }
                         @endphp
                         <tr>
-                            <td style="padding:0 24px 8px;">
-                                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                                    @foreach (array_chunk($cells, 2) as $row)
-                                        <tr>
-                                            @foreach ($row as $cell)
-                                                <td width="50%" valign="top" style="padding:8px;">
+                            <td align="center" style="padding:0 24px 8px;font-size:0;line-height:0;text-align:center;">
+                                @foreach ($cells as $cell)
+                                    <div style="display:inline-block;width:100%;max-width:250px;vertical-align:top;font-size:16px;line-height:normal;text-align:left;">
+                                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                                            <tr>
+                                                <td valign="top" style="padding:8px;">
                                                     @isset($cell['product'])
                                                         <a href="{{ $cell['product']->url }}" style="display:block;text-decoration:none;color:#1f2329;">
                                                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
@@ -80,13 +80,10 @@
                                                         </a>
                                                     @endisset
                                                 </td>
-                                            @endforeach
-                                            @if (count($row) === 1)
-                                                <td width="50%" style="padding:8px;"></td>
-                                            @endif
-                                        </tr>
-                                    @endforeach
-                                </table>
+                                            </tr>
+                                        </table>
+                                    </div>
+                                @endforeach
                             </td>
                         </tr>
                     @endif
