@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Domain\Content\Links\LinkTarget;
+use App\Domain\Content\Offers\Offer;
 use App\Domain\Segment\AudienceCounter;
 use App\Models\Campaign;
 use App\Models\CampaignContent;
@@ -33,6 +34,7 @@ class CampaignResource extends JsonResource
                 'audience' => app(AudienceCounter::class)->count($this->segment_rule),
             ],
             'link' => LinkTarget::of($this->resource)->toArray(),
+            'offer' => Offer::of($this->resource)->toArray(),
             'contents' => (object) $this->contents()->get()->mapWithKeys(fn (CampaignContent $content) => [
                 $content->channel->value => [
                     'fields' => $content->fields,

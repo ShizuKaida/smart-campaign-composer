@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\CampaignStatus;
 use App\Enums\Channel;
 use App\Enums\LinkType;
+use App\Enums\OfferType;
 use App\Enums\RuleSource;
 use App\Enums\SendMode;
 use Database\Factories\CampaignFactory;
@@ -17,8 +18,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'name', 'brief', 'brief_updated_at', 'channels', 'status', 'segment_rule', 'segment_rule_source', 'segment_assumptions',
-    'segment_generated_by', 'link_type', 'link_category', 'link_url', 'send_mode', 'starts_at', 'quiet_start',
-    'quiet_end', 'created_by', 'approved_by', 'approved_at', 'cancelled_at', 'completed_at',
+    'segment_generated_by', 'link_type', 'link_category', 'link_url', 'offer_type', 'offer_percent', 'offer_buy',
+    'offer_pay', 'send_mode', 'starts_at', 'quiet_start', 'quiet_end', 'created_by', 'approved_by', 'approved_at', 'cancelled_at', 'completed_at',
 ])]
 class Campaign extends Model
 {
@@ -38,6 +39,10 @@ class Campaign extends Model
             'segment_rule_source' => RuleSource::class,
             'segment_assumptions' => 'array',
             'link_type' => LinkType::class,
+            'offer_type' => OfferType::class,
+            'offer_percent' => 'integer',
+            'offer_buy' => 'integer',
+            'offer_pay' => 'integer',
             'send_mode' => SendMode::class,
             'starts_at' => 'datetime',
             'approved_at' => 'datetime',

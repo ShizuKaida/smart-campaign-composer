@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Generation;
 
+use App\Domain\Content\Offers\Offer;
 use App\Domain\Generation\SegmentGeneration;
 use App\Domain\Generation\SegmentGenerator;
 use App\Domain\Llm\Fake\FakeLlmClient;
@@ -57,8 +58,9 @@ class SegmentGeneratorTest extends TestCase
         $this->assertStringContainsString('<catalog>', $request->system);
         $this->assertStringContainsString('"days_since_signup"', $request->system);
         $this->assertStringContainsString("<brief>\n{$this->campaign->brief}\n</brief>", $request->messages[0]['content']);
-        $this->assertSame(['rule', 'assumptions', 'link'], $request->schema['required']);
+        $this->assertSame(['rule', 'assumptions', 'link', 'offer'], $request->schema['required']);
         $this->assertSame(['product', 'cart', 'category', 'home'], $request->schema['properties']['link']['properties']['type']['enum']);
+        $this->assertSame(['none', 'percent', 'buy_x_pay_y'], $request->schema['properties']['offer']['properties']['type']['enum']);
         $this->assertSame(['group_level_1', 'group_level_2', 'group_level_3', 'condition', 'attribute', 'event', 'sequence', 'filters'],
             array_keys($request->schema['$defs']));
     }
@@ -98,6 +100,38 @@ class SegmentGeneratorTest extends TestCase
         $this->llm->queue($answer, $answer);
 
         $this->assertSame('missing_link', $this->generate()->errors[0]['code']);
+    }
+
+    public function test_the_offer_keeps_only_the_numbers_of_its_type(): void
+    {
+        $this->llm->queue(
+            FakeLlmClient::answer($this->segmentAnswer($this->istanbul(), [], offer: ['type' => 'percent', 'percent' => 15, 'buy' => 3, 'pay' => 2])),
+            FakeLlmClient::answer($this->segmentAnswer($this->istanbul(), [], offer: ['type' => 'buy_x_pay_y', 'percent' => null, 'buy' => 3, 'pay' => 2])),
+        );
+
+        $this->assertEquals(Offer::percent(15), $this->generate()->offer);
+        $this->assertEquals(Offer::buyXPayY(3, 2), $this->generate()->offer);
+    }
+
+    public function test_an_invalid_offer_is_repaired_like_the_rule(): void
+    {
+        $this->llm->queue(
+            FakeLlmClient::answer($this->segmentAnswer($this->istanbul(), [], offer: ['type' => 'percent', 'percent' => 95, 'buy' => null, 'pay' => null])),
+            FakeLlmClient::answer($this->segmentAnswer($this->istanbul(), [], offer: ['type' => 'buy_x_pay_y', 'percent' => null, 'buy' => 2, 'pay' => 3])),
+        );
+
+        $this->assertSame('segment_generation_failed', $this->generate()->failure);
+        [$first, $second] = LlmCall::query()->orderBy('id')->get()->all();
+        $this->assertSame(['offer.percent', 'invalid_offer_percent'], [$first->errors[0]['path'], $first->errors[0]['code']]);
+        $this->assertSame('invalid_offer_quantities', $second->errors[0]['code']);
+    }
+
+    public function test_an_answer_without_an_offer_is_invalid(): void
+    {
+        $answer = FakeLlmClient::answer($this->segmentAnswer($this->istanbul(), [], offer: null));
+        $this->llm->queue($answer, $answer);
+
+        $this->assertSame('missing_offer', $this->generate()->errors[0]['code']);
     }
 
     public function test_an_invalid_answer_gets_one_repair_attempt(): void

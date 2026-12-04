@@ -315,6 +315,7 @@ products in the cart without cluttering the email.
   backend (D-32). The rest are counted on an orange "+N ürün daha" card without an image, as the blurred image is still
   postponed (D-35). Cards are centered: side by side, centered as a group, fitting a 600 px email and a phone.
 - The email template is now `email-v3` (D-41).
+- **Changed (2026-12-04):** the cards show the campaign's offer (D-92); the template is now `email-v4`.
 
 ---
 
@@ -1740,6 +1741,10 @@ screen. Keeping the theme in variables makes a later change one file.
   small coloured dots (green sent, red not sent, grey cancelled, orange pending), and the red box became a single line
   at the card bottom ("N mesaj gidemedi", with the reasons below it) that opens the same list. "Kampanyayı aç" is a
   link at the bottom right.
+- **Changed (2026-12-04):** the SMS and Email cards at the top show a ring of the channel's results (sent, not sent,
+  cancelled, pending, in the same colours) with the share of settled messages that were sent in its middle. The
+  audience card of the audience screen shows, for each channel, a ring of the share of the audience that allows it.
+  The rings are plain SVG; no chart library was added.
 
 **Why:** The counts said how many messages did not go out, but not to whom. The marketer needs the people to follow up
 or to fix their addresses. The list is read on demand, so the dashboard's polling stays as light as before (D-14).
@@ -1767,6 +1772,30 @@ or to fix their addresses. The list is read on demand, so the dashboard's pollin
 
 **Why:** The marketer wants to try campaigns on realistic cases: carts with several products, partly bought carts,
 customers who went quiet, gender-specific offers. 500 customers and 65 products were too thin for that.
+
+---
+
+## D-92: The campaign's offer is shown on the email's product cards
+
+**Status:** Accepted · 2026-12-04
+
+**Decision:**
+- A campaign has an offer on its products: none, a percentage off (`percent`, 1-90) or "buy X, pay for Y"
+  (`buy_x_pay_y`, X at most 10, Y smaller than X). It is stored on the campaign (`offer_type`, `offer_percent`,
+  `offer_buy`, `offer_pay`), next to the link target (D-79), not in the content fields, which are texts only.
+- Claude reads it from the brief together with the rule and the link: the segment answer gets a fourth field, `offer`
+  (D-74). The prompt asks for an offer only when the brief cuts product prices; free shipping or an amount off the
+  order is no offer. An invalid offer is repaired like the rule (D-40). The fake LLM recognizes "%N" and "N al M öde".
+- The marketer changes it on the content screen in an "İndirim" row under the link (`PUT /api/campaigns/{id}/offer`).
+  Like the link, it is locked at approval (D-84) and the texts are not rewritten; they say the offer in their own words.
+- The email's product cards show it (template `email-v4`, D-41): a percentage shows the old price struck through, the
+  discounted price and a "%N" badge on the image; "buy X, pay for Y" shows a diagonal ribbon ("3 AL 2 ÖDE") on the
+  image's top right corner and the normal price. A mail client that ignores positioning shows the badge above the image.
+- Preview, approval check and sending use the same renderer with the campaign's offer (D-31).
+
+**Why:** The marketer wants the recipient to see the saving on the products themselves, not only in the text. A
+structured offer is needed for that; reading it from the brief keeps the flow automatic, and the row on the content
+screen lets the marketer correct it.
 
 ---
 

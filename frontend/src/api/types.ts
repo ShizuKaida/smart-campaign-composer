@@ -92,6 +92,16 @@ export interface CampaignLink {
   url: string | null
 }
 
+/** The offer the email's product cards show (D-92); only the numbers of its type are set. */
+export type OfferType = 'none' | 'percent' | 'buy_x_pay_y'
+
+export interface CampaignOffer {
+  type: OfferType
+  percent: number | null
+  buy: number | null
+  pay: number | null
+}
+
 export interface SmsFields {
   text: string
 }
@@ -123,6 +133,7 @@ export interface Campaign {
   status: CampaignStatus
   segment: CampaignSegment | null
   link: CampaignLink
+  offer: CampaignOffer
   contents: { sms?: CampaignContent<SmsFields>; email?: CampaignContent<EmailFields> }
   /** How the campaign was approved and sent; null before approval. */
   sending: CampaignSending | null

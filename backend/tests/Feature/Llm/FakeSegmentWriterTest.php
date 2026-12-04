@@ -61,8 +61,15 @@ class FakeSegmentWriterTest extends TestCase
         $this->assertSame(['type' => 'home', 'category' => null], $this->write('Yeni sezon ürünlerimizi duyuralım.')['link']);
     }
 
+    public function test_the_offer_follows_the_brief(): void
+    {
+        $this->assertSame(['type' => 'percent', 'percent' => 15, 'buy' => null, 'pay' => null], $this->write('Sepetteki ürünlere %15 indirim.')['offer']);
+        $this->assertSame(['type' => 'buy_x_pay_y', 'percent' => null, 'buy' => 3, 'pay' => 2], $this->write('Erkeklere 3 al 2 öde kampanyası.')['offer']);
+        $this->assertSame(['type' => 'none', 'percent' => null, 'buy' => null, 'pay' => null], $this->write('Yeni sezon ürünlerimizi duyuralım.')['offer']);
+    }
+
     /**
-     * @return array{rule: array<string, mixed>, assumptions: list<string>, link: array{type: string, category: ?string}}
+     * @return array{rule: array<string, mixed>, assumptions: list<string>, link: array{type: string, category: ?string}, offer: array{type: string, percent: ?int, buy: ?int, pay: ?int}}
      */
     private function write(string $brief): array
     {

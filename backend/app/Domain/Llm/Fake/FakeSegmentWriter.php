@@ -3,12 +3,14 @@
 namespace App\Domain\Llm\Fake;
 
 use App\Domain\Catalog\Cities;
+use App\Domain\Content\Offers\Offer;
 use App\Enums\CustomerEventType;
 use App\Enums\LinkType;
+use App\Enums\OfferType;
 
 /**
  * Writes a plausible segment answer from simple patterns in a Turkish brief, so the app works without an API key
- * (D-75). It recognizes city names, "son N gün", age ranges, carts and purchases; anything else falls back to
+ * (D-75). It recognizes city names, "son N gün", age ranges, carts, purchases and offers; anything else falls back to
  * "viewed a product recently". The assumptions say the rule came from the fake.
  */
 final class FakeSegmentWriter
@@ -27,7 +29,7 @@ final class FakeSegmentWriter
     ];
 
     /**
-     * @return array{rule: array<string, mixed>, assumptions: list<string>, link: array{type: string, category: ?string}}
+     * @return array{rule: array<string, mixed>, assumptions: list<string>, link: array{type: string, category: ?string}, offer: array{type: string, percent: ?int, buy: ?int, pay: ?int}}
      */
     public function write(string $brief): array
     {
@@ -75,7 +77,26 @@ final class FakeSegmentWriter
             'rule' => ['type' => 'group', 'match' => 'all', 'children' => $children],
             'assumptions' => $assumptions,
             'link' => $link,
+            'offer' => $this->offer($text),
         ];
+    }
+
+    /**
+     * "3 al 2 öde" or a percentage such as "%15" (D-92); anything else is no offer.
+     *
+     * @return array{type: string, percent: ?int, buy: ?int, pay: ?int}
+     */
+    private function offer(string $text): array
+    {
+        if (preg_match('/(\d{1,2})\s*al\s*(\d{1,2})\s*öde/u', $text, $match) === 1 && (int) $match[2] >= 1 && (int) $match[1] > (int) $match[2] && (int) $match[1] <= Offer::MAX_BUY) {
+            return ['type' => OfferType::BuyXPayY->value, 'percent' => null, 'buy' => (int) $match[1], 'pay' => (int) $match[2]];
+        }
+
+        if (preg_match('/%\s?(\d{1,2})/u', $text, $match) === 1 && (int) $match[1] >= Offer::MIN_PERCENT && (int) $match[1] <= Offer::MAX_PERCENT) {
+            return ['type' => OfferType::Percent->value, 'percent' => (int) $match[1], 'buy' => null, 'pay' => null];
+        }
+
+        return ['type' => OfferType::None->value, 'percent' => null, 'buy' => null, 'pay' => null];
     }
 
     /**

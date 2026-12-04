@@ -66,7 +66,7 @@ To change it, set `METRICS_TOKEN` in the shell or in a `.env` file next to `comp
 ### Claude or the fake LLM
 
 By default the backend uses a fake LLM (`LLM_DRIVER=fake`), so everything runs without an API key. The fake builds a
-rule from simple patterns in the brief (city names, "kadın" / "erkek", "sepet", "son N gün", age ranges, category words) and says so in
+rule from simple patterns in the brief (city names, "kadın" / "erkek", "sepet", "son N gün", age ranges, category words), reads an offer such as "%15" or "3 al 2 öde" and says so in
 the assumptions. It writes SMS and email texts from a template, using a discount such as "%30" from the brief. It
 streams its answer in small pieces, with a pause between them set by `LLM_FAKE_STREAM_DELAY_MS`.
 
@@ -250,6 +250,9 @@ Sanctum's SPA mode with a session cookie (D-61).
   - `custom`: an address the marketer enters, which must be on the shop's host or `CAMPAIGN_LINK_HOSTS`
 
   `PUT /api/campaigns/{id}/link` changes the target. Links point to the fake shop at `SHOP_URL`.
+- Campaign offer (D-92): Claude also reads the offer on the products from the brief: none, a percentage off (1-90) or
+  "buy X, pay for Y" (X up to 10). `PUT /api/campaigns/{id}/offer` changes it until approval. The email's product cards
+  show it: the old price struck through and the discounted price with a "%N" badge, or a diagonal "3 AL 2 ÖDE" ribbon.
 - Content generation (D-80, D-81):
   - `POST /api/campaigns/{id}/contents/{sms|email}/generate` writes the channel's texts with the LLM and streams them
     as Server-Sent Events: `attempt`, `delta` pieces, then `done` or `error`.
@@ -274,7 +277,7 @@ Sanctum's SPA mode with a session cookie (D-61).
   - Login, and a campaign list with name, channels, status and creation date (a table on desktops, cards on phones).
   - Step 1: brief, optional name and channels. Saving creates the campaign and starts rule generation.
   - Step 2: the rule as plain Turkish sentences, the LLM's assumptions, a tag when the fake LLM wrote it, and the
-    audience size for the selected channels. LLM errors are shown with a retry or a way to build the rule by hand.
+    audience size with a ring per selected channel showing the share that allows it. LLM errors are shown with a retry or a way to build the rule by hand.
   - Rule editor: groups up to 3 levels and the catalog's conditions. 400 ms after each change the backend checks the
     rule and counts the audience; its problems are shown next to the condition they belong to, and saving waits until
     the rule is valid. While editing, the live count stays in the side panel and the save buttons at the bottom of the screen.
@@ -301,6 +304,8 @@ Sanctum's SPA mode with a session cookie (D-61).
     - Saving is per channel and only possible when the check passes. Regenerating edited text asks first.
     - The link target (product page, cart, category page, home page or a custom address) is chosen here; saving it
       checks every channel again.
+    - With email, an "İndirim" row under the link sets the offer the product cards show (D-92); saving it renders the
+      preview again.
   - Step 4, review and approval (D-82, D-84):
     - A summary of the campaign, audience, link and rule, and a final check of each channel's saved content against
       every recipient with the sample message.
@@ -313,7 +318,8 @@ Sanctum's SPA mode with a session cookie (D-61).
   - The step bar opens the steps the campaign's status allows. The list opens a campaign at its review step when its
     content is ready or it is approved, otherwise at its audience.
   - "Gönderim paneli" (sending dashboard, D-85), in the header next to "Kampanyalar", refreshed every second:
-    - SMS and email: messages sent per second against the limit, and all messages by status.
+    - SMS and email: messages sent per second against the limit, all messages by status, and a ring of the results
+      with the share of settled messages that were sent.
     - The system state: database, Redis, Horizon, the scheduler's last run and the workers per queue.
     - The latest approved campaigns: progress, counts per channel, start and end time, why messages were not sent,
       and a link to the campaign at the card's bottom left. Failed counts are red; the red "Gönderilemeyenler" box

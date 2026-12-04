@@ -51,17 +51,34 @@
                                                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
                                                                    style="border:1px solid #e8eaee;border-radius:12px;">
                                                                 <tr>
-                                                                    <td align="center" style="padding:12px;background:#f6f7f9;border-radius:12px 12px 0 0;">
-                                                                        <img src="{{ $cell['product']->imageUrl }}" alt="{{ $cell['product']->name }}" width="200"
-                                                                             style="display:block;width:100%;max-width:200px;height:auto;border:0;">
+                                                                    <td style="padding:0;background:#f6f7f9;border-radius:12px 12px 0 0;">
+                                                                        {{-- The offer badge sits on the image's corner; a client without positioning shows it above the image (D-92). --}}
+                                                                        <div style="position:relative;overflow:hidden;padding:12px;border-radius:12px 12px 0 0;text-align:center;">
+                                                                            @if ($offer->type === \App\Enums\OfferType::BuyXPayY)
+                                                                                <div style="position:absolute;top:18px;right:-38px;width:150px;padding:5px 0;transform:rotate(45deg);background:#e5484d;color:#ffffff;font-size:12px;font-weight:bold;line-height:1.2;text-align:center;letter-spacing:.04em;text-transform:uppercase;box-shadow:0 2px 4px rgba(0,0,0,.15);">{{ $offer->label() }}</div>
+                                                                            @elseif ($offer->type === \App\Enums\OfferType::Percent)
+                                                                                <div style="position:absolute;top:10px;left:10px;padding:4px 8px;border-radius:999px;background:#e5484d;color:#ffffff;font-size:12px;font-weight:bold;line-height:1.2;">%{{ $offer->percent }}</div>
+                                                                            @endif
+                                                                            <img src="{{ $cell['product']->imageUrl }}" alt="{{ $cell['product']->name }}" width="200"
+                                                                                 style="display:block;width:100%;max-width:200px;height:auto;margin:0 auto;border:0;">
+                                                                        </div>
                                                                     </td>
                                                                 </tr>
                                                                 <tr>
                                                                     <td style="padding:10px 12px 12px;">
                                                                         <div style="font-size:14px;line-height:1.4;font-weight:bold;">{{ $cell['product']->name }}</div>
-                                                                        <div style="margin-top:4px;font-size:15px;font-weight:bold;color:#f27a1a;">
-                                                                            {{ number_format($cell['product']->price, 2, ',', '.') }} TL
-                                                                        </div>
+                                                                        @if (($discounted = $offer->priceAfter($cell['product']->price)) !== null)
+                                                                            <div style="margin-top:4px;font-size:13px;color:#667085;text-decoration:line-through;">
+                                                                                {{ number_format($cell['product']->price, 2, ',', '.') }} TL
+                                                                            </div>
+                                                                            <div style="font-size:15px;font-weight:bold;color:#f27a1a;">
+                                                                                {{ number_format($discounted, 2, ',', '.') }} TL
+                                                                            </div>
+                                                                        @else
+                                                                            <div style="margin-top:4px;font-size:15px;font-weight:bold;color:#f27a1a;">
+                                                                                {{ number_format($cell['product']->price, 2, ',', '.') }} TL
+                                                                            </div>
+                                                                        @endif
                                                                     </td>
                                                                 </tr>
                                                             </table>

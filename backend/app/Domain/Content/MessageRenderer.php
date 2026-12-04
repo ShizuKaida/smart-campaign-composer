@@ -2,6 +2,7 @@
 
 namespace App\Domain\Content;
 
+use App\Domain\Content\Offers\Offer;
 use App\Enums\Channel;
 
 /**
@@ -14,7 +15,7 @@ final class MessageRenderer
      * Stored with each content, so a message can be traced to the template that produced it (D-41). Change the
      * version whenever the template's output changes.
      */
-    private const TEMPLATE_VERSIONS = ['sms' => 'sms-v1', 'email' => 'email-v3'];
+    private const TEMPLATE_VERSIONS = ['sms' => 'sms-v1', 'email' => 'email-v4'];
 
     public function __construct(private readonly Personalizer $personalizer) {}
 
@@ -25,9 +26,10 @@ final class MessageRenderer
 
     /**
      * @param  array<string, mixed>  $fields  fields that passed ContentValidator
+     * @param  Offer|null  $offer  the campaign's offer, shown on the email's product cards (D-92)
      * @return array{text: string}|array{subject: string, preheader: string, html: string}
      */
-    public function render(Channel $channel, array $fields, Recipient $recipient): array
+    public function render(Channel $channel, array $fields, Recipient $recipient, ?Offer $offer = null): array
     {
         $fill = fn (string $text) => $this->personalizer->render($text, $recipient);
 
@@ -51,6 +53,7 @@ final class MessageRenderer
                 // The first products are shown; the rest are counted on a "+N" card (D-23).
                 'products' => array_slice($recipient->products, 0, RecipientProducts::SHOWN),
                 'moreProducts' => max(0, count($recipient->products) - RecipientProducts::SHOWN),
+                'offer' => $offer ?? Offer::none(),
             ])->render(),
         ];
     }
