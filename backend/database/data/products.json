@@ -390,6 +390,720 @@
       "category": "groceries",
       "price": "199.90",
       "image_url": "https://cdn.dummyjson.com/product-images/groceries/cooking-oil/thumbnail.webp"
+    },
+    {
+      "name": "Pudra Kutusu",
+      "category": "beauty",
+      "price": "449.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/beauty/powder-canister/thumbnail.webp"
+    },
+    {
+      "name": "Chanel Coco Noir Eau de Parfum",
+      "category": "beauty",
+      "price": "5499.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/fragrances/chanel-coco-noir-eau-de/thumbnail.webp"
+    },
+    {
+      "name": "Dolce Shine Eau de Parfum",
+      "category": "beauty",
+      "price": "2999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/fragrances/dolce-shine-eau-de/thumbnail.webp"
+    },
+    {
+      "name": "Annibale Colombo Yatak Başlığı",
+      "category": "home",
+      "price": "74999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/furniture/annibale-colombo-bed/thumbnail.webp"
+    },
+    {
+      "name": "Aynalı Ahşap Banyo Lavabosu",
+      "category": "home",
+      "price": "12999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/furniture/wooden-bathroom-sink-with-mirror/thumbnail.webp"
+    },
+    {
+      "name": "Elma",
+      "category": "groceries",
+      "price": "49.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/apple/thumbnail.webp"
+    },
+    {
+      "name": "Dana Biftek",
+      "category": "groceries",
+      "price": "549.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/beef-steak/thumbnail.webp"
+    },
+    {
+      "name": "Kedi Maması",
+      "category": "groceries",
+      "price": "449.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/cat-food/thumbnail.webp"
+    },
+    {
+      "name": "Tavuk Eti",
+      "category": "groceries",
+      "price": "189.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/chicken-meat/thumbnail.webp"
+    },
+    {
+      "name": "Salatalık",
+      "category": "groceries",
+      "price": "39.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/cucumber/thumbnail.webp"
+    },
+    {
+      "name": "Köpek Maması",
+      "category": "groceries",
+      "price": "599.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/dog-food/thumbnail.webp"
+    },
+    {
+      "name": "Yumurta",
+      "category": "groceries",
+      "price": "129.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/eggs/thumbnail.webp"
+    },
+    {
+      "name": "Balık Fileto",
+      "category": "groceries",
+      "price": "379.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/fish-steak/thumbnail.webp"
+    },
+    {
+      "name": "Yeşil Dolmalık Biber",
+      "category": "groceries",
+      "price": "59.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/green-bell-pepper/thumbnail.webp"
+    },
+    {
+      "name": "Yeşil Sivri Biber",
+      "category": "groceries",
+      "price": "69.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/green-chili-pepper/thumbnail.webp"
+    },
+    {
+      "name": "Dondurma",
+      "category": "groceries",
+      "price": "149.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/ice-cream/thumbnail.webp"
+    },
+    {
+      "name": "Meyve Suyu",
+      "category": "groceries",
+      "price": "44.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/juice/thumbnail.webp"
+    },
+    {
+      "name": "Kivi",
+      "category": "groceries",
+      "price": "99.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/kiwi/thumbnail.webp"
+    },
+    {
+      "name": "Limon",
+      "category": "groceries",
+      "price": "49.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/lemon/thumbnail.webp"
+    },
+    {
+      "name": "Süt",
+      "category": "groceries",
+      "price": "39.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/milk/thumbnail.webp"
+    },
+    {
+      "name": "Dut",
+      "category": "groceries",
+      "price": "179.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/mulberry/thumbnail.webp"
+    },
+    {
+      "name": "Patates",
+      "category": "groceries",
+      "price": "34.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/potatoes/thumbnail.webp"
+    },
+    {
+      "name": "Kırmızı Soğan",
+      "category": "groceries",
+      "price": "29.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/red-onions/thumbnail.webp"
+    },
+    {
+      "name": "Gazlı İçecek",
+      "category": "groceries",
+      "price": "44.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/soft-drinks/thumbnail.webp"
+    },
+    {
+      "name": "Çilek",
+      "category": "groceries",
+      "price": "119.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/strawberry/thumbnail.webp"
+    },
+    {
+      "name": "Kutu Kağıt Mendil",
+      "category": "groceries",
+      "price": "59.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/tissue-paper-box/thumbnail.webp"
+    },
+    {
+      "name": "Doğal Kaynak Suyu",
+      "category": "groceries",
+      "price": "14.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/groceries/water/thumbnail.webp"
+    },
+    {
+      "name": "Dekoratif Salıncak",
+      "category": "home",
+      "price": "1499.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/home-decoration/decoration-swing/thumbnail.webp"
+    },
+    {
+      "name": "Dekoratif Ev Bitkisi",
+      "category": "home",
+      "price": "899.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/home-decoration/house-showpiece-plant/thumbnail.webp"
+    },
+    {
+      "name": "Bambu Spatula",
+      "category": "home",
+      "price": "99.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/bamboo-spatula/thumbnail.webp"
+    },
+    {
+      "name": "Siyah Alüminyum Bardak",
+      "category": "home",
+      "price": "79.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/black-aluminium-cup/thumbnail.webp"
+    },
+    {
+      "name": "Siyah Çırpıcı",
+      "category": "home",
+      "price": "129.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/black-whisk/thumbnail.webp"
+    },
+    {
+      "name": "Kesme Tahtası",
+      "category": "home",
+      "price": "249.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/chopping-board/thumbnail.webp"
+    },
+    {
+      "name": "Sarı Narenciye Sıkacağı",
+      "category": "home",
+      "price": "179.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/citrus-squeezer-yellow/thumbnail.webp"
+    },
+    {
+      "name": "Yumurta Dilimleyici",
+      "category": "home",
+      "price": "99.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/egg-slicer/thumbnail.webp"
+    },
+    {
+      "name": "Elektrikli Ocak",
+      "category": "home",
+      "price": "1999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/electric-stove/thumbnail.webp"
+    },
+    {
+      "name": "İnce Telli Süzgeç",
+      "category": "home",
+      "price": "149.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/fine-mesh-strainer/thumbnail.webp"
+    },
+    {
+      "name": "Çatal",
+      "category": "home",
+      "price": "49.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/fork/thumbnail.webp"
+    },
+    {
+      "name": "Cam Bardak",
+      "category": "home",
+      "price": "59.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/glass/thumbnail.webp"
+    },
+    {
+      "name": "Siyah Rende",
+      "category": "home",
+      "price": "159.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/grater-black/thumbnail.webp"
+    },
+    {
+      "name": "Buz Kalıbı",
+      "category": "home",
+      "price": "79.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/ice-cube-tray/thumbnail.webp"
+    },
+    {
+      "name": "Mutfak Eleği",
+      "category": "home",
+      "price": "119.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/kitchen-sieve/thumbnail.webp"
+    },
+    {
+      "name": "Mutfak Bıçağı",
+      "category": "home",
+      "price": "299.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/knife/thumbnail.webp"
+    },
+    {
+      "name": "Beslenme Kutusu",
+      "category": "home",
+      "price": "249.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/lunch-box/thumbnail.webp"
+    },
+    {
+      "name": "Kupa Askılığı",
+      "category": "home",
+      "price": "329.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/mug-tree-stand/thumbnail.webp"
+    },
+    {
+      "name": "Tava",
+      "category": "home",
+      "price": "499.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/pan/thumbnail.webp"
+    },
+    {
+      "name": "Tabak",
+      "category": "home",
+      "price": "69.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/plate/thumbnail.webp"
+    },
+    {
+      "name": "Kırmızı Mutfak Maşası",
+      "category": "home",
+      "price": "119.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/red-tongs/thumbnail.webp"
+    },
+    {
+      "name": "Delikli Spatula",
+      "category": "home",
+      "price": "109.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/slotted-turner/thumbnail.webp"
+    },
+    {
+      "name": "Baharat Rafı",
+      "category": "home",
+      "price": "399.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/spice-rack/thumbnail.webp"
+    },
+    {
+      "name": "Kaşık",
+      "category": "home",
+      "price": "49.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/spoon/thumbnail.webp"
+    },
+    {
+      "name": "Servis Tepsisi",
+      "category": "home",
+      "price": "339.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/tray/thumbnail.webp"
+    },
+    {
+      "name": "Ahşap Oklava",
+      "category": "home",
+      "price": "149.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/wooden-rolling-pin/thumbnail.webp"
+    },
+    {
+      "name": "Sarı Soyacak",
+      "category": "home",
+      "price": "79.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/kitchen-accessories/yellow-peeler/thumbnail.webp"
+    },
+    {
+      "name": "Asus Zenbook Pro Çift Ekranlı Dizüstü",
+      "category": "electronics",
+      "price": "69999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/laptops/asus-zenbook-pro-dual-screen-laptop/thumbnail.webp"
+    },
+    {
+      "name": "Huawei Matebook X Pro Dizüstü",
+      "category": "electronics",
+      "price": "54999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/laptops/huawei-matebook-x-pro/thumbnail.webp"
+    },
+    {
+      "name": "Erkek Ekose Gömlek",
+      "category": "fashion",
+      "price": "1099.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mens-shirts/men-check-shirt/thumbnail.webp"
+    },
+    {
+      "name": "Nike Beyzbol Krampon",
+      "category": "shoes_and_accessories",
+      "price": "3299.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mens-shoes/nike-baseball-cleats/thumbnail.webp"
+    },
+    {
+      "name": "Kırmızı Detaylı Spor Ayakkabı",
+      "category": "shoes_and_accessories",
+      "price": "3999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mens-shoes/sports-sneakers-off-white-red/thumbnail.webp"
+    },
+    {
+      "name": "Rolex Cellini Date Siyah Kadran",
+      "category": "shoes_and_accessories",
+      "price": "389999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mens-watches/rolex-cellini-date-black-dial/thumbnail.webp"
+    },
+    {
+      "name": "Rolex Cellini Moonphase Erkek Saat",
+      "category": "shoes_and_accessories",
+      "price": "499999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mens-watches/rolex-cellini-moonphase/thumbnail.webp"
+    },
+    {
+      "name": "Rolex Datejust Erkek Saat",
+      "category": "shoes_and_accessories",
+      "price": "419999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mens-watches/rolex-datejust/thumbnail.webp"
+    },
+    {
+      "name": "Rolex Submariner Saat",
+      "category": "shoes_and_accessories",
+      "price": "549999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mens-watches/rolex-submariner-watch/thumbnail.webp"
+    },
+    {
+      "name": "Amazon Echo Plus Akıllı Hoparlör",
+      "category": "electronics",
+      "price": "4499.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mobile-accessories/amazon-echo-plus/thumbnail.webp"
+    },
+    {
+      "name": "Apple iPhone Şarj Cihazı",
+      "category": "electronics",
+      "price": "799.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-iphone-charger/thumbnail.webp"
+    },
+    {
+      "name": "Apple MagSafe Harici Batarya",
+      "category": "electronics",
+      "price": "3499.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-magsafe-battery-pack/thumbnail.webp"
+    },
+    {
+      "name": "iPhone 12 MagSafe Silikon Kılıf Erik",
+      "category": "electronics",
+      "price": "1299.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mobile-accessories/iphone-12-silicone-case-with-magsafe-plum/thumbnail.webp"
+    },
+    {
+      "name": "Monopod",
+      "category": "electronics",
+      "price": "599.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mobile-accessories/monopod/thumbnail.webp"
+    },
+    {
+      "name": "iPhone Selfie Işığı",
+      "category": "electronics",
+      "price": "449.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mobile-accessories/selfie-lamp-with-iphone/thumbnail.webp"
+    },
+    {
+      "name": "Selfie Çubuğu",
+      "category": "electronics",
+      "price": "399.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mobile-accessories/selfie-stick-monopod/thumbnail.webp"
+    },
+    {
+      "name": "TV Stüdyo Kamera Sehpası",
+      "category": "electronics",
+      "price": "19999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/mobile-accessories/tv-studio-camera-pedestal/thumbnail.webp"
+    },
+    {
+      "name": "Attitude Super Leaves El Sabunu",
+      "category": "beauty",
+      "price": "229.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/skin-care/attitude-super-leaves-hand-soap/thumbnail.webp"
+    },
+    {
+      "name": "iPhone 5s",
+      "category": "electronics",
+      "price": "7999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/smartphones/iphone-5s/thumbnail.webp"
+    },
+    {
+      "name": "iPhone 6",
+      "category": "electronics",
+      "price": "9999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/smartphones/iphone-6/thumbnail.webp"
+    },
+    {
+      "name": "iPhone X",
+      "category": "electronics",
+      "price": "27999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/smartphones/iphone-x/thumbnail.webp"
+    },
+    {
+      "name": "Oppo A57",
+      "category": "electronics",
+      "price": "8999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/smartphones/oppo-a57/thumbnail.webp"
+    },
+    {
+      "name": "Oppo K1",
+      "category": "electronics",
+      "price": "10999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/smartphones/oppo-k1/thumbnail.webp"
+    },
+    {
+      "name": "Realme C35",
+      "category": "electronics",
+      "price": "6999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/smartphones/realme-c35/thumbnail.webp"
+    },
+    {
+      "name": "Realme X",
+      "category": "electronics",
+      "price": "10499.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/smartphones/realme-x/thumbnail.webp"
+    },
+    {
+      "name": "Samsung Galaxy S7",
+      "category": "electronics",
+      "price": "9499.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/smartphones/samsung-galaxy-s7/thumbnail.webp"
+    },
+    {
+      "name": "Samsung Galaxy S8",
+      "category": "electronics",
+      "price": "13999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/smartphones/samsung-galaxy-s8/thumbnail.webp"
+    },
+    {
+      "name": "Vivo S1",
+      "category": "electronics",
+      "price": "8499.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/smartphones/vivo-s1/thumbnail.webp"
+    },
+    {
+      "name": "Vivo V9",
+      "category": "electronics",
+      "price": "9499.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/smartphones/vivo-v9/thumbnail.webp"
+    },
+    {
+      "name": "Vivo X21",
+      "category": "electronics",
+      "price": "14999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/smartphones/vivo-x21/thumbnail.webp"
+    },
+    {
+      "name": "Amerikan Futbolu Topu",
+      "category": "sports",
+      "price": "699.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sports-accessories/american-football/thumbnail.webp"
+    },
+    {
+      "name": "Beyzbol Topu",
+      "category": "sports",
+      "price": "249.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sports-accessories/baseball-ball/thumbnail.webp"
+    },
+    {
+      "name": "Beyzbol Eldiveni",
+      "category": "sports",
+      "price": "899.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sports-accessories/baseball-glove/thumbnail.webp"
+    },
+    {
+      "name": "Kriket Topu",
+      "category": "sports",
+      "price": "379.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sports-accessories/cricket-ball/thumbnail.webp"
+    },
+    {
+      "name": "Kriket Sopası",
+      "category": "sports",
+      "price": "1299.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sports-accessories/cricket-bat/thumbnail.webp"
+    },
+    {
+      "name": "Kriket Kaskı",
+      "category": "sports",
+      "price": "1599.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sports-accessories/cricket-helmet/thumbnail.webp"
+    },
+    {
+      "name": "Kriket Kalesi",
+      "category": "sports",
+      "price": "999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sports-accessories/cricket-wicket/thumbnail.webp"
+    },
+    {
+      "name": "Tüylü Badminton Topu",
+      "category": "sports",
+      "price": "179.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sports-accessories/feather-shuttlecock/thumbnail.webp"
+    },
+    {
+      "name": "Golf Topu",
+      "category": "sports",
+      "price": "229.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sports-accessories/golf-ball/thumbnail.webp"
+    },
+    {
+      "name": "Metal Beyzbol Sopası",
+      "category": "sports",
+      "price": "1199.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sports-accessories/metal-baseball-bat/thumbnail.webp"
+    },
+    {
+      "name": "Yeşil Siyah Gözlük",
+      "category": "shoes_and_accessories",
+      "price": "1299.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sunglasses/green-and-black-glasses/thumbnail.webp"
+    },
+    {
+      "name": "Parti Gözlüğü",
+      "category": "shoes_and_accessories",
+      "price": "499.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sunglasses/party-glasses/thumbnail.webp"
+    },
+    {
+      "name": "Güneş Gözlüğü",
+      "category": "shoes_and_accessories",
+      "price": "899.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/sunglasses/sunglasses/thumbnail.webp"
+    },
+    {
+      "name": "Samsung Galaxy Tab Beyaz",
+      "category": "electronics",
+      "price": "12999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/tablets/samsung-galaxy-tab-white/thumbnail.webp"
+    },
+    {
+      "name": "Mavi Elbise",
+      "category": "fashion",
+      "price": "899.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/tops/blue-frock/thumbnail.webp"
+    },
+    {
+      "name": "Gri Elbise",
+      "category": "fashion",
+      "price": "1099.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/tops/gray-dress/thumbnail.webp"
+    },
+    {
+      "name": "Kısa Elbise",
+      "category": "fashion",
+      "price": "799.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/tops/short-frock/thumbnail.webp"
+    },
+    {
+      "name": "Mavi Kadın El Çantası",
+      "category": "fashion",
+      "price": "1799.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-bags/blue-women's-handbag/thumbnail.webp"
+    },
+    {
+      "name": "Prada Kadın Çantası",
+      "category": "fashion",
+      "price": "44999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-bags/prada-women-bag/thumbnail.webp"
+    },
+    {
+      "name": "Deri Korse ve Etek Takım",
+      "category": "fashion",
+      "price": "3499.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-dresses/corset-leather-with-skirt/thumbnail.webp"
+    },
+    {
+      "name": "Korse ve Siyah Etek Takım",
+      "category": "fashion",
+      "price": "2999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-dresses/corset-with-black-skirt/thumbnail.webp"
+    },
+    {
+      "name": "Marni Kırmızı Siyah Takım",
+      "category": "fashion",
+      "price": "24999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-dresses/marni-red-&-black-suit/thumbnail.webp"
+    },
+    {
+      "name": "Yeşil Kristal Küpe",
+      "category": "shoes_and_accessories",
+      "price": "699.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-jewellery/green-crystal-earring/thumbnail.webp"
+    },
+    {
+      "name": "Yeşil Oval Küpe",
+      "category": "shoes_and_accessories",
+      "price": "599.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-jewellery/green-oval-earring/thumbnail.webp"
+    },
+    {
+      "name": "Tropikal Küpe",
+      "category": "shoes_and_accessories",
+      "price": "499.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-jewellery/tropical-earring/thumbnail.webp"
+    },
+    {
+      "name": "Siyah Kahverengi Terlik",
+      "category": "shoes_and_accessories",
+      "price": "699.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-shoes/black-&-brown-slipper/thumbnail.webp"
+    },
+    {
+      "name": "Calvin Klein Topuklu Ayakkabı",
+      "category": "shoes_and_accessories",
+      "price": "4299.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-shoes/calvin-klein-heel-shoes/thumbnail.webp"
+    },
+    {
+      "name": "Altın Rengi Kadın Ayakkabı",
+      "category": "shoes_and_accessories",
+      "price": "1999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-shoes/golden-shoes-woman/thumbnail.webp"
+    },
+    {
+      "name": "Pampi Ayakkabı",
+      "category": "shoes_and_accessories",
+      "price": "1299.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-shoes/pampi-shoes/thumbnail.webp"
+    },
+    {
+      "name": "Kırmızı Ayakkabı",
+      "category": "shoes_and_accessories",
+      "price": "1599.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-shoes/red-shoes/thumbnail.webp"
+    },
+    {
+      "name": "IWC Ingenieur Otomatik Çelik Saat",
+      "category": "shoes_and_accessories",
+      "price": "289999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-watches/iwc-ingenieur-automatic-steel/thumbnail.webp"
+    },
+    {
+      "name": "Rolex Cellini Moonphase Kadın Saat",
+      "category": "shoes_and_accessories",
+      "price": "529999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-watches/rolex-cellini-moonphase/thumbnail.webp"
+    },
+    {
+      "name": "Rolex Datejust Kadın Saat",
+      "category": "shoes_and_accessories",
+      "price": "399999.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-watches/rolex-datejust-women/thumbnail.webp"
+    },
+    {
+      "name": "Altın Rengi Kadın Saat",
+      "category": "shoes_and_accessories",
+      "price": "3499.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-watches/watch-gold-for-women/thumbnail.webp"
+    },
+    {
+      "name": "Kadın Kol Saati",
+      "category": "shoes_and_accessories",
+      "price": "2499.90",
+      "image_url": "https://cdn.dummyjson.com/product-images/womens-watches/women's-wrist-watch/thumbnail.webp"
     }
   ]
 }

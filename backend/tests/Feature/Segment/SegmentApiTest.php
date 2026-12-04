@@ -51,7 +51,7 @@ class SegmentApiTest extends TestCase
 
     public function test_invalid_rules_are_rejected_with_paths_and_codes(): void
     {
-        $rule = $this->group('all', $this->attribute('gender', 'in', ['female']));
+        $rule = $this->group('all', $this->attribute('income', 'in', ['high']));
 
         $this->actingAs(User::factory()->create(), 'web')
             ->postJson('/api/segments/preview', ['rule' => $rule], $this->spaHeaders())
@@ -59,7 +59,7 @@ class SegmentApiTest extends TestCase
             ->assertExactJson(['error' => [
                 'code' => 'invalid_segment_rule',
                 'params' => ['errors' => [
-                    ['path' => 'children[0].field', 'code' => 'unknown_field', 'params' => ['field' => 'gender']],
+                    ['path' => 'children[0].field', 'code' => 'unknown_field', 'params' => ['field' => 'income']],
                 ]],
             ]]);
     }

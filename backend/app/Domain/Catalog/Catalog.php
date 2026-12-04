@@ -3,6 +3,7 @@
 namespace App\Domain\Catalog;
 
 use App\Enums\CustomerEventType;
+use App\Enums\Gender;
 use App\Enums\ProductCategory;
 
 /**
@@ -32,6 +33,7 @@ final class Catalog
     {
         return [
             'city' => ['type' => 'enum', 'operators' => ['in', 'not_in'], 'values' => Cities::ALL],
+            'gender' => ['type' => 'enum', 'operators' => ['in', 'not_in'], 'values' => Gender::values()],
             'age' => ['type' => 'number', 'operators' => self::NUMBER_OPERATORS, 'min' => 0, 'max' => 120],
             'days_since_signup' => ['type' => 'number', 'operators' => self::NUMBER_OPERATORS, 'min' => 0, 'max' => 36500],
         ];

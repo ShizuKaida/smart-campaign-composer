@@ -25,7 +25,7 @@ class DemoDataSeederTest extends TestCase
 
         $products = Product::all();
 
-        $this->assertCount(65, $products);
+        $this->assertCount(184, $products);
         $this->assertSame(7, $products->pluck('category')->unique()->count());
 
         foreach ($products as $product) {
@@ -40,7 +40,7 @@ class DemoDataSeederTest extends TestCase
         $this->seed(ProductSeeder::class);
         $this->seed(ProductSeeder::class);
 
-        $this->assertSame(65, Product::query()->count());
+        $this->assertSame(184, Product::query()->count());
     }
 
     public function test_customers_are_fake_and_the_same_on_every_run(): void
@@ -135,6 +135,67 @@ class DemoDataSeederTest extends TestCase
             ->count();
 
         $this->assertGreaterThan(0, $audience);
+    }
+
+    public function test_every_customer_has_a_gender_and_both_genders_are_present(): void
+    {
+        $this->seed(CustomerSeeder::class);
+
+        $this->assertSame(0, Customer::query()->whereNull('gender')->count());
+        $this->assertEqualsCanonicalizing(['female', 'male'], Customer::query()->distinct()->pluck('gender')->map->value->all());
+    }
+
+    public function test_the_personas_produce_the_cases_campaigns_ask_about(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $since = now()->subDays(30);
+        $cartAdds = fn () => DB::table('customer_events')->where('type', CustomerEventType::CartAdd->value);
+
+        // Several different products left in the cart in the last 30 days, without an order since.
+        $multiCart = $cartAdds()
+            ->where('occurred_at', '>=', $since)
+            ->whereNotExists(fn ($query) => $query->from('orders')
+                ->whereColumn('orders.customer_id', 'customer_events.customer_id')
+                ->where('placed_at', '>=', $since))
+            ->groupBy('customer_id')
+            ->havingRaw('count(distinct product_id) >= 2')
+            ->pluck('customer_id');
+        $this->assertGreaterThan(10, $multiCart->count(), 'multi-product abandoned carts');
+
+        // The same product put in the cart more than once and never bought.
+        $hesitant = $cartAdds()
+            ->whereNotExists(fn ($query) => $query->from('order_items')
+                ->join('orders', 'orders.id', '=', 'order_items.order_id')
+                ->whereColumn('orders.customer_id', 'customer_events.customer_id')
+                ->whereColumn('order_items.product_id', 'customer_events.product_id'))
+            ->select('customer_id', 'product_id')
+            ->groupBy('customer_id', 'product_id')
+            ->havingRaw('count(*) >= 2')
+            ->get();
+        $this->assertGreaterThan(5, $hesitant->count(), 'the same product carted again and again');
+
+        // Bought before, nothing in the last 60 days.
+        $dormant = Customer::query()
+            ->whereHas('orders')
+            ->whereDoesntHave('events', fn ($query) => $query->where('occurred_at', '>=', now()->subDays(60)))
+            ->count();
+        $this->assertGreaterThan(5, $dormant, 'customers who went quiet');
+
+        // Looked at products but never put one in the cart.
+        $windowShoppers = Customer::query()
+            ->whereHas('events', fn ($query) => $query->where('type', CustomerEventType::ProductView))
+            ->whereDoesntHave('events', fn ($query) => $query->where('type', CustomerEventType::CartAdd))
+            ->count();
+        $this->assertGreaterThan(10, $windowShoppers, 'window shoppers');
+
+        // An expensive product left in the cart in the last 30 days.
+        $bigTicket = $cartAdds()
+            ->join('products', 'products.id', '=', 'customer_events.product_id')
+            ->where('products.price', '>=', 10_000)
+            ->where('occurred_at', '>=', $since)
+            ->distinct()
+            ->count('customer_id');
+        $this->assertGreaterThan(5, $bigTicket, 'expensive products left in the cart');
     }
 
     /**

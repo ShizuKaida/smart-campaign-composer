@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Gender;
 use Database\Factories\CustomerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['first_name', 'last_name', 'email', 'phone', 'city', 'birth_date', 'signed_up_at', 'sms_opt_in', 'email_opt_in'])]
+#[Fillable(['first_name', 'last_name', 'gender', 'email', 'phone', 'city', 'birth_date', 'signed_up_at', 'sms_opt_in', 'email_opt_in'])]
 class Customer extends Model
 {
     /** @use HasFactory<CustomerFactory> */
@@ -21,6 +22,7 @@ class Customer extends Model
     protected function casts(): array
     {
         return [
+            'gender' => Gender::class,
             'birth_date' => 'date',
             'signed_up_at' => 'datetime',
             'sms_opt_in' => 'boolean',

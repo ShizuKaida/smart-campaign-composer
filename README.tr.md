@@ -66,7 +66,7 @@ Değiştirmek için `METRICS_TOKEN`'ı kabukta ya da `compose.yaml`'ın yanında
 ### Claude ya da sahte LLM
 
 Backend varsayılan olarak sahte bir LLM kullanır (`LLM_DRIVER=fake`); böylece her şey API key olmadan çalışır. Sahte
-LLM, brief'teki basit kalıplardan (şehir adları, "sepet", "son N gün", yaş aralıkları, kategori kelimeleri) bir kural
+LLM, brief'teki basit kalıplardan (şehir adları, "kadın" / "erkek", "sepet", "son N gün", yaş aralıkları, kategori kelimeleri) bir kural
 üretir ve bunu varsayımlarda belirtir. SMS ve email metinlerini, brief'teki "%30" gibi bir indirimi kullanarak bir
 şablondan yazar. Cevabını küçük parçalar halinde akıtır; parçalar arasındaki bekleme `LLM_FAKE_STREAM_DELAY_MS` ile
 ayarlanır.
@@ -159,14 +159,20 @@ Her makine, sabit bir rastgelelik tohumuyla üretilen aynı sahte veriyi alır:
 
 | Veri | Miktar |
 |---|---|
-| Müşteriler | 500 (`SEED_CUSTOMERS`): Türkçe isimler, yaklaşık %5'i bilerek uzun; `@example.com` email adresleri; SMS ve email izinleri; müşterilerin çoğunda telefon kullanım profili |
-| Ürünler | 7 kategoride 65 ürün, Türkçe adlar ve TL fiyatları. Görseller harici bir CDN'deki (DummyJSON) webp dosyaları |
-| Davranış | Yaklaşık 120 günlük ürün görüntüleme ve sepete ekleme olayları, ayrıca kalemleriyle siparişler; sepetlerin çoğu siparişe dönüşmeden bırakılmış |
+| Müşteriler | 5.000 (`SEED_CUSTOMERS`): Türkçe isimler, yaklaşık %5'i bilerek uzun; cinsiyet (kadın / erkek); `@example.com` email adresleri; SMS ve email izinleri; müşterilerin çoğunda telefon kullanım profili |
+| Ürünler | 7 kategoride 184 ürün, Türkçe adlar ve TL fiyatları. Görseller harici bir CDN'deki (DummyJSON) webp dosyaları |
+| Davranış | Yaklaşık 120 günlük ürün görüntüleme ve sepete ekleme olayları, ayrıca kalemleriyle siparişler. Her müşterinin bir profili var: rastgele gezinen, sadece bakan, sepette birden çok ürün bırakan, sepetinin bir kısmını ya da hepsini alan, aynı ürünü tekrar tekrar sepete ekleyen, sadık alıcı, 60 gündür sessiz, tek kategoriye bağlı, pahalı ürünü sepette bırakan |
 
 Miktarı değiştirmek için `backend/.env` içinde `SEED_CUSTOMERS` değerini değiştirip `make fresh` çalıştırın. 5.000
-müşteriyle seed yaklaşık 10 saniyede yaklaşık 69.000 davranış olayı ve 5.200 sipariş yazar. Seed tek bir transaction
+müşteriyle seed yaklaşık 30 saniyede yaklaşık 77.000 davranış olayı ve 7.200 sipariş yazar. Seed tek bir transaction
 içinde çalışır: yarıda durursa geride hiçbir şey kalmaz ve bir sonraki açılış yeniden seed eder. Ürün görselleri için
 internet gerekir; internet yoksa görseller görünmez, geri kalan her şey çalışır.
+
+Stack çalışırken yalnızca veriyi yeniden yüklemek için (bu, bütün kampanyaları ve mock sağlayıcının gelen kutusunu siler):
+
+```sh
+docker compose run --rm --no-deps app sh -c "php artisan db:wipe --database=provider --force && php artisan migrate:fresh --seed --force"
+```
 
 ## Mimari özeti
 

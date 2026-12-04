@@ -693,6 +693,8 @@ Element Plus is MIT, actively maintained and ships a Turkish locale (D-55).
 
 **Why:** Fast setup during development. Large data is not needed yet.
 
+**Note:** Raised to 5,000 customers on 2026-12-04 (D-91).
+
 ---
 
 ## D-50: Module structure and development order
@@ -936,11 +938,11 @@ used avoids unused infrastructure (rule 3).
 - Emails use the reserved `@example.com` domain. Phone numbers are random `+90 5xx` numbers and only ever reach the mock provider.
 - Cities: İstanbul about 35%, then Ankara, İzmir, Bursa, Antalya and others.
 - Consent: about 65% for SMS, about 75% for email.
-- Products in several categories (about 60).
+- Products in several categories (about 60; 184 since D-91).
 - Behavior over the last 120 days: product views partly turn into cart additions and those partly into purchases,
   tuned so that the sample brief's audience is not empty.
 - Activity profiles: 4 patterns (morning, midday, evening, night owl) with some randomness; about 5% of customers have none.
-- `SEED_CUSTOMERS` sets the customer count; the default is 500 (D-49).
+- `SEED_CUSTOMERS` sets the customer count; the default is 500 (D-49), 5,000 since D-91.
 - `app:seed-if-empty` checks for customers instead of users, so existing databases receive the customer data without being wiped.
   It seeds in one transaction: an interrupted seed leaves nothing behind, so the next start seeds again instead of
   skipping a database that has customers but no behavior.
@@ -1011,6 +1013,7 @@ gives Claude, the editor and the compiler one less node type to handle.
 **Decision:**
 - Customer attributes:
   - `city`: one of the 81 provinces; matched without regard to case or Turkish characters ("istanbul" becomes "İstanbul"). Operators `in`, `not_in`.
+  - `gender`: `female` or `male` (added by D-91). Operators `in`, `not_in`.
   - `age` (from the birth date) and `days_since_signup` (from the signup date). Operators `eq`, `gt`, `gte`, `lt`, `lte`, `between`.
 - Events: `product_view` and `cart_add` are read from `customer_events`; `purchase` from `orders` and `order_items` (D-65).
   Filters: categories and product IDs.
@@ -1733,9 +1736,37 @@ screen. Keeping the theme in variables makes a later change one file.
 - API: `GET /api/campaigns/{id}/deliveries/not-sent` with optional `channel` and `page`. The reason is a code the UI
   turns into text (D-56).
 - The "Kampanyayı aç" button sits at the bottom left of every campaign card.
+- **Changed (2026-12-04):** the campaign card was redesigned to be calmer. The result is shown as large numbers with
+  small coloured dots (green sent, red not sent, grey cancelled, orange pending), and the red box became a single line
+  at the card bottom ("N mesaj gidemedi", with the reasons below it) that opens the same list. "Kampanyayı aç" is a
+  link at the bottom right.
 
 **Why:** The counts said how many messages did not go out, but not to whom. The marketer needs the people to follow up
 or to fix their addresses. The list is read on demand, so the dashboard's polling stays as light as before (D-14).
+
+---
+
+## D-91: Richer seed data: 5,000 customers, 184 products, personas and gender
+
+**Status:** Accepted · 2026-12-04
+
+**Decision:**
+- The seed creates 5,000 customers by default (`SEED_CUSTOMERS`, D-49). Tests pin it to 500 in `phpunit.xml`.
+- 184 products from DummyJSON (D-66), every one with a CDN image, spread over the same 7 categories; cars and
+  motorcycles are left out. The catalog, the schema sent to Claude and the screens do not change.
+- Customers get a gender (`customers.gender`: `female` / `male`), drawn together with the first name. It is a catalog
+  attribute (D-68) with `in` / `not_in`, so a brief like "kadın müşteriler" becomes a rule. The prompt asks Claude to
+  add it only when the brief names a gender; the fake LLM recognizes "kadın" and "erkek". The UI shows Kadın / Erkek.
+- Every customer gets a behavior persona: random browsing (as before), inactive, window shopper, several products left
+  in the cart in the last 30 days, cart partly bought, cart fully bought, the same product carted again and again,
+  loyal buyer, quiet for the last 60 days, one-category shopper, expensive product left in the cart.
+- A test checks that the seed produces these cases. With 5,000 customers the seed writes about 77,000 events and
+  7,200 orders in about 30 seconds.
+- Resetting a running database also wipes the provider's own database (D-83):
+  `php artisan db:wipe --database=provider --force` before `php artisan migrate:fresh --seed --force`.
+
+**Why:** The marketer wants to try campaigns on realistic cases: carts with several products, partly bought carts,
+customers who went quiet, gender-specific offers. 500 customers and 65 products were too thin for that.
 
 ---
 

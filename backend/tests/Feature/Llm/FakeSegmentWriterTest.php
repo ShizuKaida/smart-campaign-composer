@@ -31,6 +31,19 @@ class FakeSegmentWriterTest extends TestCase
         ], $answer['rule']['children']);
     }
 
+    public function test_a_gender_in_the_brief_becomes_a_gender_condition(): void
+    {
+        $women = $this->write('Kadın müşterilere yeni sezon elbise kampanyası.');
+        $men = $this->write('Erkeklere özel saat indirimi.');
+        $both = $this->write('Kadın ve erkek tüm müşterilere duyuru.');
+
+        $gender = fn (array $answer) => array_values(array_filter($answer['rule']['children'], fn (array $child) => ($child['field'] ?? null) === 'gender'));
+
+        $this->assertSame([['type' => 'attribute', 'field' => 'gender', 'op' => 'in', 'value' => ['female']]], $gender($women));
+        $this->assertSame([['type' => 'attribute', 'field' => 'gender', 'op' => 'in', 'value' => ['male']]], $gender($men));
+        $this->assertSame([], $gender($both));
+    }
+
     public function test_a_brief_without_behavior_falls_back_to_recent_product_views(): void
     {
         $answer = $this->write('Yeni sezon ürünlerimizi duyuralım.');

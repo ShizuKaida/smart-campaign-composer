@@ -43,6 +43,13 @@ final class FakeSegmentWriter
             $children[] = ['type' => 'attribute', 'field' => 'city', 'op' => 'in', 'value' => $cities];
         }
 
+        $women = preg_match('/kadın/u', $text) === 1;
+        $men = preg_match('/erkek/u', $text) === 1;
+
+        if ($women !== $men) {
+            $children[] = ['type' => 'attribute', 'field' => 'gender', 'op' => 'in', 'value' => [$women ? 'female' : 'male']];
+        }
+
         if (preg_match('/(\d{2})\s*[-–]\s*(\d{2})\s*yaş/u', $text, $age) === 1) {
             $children[] = ['type' => 'attribute', 'field' => 'age', 'op' => 'between', 'value' => [(int) $age[1], (int) $age[2]]];
         }
