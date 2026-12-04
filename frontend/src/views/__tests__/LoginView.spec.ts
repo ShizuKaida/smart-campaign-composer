@@ -69,4 +69,32 @@ describe('LoginView', () => {
     expect(wrapper.text()).toContain('Email ya da parola hatalı.')
     expect(router.currentRoute.value.name).toBe('login')
   })
+
+  it('marks empty fields under the field and sends nothing', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/login', name: 'login', component: LoginView }],
+    })
+    await router.push('/login')
+    const wrapper = mount(LoginView, { global: { plugins: [ElementPlus, router] } })
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(mocks.login).not.toHaveBeenCalled()
+    const errors = wrapper.findAll('.login__field-error').map((item) => item.text())
+    expect(errors).toEqual(['Email adresinizi girin.', 'Parolanızı girin.'])
+    expect(wrapper.find('.el-alert').exists()).toBe(false)
+  })
+
+  it('shows a field the server rejected under that field', async () => {
+    mocks.login.mockRejectedValue(
+      new ApiError(422, 'validation_failed', {}, { email: ['The email must be valid.'] }),
+    )
+
+    const { wrapper } = await submitLogin('/login')
+
+    expect(wrapper.find('.login__field-error').text()).toBe('Geçerli bir email adresi girin.')
+    expect(wrapper.find('.el-alert').exists()).toBe(false)
+  })
 })

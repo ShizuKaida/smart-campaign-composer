@@ -67,7 +67,7 @@ To change it, set `METRICS_TOKEN` in the shell or in a `.env` file next to `comp
 
 By default the backend uses a fake LLM (`LLM_DRIVER=fake`), so everything runs without an API key. The fake builds a
 rule from simple patterns in the brief (city names, "kadın" / "erkek", "sepet", "son N gün", age ranges, category words), reads an offer such as "%15" or "3 al 2 öde" and says so in
-the assumptions. It writes SMS and email texts from a template, using a discount such as "%30" from the brief. It
+the assumptions. It writes SMS and email texts from a template that names the same offer. It
 streams its answer in small pieces, with a pause between them set by `LLM_FAKE_STREAM_DELAY_MS`.
 
 To use Claude, set these in `backend/.env`:

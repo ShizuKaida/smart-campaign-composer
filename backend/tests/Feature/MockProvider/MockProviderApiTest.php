@@ -173,7 +173,9 @@ class MockProviderApiTest extends TestCase
             ->assertSee('>c-3</span>', false)
             ->assertDontSee('>c-1</span>', false)
             // The name is only a title; filtering by campaign is done with the ID field.
-            ->assertDontSee('campaign=c-1', false);
+            ->assertDontSee('campaign=c-1', false)
+            // A CSS uppercase would turn "Email" into "EMAİL" on this Turkish page.
+            ->assertDontSee('text-transform: uppercase', false);
     }
 
     /**
