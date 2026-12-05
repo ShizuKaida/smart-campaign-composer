@@ -6,19 +6,7 @@ Pazarlamacı bir kampanya brief'i yazar; Claude hedef kitle kuralını ve seçil
 çıkarır; pazarlamacı metinleri düzenleyip onaylar; mesajlar kuyruk üzerinden mock bir sağlayıcıya gönderilir; gönderim
 durumu ve kampanya verimliliği bir dashboard'dan izlenir. Gerçek kişilere mesaj gitmez: kullanıcılar sahte, gönderim mock.
 
-**Durum:** MVP uçtan uca çalışıyor. Şu bölümler bitti:
-- altyapı (M0)
-- veri modeli ve seed verisi (M1)
-- segment motoru (M2)
-- LLM katmanıyla brief'ten segment üretimi (M3)
-- ilk ekranlar (M4: giriş, kampanya listesi, brief ve kitle adımları)
-- akışlı SMS ve email içerik üretimi, kişiselleştirme kontrolleri ve email şablonu (M5, backend)
-- içerik ve kontrol ekranları (M6: sihirbazın 3. ve 4. adımları)
-- gelen kutusuyla birlikte sahte SMS ve email sağlayıcısı ve uygulamanın sağlayıcı adaptörü (M7)
-- onay, sessiz saatlerle zamanlama, kuyruklu ve hız sınırlı gönderim, yeniden denemeler ve iptal (M8)
-- hazır olma kontrolü ve Prometheus metrikleri, Prometheus sunucusu ve gönderim paneli (M9)
-
-MVP'den sonrası için planlanan özellikler (çoklu gönderim, tıklama takibi ve diğerleri)
+**Durum:** MVP uçtan uca çalışıyor. Sonrası için planlanan özellikler
 [Henüz yapılmayanlar](#henüz-yapılmayanlar) bölümünde listelenir.
 
 ## Gereksinimler
@@ -44,75 +32,12 @@ zaten hazır olan adımlar atlanır; seed yalnızca hiç müşteri yokken çalı
 | http://localhost:5173/dashboard | Gönderim paneli (giriş gerekir) |
 | http://localhost:8080/health | Backend sağlık kontrolü: süreç cevap veriyor |
 | http://localhost:8080/health/ready | Hazır olma: veritabanı ve Redis cevap verince 200, vermezse 503; işçileri ve zamanlayıcıyı da bildirir |
-| http://localhost:8080/metrics | Prometheus metrikleri (bearer token, aşağıya bakın) |
+| http://localhost:8080/metrics | Prometheus metrikleri (bearer token, bkz. [Ayarlar](#ayarlar)) |
 | http://localhost:9090 | `/metrics`'i her 5 saniyede okuyan Prometheus |
 | http://localhost:8080/horizon | Horizon kuyruk paneli (giriş gerekir) |
 | http://localhost:8081 | Sahte sağlayıcının gelen kutusu: kabul ettiği bütün SMS ve email'ler (giriş istemez; yerelde çalışan sahte bir servis) |
 
 **Demo giriş:** `marketer@example.com` / `password` (`backend/.env` içindeki `DEMO_USER_EMAIL` ve `DEMO_USER_PASSWORD`).
-
-### Metrik token'ı
-
-`/metrics` yalnızca `Authorization: Bearer <METRICS_TOKEN>` başlığı olan isteklere cevap verir (D-61, D-85). Uygulama
-ve Prometheus token'ı aynı compose değişkeninden alır; varsayılanı `local-metrics-token`'dır:
-
-```sh
-curl -H "Authorization: Bearer local-metrics-token" http://localhost:8080/metrics
-```
-
-Değiştirmek için `METRICS_TOKEN`'ı kabukta ya da `compose.yaml`'ın yanındaki bir `.env` dosyasında tanımlayın, sonra
-`docker compose up -d app prometheus` çalıştırın.
-
-### Claude ya da sahte LLM
-
-Backend varsayılan olarak sahte bir LLM kullanır (`LLM_DRIVER=fake`); böylece her şey API key olmadan çalışır. Sahte
-LLM, brief'teki basit kalıplardan (şehir adları, "kadın" / "erkek", "sepet", "son N gün", yaş aralıkları, kategori kelimeleri) bir kural
-üretir, "%15" ya da "3 al 2 öde" gibi bir indirimi okur ve bunu varsayımlarda belirtir. SMS ve email metinlerini aynı
-indirimi anan bir şablondan yazar. Cevabını küçük parçalar halinde akıtır; parçalar arasındaki bekleme `LLM_FAKE_STREAM_DELAY_MS` ile
-ayarlanır.
-
-Claude'u kullanmak için `backend/.env` içinde şunları ayarlayın:
-
-```env
-LLM_DRIVER=anthropic
-ANTHROPIC_API_KEY=sk-ant-...
-```
-
-Model `claude-sonnet-5-5` (`ANTHROPIC_MODEL`), effort `medium` (`ANTHROPIC_EFFORT`). Claude yolu, HTTP katmanı
-sahtelenmiş testlerle kapsanıyor ve 2026-12-02'de bir kez canlı API'ye karşı çalıştırıldı: bir brief ilk denemede
-geçerli bir kurala dönüştü (yaklaşık 4.100 girdi ve 600 çıktı token'ı, 10 sn); SMS 3 alıcı için uzun kaldığından bir
-düzeltme denemesinden sonra geçti, email hemen geçti. Bu deneme Claude'un bir yer tutucuya ek getirdiğini de gösterdi;
-bu artık reddediliyor (D-80). API kullanımı Claude.ai aboneliğinden ayrı faturalandırılır ve Claude Console'dan
-karşılanır.
-
-### Sahte sağlayıcı
-
-SMS ve email'ler gerçek kişilere değil, sahte bir sağlayıcı servisine gider (D-02, D-83). Bu servis gerçek bir
-sağlayıcının hatalarını (hız sınırı, 5xx, timeout, geçersiz alıcı) küçük oranlarda taklit eder. Hatasız bir sunum için
-`backend/.env` içinde `MOCK_PROVIDER_FAILURES=off` ayarlayın. Taklit edilen gecikme `MOCK_PROVIDER_LATENCY_MS` ile
-ayarlanır (varsayılan `30-200`).
-
-Bir hatanın nasıl ele alındığını göstermek için bir alıcıya dönülecek sonuçlar sıraya konabilir. Örneğin önce hız
-sınırı, sonra başarı:
-
-```sh
-curl -X POST http://localhost:8081/mock/scenarios -H "Content-Type: application/json" \
-  -d '{"to": "+905551112233", "outcomes": ["rate_limited", "accepted"]}'
-```
-
-Sonuçlar:
-- `accepted`, `invalid_recipient`, `rate_limited`, `unavailable`
-- `server_error_before_store`, `server_error_after_store`
-- `timeout_before_store`, `timeout_after_store`
-
-`DELETE /mock/scenarios` sırayı temizler.
-
-### Gönderim hızı
-
-Her kanal saniyede en fazla `DELIVERY_RATE_PER_SECOND` mesaj gönderir (varsayılan 50, toplamda 100; kanal başına en
-fazla 100). Sınır tüm kampanyalar için ortaktır (D-12, D-84). Gönderimler eşit aralıklarla dağıtılır; bu yüzden hiçbir
-saniye bu sayıyı aşmaz. Değeri `backend/.env` dosyasında değiştirip `horizon` ve `scheduler` servislerini yeniden
-başlatın.
 
 ## Demo akışı
 
@@ -136,10 +61,6 @@ Sahte LLM ile, temiz bir klonda doğrulandı:
 9. http://localhost:9090 Prometheus'tur; `scc_deliveries` ya da `rate(scc_provider_requests_total[1m])` sorgusunu
    deneyin.
 
-Belirli bir hatayı göstermek için onaydan önce bir telefon numarası için sıraya koyun (bkz.
-[Sahte sağlayıcı](#sahte-sağlayıcı)); hatasız bir demo için `backend/.env` içinde `MOCK_PROVIDER_FAILURES=off`
-yapıp `mock-provider` servisini yeniden başlatın.
-
 ## Komutlar
 
 | make | make olmadan | Ne yapar |
@@ -153,20 +74,48 @@ yapıp `mock-provider` servisini yeniden başlatın.
 
 Testler API key istemez ve mesaj göndermez.
 
+## Ayarlar
+
+Varsayılanlarla her şey çalışır. Aksi belirtilmedikçe değişkenler `backend/.env` içinde ayarlanır.
+
+| Değişken | Varsayılan | Ne yapar |
+|---|---|---|
+| `LLM_DRIVER` | `fake` | `fake` API key olmadan çalışır; `anthropic` Claude'u çağırır (`ANTHROPIC_API_KEY` de ayarlanmalı) |
+| `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT` | `claude-sonnet-5-5`, `medium` | Claude modeli ve effort |
+| `LLM_FAKE_STREAM_DELAY_MS` | `15` | Sahte LLM'in akıttığı parçalar arasındaki bekleme |
+| `MOCK_PROVIDER_FAILURES` | `on` | `off` taklit edilen hataları kapatır; `mock-provider`'ı yeniden başlatın |
+| `MOCK_PROVIDER_LATENCY_MS` | `30-200` | Sahte sağlayıcının taklit ettiği gecikme |
+| `DELIVERY_RATE_PER_SECOND` | `50` | Kanal başına saniyede gönderilen mesaj (en fazla 100), bütün kampanyalar için ortak; `horizon` ve `scheduler`'ı yeniden başlatın |
+| `SEED_CUSTOMERS` | `5000` | Seed edilen müşteri sayısı; `make fresh` çalıştırın |
+| `METRICS_TOKEN` | `local-metrics-token` | `/metrics` için bearer token. Kabukta ya da `compose.yaml`'ın yanındaki bir `.env` dosyasında tanımlayıp `docker compose up -d app prometheus` çalıştırın |
+
+```sh
+curl -H "Authorization: Bearer local-metrics-token" http://localhost:8080/metrics
+```
+
+Sahte LLM, brief'teki basit kalıplardan (şehir adları, "kadın" / "erkek", "sepet", "son N gün", yaş aralıkları,
+kategori kelimeleri) bir kural üretir, "%15" ya da "3 al 2 öde" gibi bir indirimi okur ve metinleri bir şablondan
+yazar. Claude yolu, HTTP katmanı sahtelenmiş testlerle kapsanıyor ve bir kez canlı API'ye karşı denendi. API kullanımı
+Claude.ai aboneliğinden ayrı faturalandırılır.
+
+**Sıraya konan sağlayıcı hataları:** bir hatanın nasıl ele alındığını göstermek için onaydan önce bir alıcıya dönülecek
+sonuçları sıraya koyun:
+
+```sh
+curl -X POST http://localhost:8081/mock/scenarios -H "Content-Type: application/json" \
+  -d '{"to": "+905551112233", "outcomes": ["rate_limited", "accepted"]}'
+```
+
+Sonuçlar: `accepted`, `invalid_recipient`, `rate_limited`, `unavailable`, `server_error_before_store`,
+`server_error_after_store`, `timeout_before_store` ve `timeout_after_store`. `DELETE /mock/scenarios` sırayı temizler.
+
 ## Seed verisi
 
-Her makine, sabit bir rastgelelik tohumuyla üretilen aynı sahte veriyi alır:
-
-| Veri | Miktar |
-|---|---|
-| Müşteriler | 5.000 (`SEED_CUSTOMERS`): Türkçe isimler, yaklaşık %5'i bilerek uzun; cinsiyet (kadın / erkek); `@example.com` email adresleri; SMS ve email izinleri; müşterilerin çoğunda telefon kullanım profili |
-| Ürünler | 7 kategoride 184 ürün, Türkçe adlar ve TL fiyatları. Görseller harici bir CDN'deki (DummyJSON) webp dosyaları |
-| Davranış | Yaklaşık 120 günlük ürün görüntüleme ve sepete ekleme olayları, ayrıca kalemleriyle siparişler. Her müşterinin bir profili var: rastgele gezinen, sadece bakan, sepette birden çok ürün bırakan, sepetinin bir kısmını ya da hepsini alan, aynı ürünü tekrar tekrar sepete ekleyen, sadık alıcı, 60 gündür sessiz, tek kategoriye bağlı, pahalı ürünü sepette bırakan |
-
-Miktarı değiştirmek için `backend/.env` içinde `SEED_CUSTOMERS` değerini değiştirip `make fresh` çalıştırın. 5.000
-müşteriyle seed yaklaşık 30 saniyede yaklaşık 77.000 davranış olayı ve 7.200 sipariş yazar. Seed tek bir transaction
-içinde çalışır: yarıda durursa geride hiçbir şey kalmaz ve bir sonraki açılış yeniden seed eder. Ürün görselleri için
-internet gerekir; internet yoksa görseller görünmez, geri kalan her şey çalışır.
+Her makine, sabit bir rastgelelik tohumuyla üretilen aynı sahte veriyi alır: Türkçe isimli (yaklaşık %5'i bilerek
+uzun), izinleri ve telefon kullanım profilleri olan 5.000 müşteri; 7 kategoride TL fiyatlı 184 ürün; müşteri
+profillerine (sadece bakan, sepeti terk eden, sadık alıcı, 60 gündür sessiz ve diğerleri) göre şekillenen yaklaşık 120
+günlük ürün görüntüleme, sepete ekleme ve sipariş verisi. Seed yaklaşık 30 saniye sürer ve tek bir transaction içinde
+çalışır. Ürün görselleri harici bir CDN'den (DummyJSON) gelir; internet yoksa görünmezler, geri kalan her şey çalışır.
 
 Stack çalışırken yalnızca veriyi yeniden yüklemek için (bu, bütün kampanyaları ve mock sağlayıcının gelen kutusunu siler):
 
@@ -199,8 +148,6 @@ horizon işçisi ──▶ son deneme belirsizse önce sağlayıcıya sor
                ──▶ sent / failed / retry_wait (sonraki zaman sessiz saatlerin dışında) / cancelled
 ```
 
-Gönderim paneli `GET /api/dashboard`'u her saniye sorgular; Prometheus `/metrics`'i okur (D-14, D-85).
-
 | Servis | Görevi |
 |---|---|
 | `postgres` | PostgreSQL 18: uygulama veritabanı `scc`, test veritabanı `scc_test` ve sahte sağlayıcının veritabanı `scc_provider` |
@@ -214,184 +161,62 @@ Gönderim paneli `GET /api/dashboard`'u her saniye sorgular; Prometheus `/metric
 | `frontend` | 5173 portunda Vue 3 + TypeScript geliştirme sunucusu |
 | `prometheus` | 9090 portunda Prometheus 3.16; uygulamanın `/metrics` ucunu her 5 saniyede okur (D-57) |
 
-| Klasör | İçerik |
-|---|---|
-| `backend/` | Laravel API |
-| `frontend/` | Vue uygulaması |
-| `docker/` | PHP imajı, init betiği, nginx ayarı, PostgreSQL init betiği, frontend başlangıç betiği |
-
-Frontend API isteklerini proxy'ler; böylece tarayıcı frontend'i ve API'yi aynı adreste görür. Giriş, Laravel
+Kod `backend/` (Laravel API), `frontend/` (Vue uygulaması) ve `docker/` (imajlar, init betiği, nginx ve PostgreSQL
+ayarları) klasörlerindedir. Frontend API isteklerini proxy'ler, böylece tarayıcı tek bir adres görür; giriş, Laravel
 Sanctum'un SPA modunda session cookie ile yapılır (D-61).
 
 ## Mevcut özellikler
 
-- Bütün sistem tek komutla kalkar; `init` servisi bağımlılıkları, ayarları, migration'ları ve seed verisini hazırlar.
-- `/health` adresinde backend sağlık kontrolü.
-- CSRF korumalı oturum girişi: `POST /api/login`, `POST /api/logout`, `GET /api/me`. Diğer bütün API endpoint'leri
-  giriş ister. Giriş denemeleri dakikada 5 ile sınırlı.
-- Giriş hataları, oturumsuz istekler ve deneme sınırı için API hataları kod ve parametre olarak döner, örneğin
-  `{"error": {"code": "invalid_credentials", "params": {}}}`.
-- Horizon çalışıyor; paneli yalnızca giriş yapmış kullanıcıya açık.
-- Müşteriler, ürünler, davranış olayları (ürün görüntüleme, sepete ekleme), kalemleriyle siparişler ve telefon kullanım
-  profilleri için veri modeli ve yukarıda anlatılan seed verisi.
-- Segment motoru: kurallar, `attribute`, `event` ve `sequence` koşulları içeren grupların (`all`, `any`, `none`)
-  oluşturduğu JSON ağaçlarıdır (D-67). Kural önce bir JSON Schema'ya ve alan kataloğuna göre kontrol edilir, sonra
-  parametreleri bağlanmış bir veritabanı sorgusuna çevrilir; kural metni hiçbir zaman SQL olarak çalıştırılmaz.
-  - `GET /api/catalog`: alanlar, operatörler, olaylar, filtreler, sınırlar, 81 il ve ürün kategorileri.
-  - `{"rule": ...}` ile `POST /api/segments/preview`: normalize edilmiş kural ve kitle büyüklüğü (`total`, `sms`,
-    `email`) ya da her sorunu yolu ve koduyla listeleyen bir 422 hatası.
-- Kampanyalar ve segment üretimi:
-  - `brief` ve `channels` (`sms`, `email` ya da ikisi) ile `POST /api/campaigns` bir taslak oluşturur.
-  - `POST /api/campaigns/{id}/segment/generate` brief'i LLM ile bir kurala çevirir. Yanıt kuralın JSON Schema'sına
-    uymak zorundadır (structured outputs) ve elle düzenlenmiş bir kuralla aynı doğrulamadan geçer; geçmezse LLM
-    sorunları geri alır ve bir kez daha dener. Yanıtta kural, varsayımlar (Türkçe) ve kitle büyüklüğü bulunur.
-    Gövdede değişmiş bir `brief` varsa kural ondan okunur ve brief yalnızca o kuralla birlikte kaydedilir (D-87);
-    değişiklikten önce kaydedilmiş içerik `brief_changed` ile işaretlenir.
-  - `PUT /api/campaigns/{id}/segment` elle düzenlenmiş bir kuralı kaydeder ve Claude'un varsayımlarını temizler (D-87); `GET /api/campaigns/{id}` kampanyayı döndürür;
-    `GET /api/campaigns` kampanyaları en yeniden eskiye, sayfa başına 20 tane listeler.
-  - Her LLM çağrısı token, süre ve doğrulama hatalarıyla birlikte `llm_calls` tablosuna yazılır.
-- Kampanya linkleri (D-79): metinlerde `{{link}}` bulunur; backend onu her alıcı için doldurur. Claude link hedefini
-  kuralla birlikte önerir:
-  - `product`: alıcının sepette bıraktığı, yoksa görüntülediği ve satın almadığı ürün
-  - `cart`, `category` ya da `home`
-  - `custom`: pazarlamacının girdiği, mağazanın adresinde ya da `CAMPAIGN_LINK_HOSTS` içinde olması gereken bir adres
+- **Segment motoru:** kural, attribute, event ve sequence koşulları içeren grupların (`all`, `any`, `none`) oluşturduğu
+  bir JSON ağacıdır (D-67). JSON Schema'ya ve alan kataloğuna göre kontrol edilir ve parametreleri bağlanmış bir
+  sorguya derlenir; LLM çıktısı hiçbir zaman SQL olarak çalıştırılmaz.
+- **Brief'ten kural:** Claude brief'i Türkçe varsayımlar, bir link hedefi ve bir indirimle (yüzde indirim ya da
+  "X al Y öde") birlikte bir kurala çevirir. Cevap, elle düzenlenmiş bir kural gibi doğrulanır; geçmezse Claude
+  sorunları bir kez geri alır. Her LLM çağrısı token ve süresiyle kaydedilir.
+- **İçerik:** SMS ve email metinleri Claude yazdıkça akarak gelir. Metinler `{{first_name}}`, `{{last_name}}`,
+  `{{city}}` ve `{{link}}` kullanabilir; HTML, URL ve bilinmeyen yer tutucular reddedilir. Alıcının sepetteki ürünleri
+  ve indirim dahil email HTML'i backend şablonundan kurulur (D-32, D-80, D-81).
+- **Alıcı başına sınırlar:** SMS (160) ve email konusu (80), kişiselleştirme sonrası her alıcı için önizlemede, onayda
+  ve göndermeden hemen önce kontrol edilir. Metin hiçbir zaman kısaltılmaz.
+- **Pazarlamacı ekranları** Türkçe, 360 px telefondan masaüstüne (D-78, D-88): kampanya listesi, dört adımlı sihirbaz
+  (brief, canlı kural düzenleyicili kitle, canlı kontrol ve önizlemeli içerik, kontrol ve onay) ve gönderim paneli.
+- **Onay ve gönderim** (D-84): onay, alıcıları ve ürünlerini tek bir transaction'da sabitler ve kampanyayı kilitler.
+  Gönderim hemen ya da belirlenen saatte başlar, sessiz saatlere uyar (varsayılan 22:00–09:00, Türkiye saati), kanal
+  başına hıza göre eşit aralıklarla dağıtılır, izni ve sınırları yeniden kontrol eder ve artan aralıklarla yeniden
+  dener. Kampanyalar iptal edilebilir, denemeleri biten mesajlar yeniden denenebilir.
+- **Çift gönderim yok:** sahte sağlayıcı bir `Idempotency-Key` ister; belirsiz bir denemeden (5xx, timeout) sonra
+  işçi yeniden göndermeden önce sağlayıcıya sorar (D-18, D-42, D-43).
+- **Sahte sağlayıcı** (D-83): hataları taklit eden ve kabul edilen mesajların gelen kutusunu gösteren ayrı bir servis.
+- **İzleme** (D-85): `/health/ready`, `scc_` önekli Prometheus metrikleri ve her saniye güncellenen bir panel: kanal
+  başına hız, mesaj durumları, sistem durumu ve ulaşılamayanların listesiyle kampanya başına sonuçlar.
+- **Ölçüm:** 5.000 müşteriyle 7.007 mesaj 2,2 saniyede onaylandı ve 170 saniyede gönderildi; hiçbir kanal hızını
+  aşmadı ve sağlayıcı her mesajı tam bir kez aldı.
+- **Testler:** 200 backend testi ve 120 frontend testi.
 
-  `PUT /api/campaigns/{id}/link` hedefi değiştirir. Linkler `SHOP_URL`'deki sahte mağazayı gösterir.
-- Kampanya indirimi (D-92): Claude ürünlerdeki indirimi de brief'ten okur: yok, yüzde indirim (1-90) ya da "X al Y öde"
-  (X en fazla 10). `PUT /api/campaigns/{id}/offer` onaya kadar bunu değiştirir. Email'deki ürün kartları indirimi
-  gösterir: üstü çizili eski fiyat ve "%N" rozetiyle indirimli fiyat ya da çapraz bir "3 AL 2 ÖDE" şeridi.
-- İçerik üretimi (D-80, D-81):
-  - `POST /api/campaigns/{id}/contents/{sms|email}/generate` kanalın metinlerini LLM ile yazar ve Server-Sent Events
-    olarak akıtır: `attempt`, `delta` parçaları, ardından `done` ya da `error`.
-  - SMS içeriği tek bir metindir. Email içeriği konu, preheader, başlık, 1–3 paragraf ve düğme metninden oluşur; HTML'i
-    backend kendi şablonundan kurar.
-  - Metinler `{{first_name}}`, `{{last_name}}`, `{{city}}` ve SMS'te `{{link}}` kullanabilir. HTML, URL, bilinmeyen yer
-    tutucular ve bir yer tutucuya getirilen ekler (`{{city}}'deki` gibi) reddedilir.
-  - SMS metni (160) ve email konusu (80), kişiselleştirme sonrası her alıcı için kontrol edilir. Örneğin: 8 alıcıda
-    sınır aşılıyor, en uzun 167 karakter, 7 karakter kısaltın. Geçmeyen cevap LLM'e bir kez geri gönderilir.
-  - `PUT /api/campaigns/{id}/contents/{channel}` düzenlenmiş metinleri aynı kontrollerden sonra kaydeder.
-  - `POST .../contents/{channel}/preview` kaydedilmemiş metinleri bir örnek alıcı için doldurur (varsayılan en uzun
-    isim) ve her alıcıyı kontrol eder. SMS metninin ve email konusunun kişiselleştirme sonrası en uzun uzunluğunu da
-    döndürür.
-  - `GET .../contents/email/preview` kayıtlı email'i HTML olarak döndürür. Uygulamanın kendi sayfaları içindir: oturum
-    yalnızca frontend'den gelen isteklerde geçerlidir.
-  - Seçilen her kanalın içeriği olunca kampanya `content_ready` olur.
-- Türkçe pazarlamacı ekranları (Element Plus ile Vue 3); 360 px genişlikten itibaren telefonda ve masaüstünde kullanılabilir (D-78):
-  - Yerleşim (D-88): 1024 px'ten itibaren bir adımda bir ana sütun ve görünür kalan bir yan panel bulunur (2. adımda
-    kitle büyüklüğü, 4. adımda onay ya da gönderim durumu). Her adımın düğmeleri ekranın altındaki bir çubuktadır;
-    ilerleten düğme büyük ana düğmedir. 1024 px'in altında panel ana sütunun ardından gelir.
-  - Tema (D-89): açık gri sayfa ve beyaz kartlar üzerinde tek vurgu rengi olarak turuncu (`#f27a1a`): ana düğmeler,
-    seçili kanal, aktif sekme ve önemli rakamlar. Durumlar hap şeklindedir. Tema `frontend/src/assets/theme.css`'tedir.
-  - Giriş ve kampanya listesi: ad, kanallar, durum ve oluşturulma tarihi (masaüstünde tablo, telefonda kartlar).
-  - 1. adım: brief, isteğe bağlı ad ve kanallar. Kaydedince kampanya oluşur ve kural üretimi başlar.
-  - 2. adım: Türkçe cümlelerle kural, LLM'in varsayımları, kuralı sahte LLM yazdıysa bir etiket ve kitle
-    büyüklüğü; seçilen her kanal için kitlenin ne kadarının o kanala izin verdiğini gösteren bir halka. LLM hataları, tekrar deneme ya da kuralı elle kurma seçeneğiyle gösterilir.
-  - Kural düzenleyici: 3 seviyeye kadar grup ve kataloğun koşulları. Her değişiklikten 400 ms sonra backend kuralı
-    kontrol edip kitleyi sayar; sorunlar ait oldukları koşulun yanında gösterilir ve kural geçerli olana kadar
-    kaydedilemez. Düzenlerken canlı kitle yan panelde, kaydetme düğmeleri ekranın altında görünür kalır. Elle düzenlenmiş bir
-    kuralı yeniden üretmeden önce onay istenir. "İçeriğe geç" 3. adımı açar.
-    Varsayımlar kuralın altında, kitle büyüklüğü yan panelde gösterilir.
-  - "Kuralı düzenle" brief'i de düzenlenebilir yapar (D-87). Değişmiş bir brief kaydedilince Claude ondan yeni kural,
-    varsayımlar ve link okur; elle yapılan değişiklikler kaybolacaksa önce onay istenir. Yalnızca kural değiştiyse kural
-    kaydedilir ve Claude'un varsayımlarının neden kaldırıldığı açıklanır. Brief değişmeden önce yazılmış içerik, yeniden
-    üretilene ya da düzenlenip kaydedilene kadar 3. adımda bir uyarıyla gösterilir.
-  - 3. adım, içerik (D-82, D-88):
-    - Her kanalın kaydedildi, kaydedilmedi ya da eksik diye işaretlenen kendi sekmesi vardır; link hedefi sekmelerin
-      üstünde tek satırdır. Gizli bir sekme düzenlemelerini ve süren üretimi korur.
-    - 2. adımdan gelince eksik kanallar paralel üretilir ve metin Claude yazdıkça görünür: SMS bir telefon balonunda,
-      email alanlarıyla. Claude yazarken yalnızca yazılan metin görünür; düzenleyici, önizlemesi, link satırı ve adım
-      çubuğu, yazılan metnin ilk kontrolü gelince birlikte görünür.
-    - İki deneme de başarısız olursa Claude'un son cevabı, sorunları işaretlenmiş olarak düzenleyiciye yüklenir.
-    - SMS metni ve email alanları düzenlenebilir; yer tutucular düğmelerle imlecin olduğu yere eklenir. Her
-      değişiklikten 400 ms sonra backend bütün alıcıları kontrol eder. Düzenleyici örnek alıcının mesajını, şablon
-      uzunluğunu ve kişiselleştirme sonrası en uzun uzunluğu sınırıyla (160 ya da 80) gösterir. Sorunlar ait oldukları
-      alanın yanında görünür.
-    - Email, backend'in HTML'iyle önizlenir; telefonda form ve önizleme iki sekmedir.
-    - Email, alıcının sepette bıraktığı ürünleri gösterir (D-23): en son üçü görsel, ad ve fiyatla, her biri kendi ürün
-      sayfasını açar; kalanlar için bir "+N ürün daha" kartı vardır. Onay, alıcı başına en fazla on ürünü sabitler.
-    - Kaydetme kanal başınadır ve yalnızca kontrol geçerse yapılabilir. Düzenlenmiş metni yeniden üretmeden önce onay
-      istenir.
-    - Link hedefi (ürün sayfası, sepet, kategori sayfası, ana sayfa ya da özel adres) burada seçilir; kaydedilince her
-      kanal yeniden kontrol edilir.
-    - Email seçiliyse linkin altındaki "İndirim" satırı ürün kartlarında görünen indirimi belirler (D-92); kaydedilince
-      önizleme yeniden oluşturulur.
-  - 4. adım, kontrol ve onay (D-82, D-84):
-    - Kampanya, kitle, link, indirim ve kuralın özeti; her kanalın kayıtlı içeriğinin bütün alıcılara göre son kontrolü ve
-      örnek mesaj.
-    - Gönderim ayarları: hemen ya da bir tarih ve saatte, ve sessiz saatler (varsayılan 22:00–09:00, Türkiye saati).
-      Plan, gönderimin ne zaman başlayacağını ve sessiz saatlerin onu kaydırıp kaydırmadığını gösterir.
-    - "Onayla ve zamanla" önce onay ister ve her kanalın kontrolü geçince aktiftir. Onay engellenirse sorunlar
-      alanlarıyla listelenir.
-    - Onaydan sonra sayfa her saniye güncellenen gönderim kartını gösterir: ilerleme, kanal başına halka ve duruma göre sayılar,
-      başlangıç ve son gönderim zamanı ve "Gönderimi iptal et". Kitle ve içerik adımları salt okunur açılır.
-  - Adım çubuğu, kampanyanın durumunun izin verdiği adımları açar. Liste, içeriği hazır ya da onaylanmış kampanyayı
-    kontrol adımında, diğerlerini kitle adımında açar.
-  - "Gönderim paneli" (D-85), üst menüde "Kampanyalar"ın yanında, her saniye güncellenir:
-    - SMS ve email: saniye başına gönderilen mesaj ve sınır, duruma göre bütün mesajlar ve sonuçlanan mesajların ne
-      kadarının gönderildiğini ortasında yazan bir sonuç halkası.
-    - Sistem durumu: veritabanı, Redis, Horizon, zamanlayıcının son çalışması ve kuyruk başına işçiler.
-    - Son onaylanan kampanyalar: sonuç halkası, kanal başına sayılar, başlangıç ve bitiş zamanı, mesajların neden
-      gönderilemediği ve kartın sol altında kampanyaya giden bağlantı. Başarısız sayılar kırmızıdır; kırmızı
-      "Gönderilemeyenler" kutusu kampanyanın kimlere gitmediğini açar: ad, adres, kanal, sebep, deneme ve zaman, sayfa
-      başına 20 (D-90).
-    - "Başarısızları yeniden dene" önce onay ister ve denemeleri biten mesajları yeniden dener. Aynı düğme kampanyanın
-      gönderim kartında da var.
-    - Bir not, tıklama, dönüşüm ve gelirin henüz izlenmediğini söyler.
-- Sahte SMS ve email sağlayıcısı (D-83), http://localhost:8081 adresinde ayrı bir servis:
-  - `POST /v1/sms` ve `POST /v1/email` bir `Idempotency-Key` ister. Tekrarlanan bir anahtar ilk cevabı döner ve
-    hiçbir şeyi yeniden göndermez; o alıcı için bir hata taklit ediliyor olsa bile.
-  - `GET /v1/messages/{key}` bir mesajın kabul edilip edilmediğini söyler.
-  - Yukarıda anlatılan taklit edilen hatalar ve sıraya konan senaryolar.
-  - Gelen kutusu sayfası, kabul edilen mesajları kanala ve kampanyaya göre listeler ve email'leri alıcıya ulaşacağı
-    haliyle gösterir. Her mesajda, uygulamanın metadata'da gönderdiği kampanya ve alıcı adı ile adres görünür.
-- Uygulamadaki sağlayıcı adaptörü:
-  - Her cevabı gönderildi, reddedildi, hız sınırı, gönderilmedi ya da belirsiz olarak okur. 500 ya da timeout
-    belirsizdir, çünkü sağlayıcı mesajı zaten almış olabilir.
-  - Belirsiz bir denemeden sonraki deneme, yeniden göndermeden önce sağlayıcıya sorar; böylece bir mesaj asla iki kez
-    gönderilmez.
-- Onay, zamanlama ve gönderim (D-84):
-  - `POST /api/campaigns/{id}/plan`, verilen ayarlarla (`mode` `immediate` ya da `scheduled`, `starts_at`,
-    `quiet_start`, `quiet_end`) gönderimin ne zaman başlayacağını ve sessiz saatlerin onu kaydırıp kaydırmadığını
-    döner. Hiçbir şey kaydedilmez.
-  - `POST /api/campaigns/{id}/approve` aynı ayarlarla tek bir transaction'da çalışır:
-    - İçeriği bir kez daha bütün alıcılara göre kontrol eder; sınırı aşan bir metin onayı `approval_blocked` ile
-      engeller.
-    - Alıcıları ve ürünlerini sabitler, her alıcı ve kanal için bir mesaj oluşturur ve kampanyayı kilitler.
-    - Yeniden onaylamak hiçbir şeyi değiştirmez.
-  - Onaydan sonra kural, içerik ve link uçları `campaign_locked` döner.
-  - `POST /api/campaigns/{id}/cancel`, henüz sağlayıcıya iletilmemiş mesajları iptal eder. İptal edilen kampanyadan
-    hiçbir şey yeniden gönderilmez; son denemesi belirsiz olan mesaj önce sağlayıcıya sorulur ve gönderildi ya da
-    iptal edildi olarak kapatılır.
-  - `GET /api/campaigns/{id}/deliveries/summary` mesaj sayılarını duruma göre, kanal bazında ve toplamda döner.
-  - `GET /api/campaigns/{id}/deliveries/not-sent?channel=&page=` başarısız olan ya da atlanan mesajları alıcısı ve
-    sebep koduyla listeler (D-90).
-  - Scheduler her saniye zamanı gelen mesajları `sms` ve `email` kuyruklarına taşır. Horizon işçileri onları gönderir:
-    - Belirsiz bir denemeden sonra önce sağlayıcıya sorulur; sağlayıcıda zaten olan mesaj gönderilmiş sayılır.
-    - İzin ve sınır, göndermeden hemen önce yeniden kontrol edilir; izni olmayan mesaj atlanır, artık sınırı aşan
-      mesaj başarısız olur, asla kısaltılmaz.
-    - Hız, her kanalda eşit aralıklarla dağıtılır.
-    - 429, `Retry-After` kadar bekler. Diğer hatalar yaklaşık 5 sn, 20 sn, 1 dk, 3 dk ve 10 dk sonra, en fazla 5
-      denemeyle yeniden denenir.
-    - Yeniden denemeler ve geç çalışan işler kampanyanın sessiz saatlerine uyar ve bitişlerini bekler.
-  - Geliştirme ortamında ölçülen bir denemede 707 mesaj yaklaşık 20 saniyede gönderildi. Hiçbir saniye sınırı aşmadı ve
-    sağlayıcı her mesajı tam bir kez aldı.
-  - 5.000 müşteriyle yapılan bir denemede 7.007 mesaj 2,2 saniyede onaylandı ve sahte sağlayıcının hızıyla sınırlı
-    olarak 170 saniyede gönderildi. Hiçbir kanal bir saniyede 38 mesajı geçmedi, kuyruklarda en fazla yaklaşık 100 mesaj
-    bekledi, sağlayıcı her mesajı bir kez aldı; gönderim sürerken gönderim paneli ve `/metrics` 0,4 saniyenin altında
-    cevap verdi.
-- İzleme (D-85):
-  - Yukarıda anlatılan `/health/ready` ve `/metrics`. Metrikler arasında sonuca göre sağlayıcı istekleri ve süreleri,
-    kanal ve duruma göre mesajlar, kuyruğa alınmayı bekleyen mesajlar, kuyruk uzunlukları ve işçiler, zamanlayıcının
-    son çalışması, duruma göre kampanyalar ve token'larıyla LLM çağrıları var. Adlar `scc_` ile başlar.
-  - Prometheus bunları her 5 saniyede okur; örneğin arayüzündeki `rate(scc_provider_requests_total[1m])` sorgusu kanal
-    ve sonuca göre gönderim hızını gösterir.
-  - `GET /api/dashboard`, gönderim paneli tarafından her saniye sorgulanır: kanal başına gönderim hızı ve sınır,
-    duruma göre mesajlar, sistem durumu ve son onaylanan 20 kampanya, sayıları ve mesajların neden gönderilemediğiyle
-    birlikte.
-  - `POST /api/campaigns/{id}/retry-failed`, denemeleri biten mesajlara sessiz saatlerin dışında yeni bir tur verir;
-    belirsiz olan önce sağlayıcıya sorulur. Kalıcı hatalar (geçersiz alıcı, sınırı aşan metin, izin yok) yeniden
-    denenmez.
-- Testler: 200 backend testi ve 120 frontend testi.
+<details>
+<summary>API uçları</summary>
+
+Giriş dışındaki bütün uçlar oturum ister. Hatalar kod ve parametre olarak döner, örneğin
+`{"error": {"code": "invalid_credentials", "params": {}}}`.
+
+| Uç | Amacı |
+|---|---|
+| `POST /api/login`, `POST /api/logout`, `GET /api/me` | CSRF korumalı oturum girişi (dakikada 5 deneme) |
+| `GET /api/catalog` | Kurallar için alanlar, operatörler, olaylar, sınırlar, iller ve kategoriler |
+| `POST /api/segments/preview` | Bir kuralı doğrular ve kanal başına kitle büyüklüğünü döner |
+| `GET`, `POST /api/campaigns`; `GET /api/campaigns/{id}` | Kampanyaları listeler, oluşturur ve okur |
+| `POST /api/campaigns/{id}/segment/generate` | LLM ile brief'ten kural |
+| `PUT /api/campaigns/{id}/segment`, `/link`, `/offer` | Düzenlenmiş kuralı, link hedefini ya da indirimi kaydeder |
+| `POST /api/campaigns/{id}/contents/{channel}/generate` | Kanalın metinlerini yazar, Server-Sent Events olarak akıtır |
+| `PUT /api/campaigns/{id}/contents/{channel}` | Düzenlenmiş metinleri kontrollerden sonra kaydeder |
+| `POST /api/campaigns/{id}/contents/{channel}/preview` | Kaydedilmemiş metinleri doldurur ve her alıcıyı kontrol eder |
+| `GET /api/campaigns/{id}/contents/email/preview` | Kayıtlı email'in HTML'i |
+| `POST /api/campaigns/{id}/plan`, `/approve`, `/cancel`, `/retry-failed` | Gönderimi planlar, onaylar, iptal eder ve yeniden dener |
+| `GET /api/campaigns/{id}/deliveries/summary`, `/deliveries/not-sent` | Mesaj sayıları ve gönderilemeyen mesajlar |
+| `GET /api/dashboard` | Gönderim panelinin verisi |
+| `POST /v1/sms`, `POST /v1/email`, `GET /v1/messages/{key}` | Sahte sağlayıcı (8081 portu) |
+
+</details>
 
 ## Henüz yapılmayanlar
 
@@ -403,7 +228,6 @@ Sanctum'un SPA modunda session cookie ile yapılır (D-61).
 - Grafana: planlanmadı; Prometheus'un kendi arayüzü kullanılır (D-57)
 - MVP'den sonrası için planlananlar: çoklu gönderim, demo zaman hızlandırmasıyla birlikte planlayıcı (D-34), ürün
   bloğu, satın alanların atlanması, tıklama takibi, davranış simülatörü (P1–P6)
-- `make` Windows'ta varsayılan olarak yok; orada "make olmadan" sütunundaki komutları kullanın
 
 Planın tamamı [DECISIONS.tr.md](DECISIONS.tr.md) dosyasında (D-50).
 
