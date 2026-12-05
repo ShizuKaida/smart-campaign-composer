@@ -229,6 +229,14 @@ Giriş dışındaki bütün uçlar oturum ister. Hatalar kod ve parametre olarak
 - MVP'den sonrası için planlananlar: çoklu gönderim, demo zaman hızlandırmasıyla birlikte planlayıcı (D-34), ürün
   bloğu, satın alanların atlanması, tıklama takibi, davranış simülatörü (P1–P6)
 
+Case'teki bonus maddelerden zaman yetmediği için yapılamayanlar:
+- **A/B varyantları:** bir kampanyada kanal başına tek içerik var. Varyantlar için kanal başına birden çok içerik,
+  onayda alıcıların bölünmesi (`campaign_recipients`) ve panelde varyant başına sonuçlar gerekir.
+- **Alıcının diline göre içerik:** bütün içerik Türkçe (D-55) ve müşterilerin bir dil alanı yok. Bu alan ve dil başına
+  bir içerik gerekir.
+- **CI pipeline:** yok; testler yerelde `make test` ile çalışır. Testler API key istemediği için aynı komutlar bir CI
+  servisinde çalıştırılabilir.
+
 Planın tamamı [DECISIONS.tr.md](DECISIONS.tr.md) dosyasında (D-50).
 
 ## Dokümanlar
