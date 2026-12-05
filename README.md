@@ -227,6 +227,14 @@ All endpoints except login require a session. Errors are returned as a code plus
 - Everything planned after the MVP: multiple sends, the planner with its demo time acceleration (D-34), product
   blocks, skipping purchasers, click tracking, the behavior simulator (P1–P6)
 
+Bonus items from the case that were not done for lack of time:
+- **A/B variants:** a campaign has one content per channel. Variants would need several contents per channel, a split
+  of the recipients at approval (`campaign_recipients`) and results per variant on the dashboard.
+- **Content in the recipient's language:** all content is Turkish (D-55) and customers have no language field. It
+  would need that field and one content per language.
+- **CI pipeline:** there is none; tests run locally with `make test`. Because they need no API key, the same commands
+  could run in a CI service.
+
 The full plan is in [DECISIONS.md](DECISIONS.md) (D-50).
 
 ## Documents
